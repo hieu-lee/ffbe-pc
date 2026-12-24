@@ -13,10 +13,13 @@ struct Faster {
 };
 uint64_t original(const Faster& f);  // its address, or 0
 const std::vector<Faster>& faster_functions();
+uint64_t count_event_tables();  // stands for SpDungeonCondMstResponse::onReadStarted
+
 // For the test: strings and JSON values in the memory of the game.
 void set_string(void* s, std::string_view text);  // 24 bytes without a string yet
 std::string string_at(const void* s);
 std::string json_text(const void* value);
+std::string server_json_text(const void* value);  // the other kind, of the built-in server
 
 void redirect(uint64_t from, uint64_t to);  // every pointer to a function of the game now goes to another one
 extern void (*const update_locator_of_particle)(void*);  // particles.cpp

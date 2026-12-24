@@ -168,10 +168,16 @@ static HRESULT CALLBACK progress_step(HWND w, UINT message, WPARAM, LPARAM, LONG
     SendMessageW(w, TDM_SET_PROGRESS_BAR_POS, (WPARAM)(done * 1000 / total), 0);
     double speed = (double)loaded / std::max(1.0, seconds() - p.start);
     wchar_t text[512];
-    swprintf(text, 512, L"%.1f of %.1f GB   %.1f MB/s\n%.80ls", (double)done / 1e9, (double)total / 1e9, speed / 1e6, p.state.cancel ? L"Stopping" : wide(p.state.saying()).c_str());
+    std::wstring saying = p.state.cancel ? L"Stopping" : wide(p.state.saying());
+    if (p.state.total) swprintf(text, 512, L"%.1f of %.1f GB   %.1f MB/s\n%.80ls", (double)done / 1e9, (double)total / 1e9, speed / 1e6, saying.c_str());
+    else swprintf(text, 512, L"%.80ls\n ", saying.c_str());
     SendMessageW(w, TDM_SET_ELEMENT_TEXT, TDE_CONTENT, (LPARAM)text);
     if (p.finished) SendMessageW(w, TDM_CLICK_BUTTON, IDCANCEL, 0);
     return S_OK;
+}
+
+static void show_icon(HWND w) {  // a dialog without a parent has that of no program
+    for (int kind : {ICON_SMALL, ICON_BIG}) SendMessageW(w, WM_SETICON, kind, (LPARAM)LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)));
 }
 
 bool prepare_data() {
@@ -198,6 +204,10 @@ bool prepare_data() {
         c.dwCommonButtons = TDCBF_CANCEL_BUTTON;
         c.nDefaultButton = 1;
         c.dwFlags = TDF_SIZE_TO_CONTENT;
+        c.pfCallback = [](HWND w, UINT m, WPARAM, LPARAM, LONG_PTR) -> HRESULT {
+            if (m == TDN_CREATED) show_icon(w);
+            return S_OK;
+        };
         int pressed = 0;
         if (TaskDialogIndirect(&c, &pressed, nullptr, nullptr) || pressed == IDCANCEL) return false;
         if (pressed == 2) {
@@ -222,7 +232,7 @@ bool prepare_data() {
         g.dwFlags = TDF_SHOW_PROGRESS_BAR | TDF_CALLBACK_TIMER | TDF_CAN_BE_MINIMIZED;
         g.cxWidth = 260;
         g.pfCallback = [](HWND w, UINT m, WPARAM a, LPARAM b, LONG_PTR d) -> HRESULT {
-            if (m == TDN_CREATED) SendMessageW(w, TDM_SET_PROGRESS_BAR_RANGE, 0, MAKELPARAM(0, 1000));
+            if (m == TDN_CREATED) show_icon(w), SendMessageW(w, TDM_SET_PROGRESS_BAR_RANGE, 0, MAKELPARAM(0, 1000));
             return progress_step(w, m, a, b, d);
         };
         g.lpCallbackData = (LONG_PTR)&p;

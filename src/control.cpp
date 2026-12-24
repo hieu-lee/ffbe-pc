@@ -182,7 +182,7 @@ void send_touch(const char* method, float x, float y) {
     if (!strcmp(method, "nativeTouchesMove")) {
         LocalFrame frame;
         call_native(renderer, method, new_array<int>("[I", {0}), new_array<float>("[F", {x}), new_array<float>("[F", {y}));
-    } else call_native(renderer, method, 0, x, y, 1.0f);
+    } else call_native(renderer, method, 0, x, y, 0.0f);  // the last one is a delay in seconds
 }
 
 void type_text(const std::string& text) {

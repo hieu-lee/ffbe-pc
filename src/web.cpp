@@ -360,13 +360,14 @@ static void start_browser() {
 
 void web_frame() {
     if (!browser.controller) return;
-    // Everything that moves the page: the window, its size, and whether it is minimised.
-    static RECT last;
+    // Everything that moves the page: the window, the picture in it (it follows a frame later), and whether it is minimised.
+    static RECT last, last_page;
     static bool minimised;
-    RECT now;
+    RECT now, now_page = page_rectangle();
     GetWindowRect(main_window(), &now);
-    if (!EqualRect(&now, &last) || minimised != (bool)IsIconic(main_window())) {
+    if (!EqualRect(&now, &last) || !EqualRect(&now_page, &last_page) || minimised != (bool)IsIconic(main_window())) {
         last = now;
+        last_page = now_page;
         minimised = IsIconic(main_window());
         place_page();
         browser.controller->NotifyParentWindowPositionChanged();

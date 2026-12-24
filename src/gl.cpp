@@ -49,6 +49,7 @@ void gl_set_window(int width, int height) {
     int w = width, h = (int)((int64_t)width * screen_height / screen_width);
     if (h > height) h = height, w = (int)((int64_t)height * screen_width / screen_height);
     view = {(width - w) / 2, (height - h) / 2, w, h};
+    logf("window %d x %d, picture %d x %d", width, height, w, h);
     if (set_viewport && !framebuffer) {
         place(viewport, set_viewport);
         place(scissor, set_scissor);

@@ -113,16 +113,24 @@ void lock_data_folder() {
     ExitProcess(0);
 }
 
-void set_fullscreen(bool on) {
-    settings.fullscreen = on;
-    SDL_SetWindowFullscreen(window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
-}
-
 // Remembers place and size of the window.
 static void note_window() {
-    if (headless || SDL_GetWindowFlags(window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_MAXIMIZED)) return;
+    if (headless || settings.fullscreen || SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_MAXIMIZED)) return;
     SDL_GetWindowSize(window, &settings.width, &settings.height);
     SDL_GetWindowPosition(window, &settings.x, &settings.y);
+}
+
+// A window without a frame. It is one line higher than the screen: a window of exactly its size would show
+// the pictures past the desktop, and the driver of Intel then takes up to a second for each.
+void set_fullscreen(bool on) {
+    SDL_RestoreWindow(window);  // a maximised window has no place of its own to come back to
+    note_window();
+    settings.fullscreen = on;
+    SDL_Rect r{settings.x, settings.y, settings.width, settings.height};
+    if (on) SDL_GetDisplayBounds(std::max(0, SDL_GetWindowDisplayIndex(window)), &r), r.h++;
+    SDL_SetWindowBordered(window, on ? SDL_FALSE : SDL_TRUE);
+    SDL_SetWindowSize(window, r.w, r.h);
+    SDL_SetWindowPosition(window, r.x, r.y);
 }
 
 static void open_window() {
@@ -155,17 +163,13 @@ static void open_window() {
     }
     if (!window) die("Cannot open the window: %s", SDL_GetError());
     if (!SDL_GL_CreateContext(window)) die("This PC has no OpenGL ES 2 driver: %s", SDL_GetError());
-    if (settings.fullscreen && !headless) set_fullscreen(true);
+    // The driver has a thread of its own, and the game asks it something in every frame. It would first have to
+    // show the last picture then, and wait for the screen. So it never waits; pace() does. Windows still shows
+    // only whole pictures, because they go through the desktop.
+    SDL_GL_SetSwapInterval(0);
+    if (settings.fullscreen && !headless) settings.fullscreen = false, set_fullscreen(true);
     auto get = (const char*(WINAPI*)(unsigned))SDL_GL_GetProcAddress("glGetString");
     logf("OpenGL %s, %s", get(0x1f02), get(0x1f01));
-}
-
-// The driver has a thread of its own, and the game asks it something in every frame. It would first have to
-// show the last picture then, and wait for the screen. So it does not wait; pace() does. In a window
-// Windows still shows only whole pictures.
-static void let_driver_wait(bool on) {
-    static int now = -1;
-    if (now != on) SDL_GL_SetSwapInterval(now = on);
 }
 
 // Waits until the next frame is due: just after the screen has shown one, when the game is as fast as
@@ -206,6 +210,7 @@ static void start_game() {
     const char* renderer = "org/cocos2dx/lib/Cocos2dxRenderer";
     call_native(renderer, "nativeInit", screen_width, screen_height);
     call_native(renderer, "nativeOnSurfaceChanged", screen_width, screen_height);
+    call_native(renderer, "nativeOnResume");  // the first one only counts; without it the game stays asleep after the next pause
 }
 
 static void touch(const char* method, int x, int y) {
@@ -363,7 +368,6 @@ int main(int argc, char** argv) {
         }
         bool loading = game_is_loading();  // then no frame waits, and not all are shown
         if (!loading) pace();
-        let_driver_wait(!loading && settings.fullscreen);
         double begin = seconds();
         note_frame(work, begin - previous);
         previous = begin;

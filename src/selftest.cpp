@@ -66,7 +66,7 @@ static void compare_faster_functions() {
     auto json = [&](auto& json, int depth) -> std::string {
         auto space = [&] { return pick(8) ? "" : std::string(1, " \t\r\n"[pick(4)]); };
         auto quoted = [&] {
-            static const char* const parts[] = {"a", "Zq", "7", "key", "\\n", "\\\"", "\\\\", "\\/", "\\u0041", "\\u00e9", "\\u3042", "\\ud83d\\ude00", "\xe3\x81\x82", "0123456789abcdef", " ", ":", ","};
+            static const char* const parts[] = {"a", "Zq", "7", "key", "\\n", "\\\"", "\\\\", "\\/", "\\u0041", "\\u00e9", "\\u3042", "\\ud83d\\ude00", "\xe3\x81\x82", "\xc3\xa9", "\xf0\x9f\x98\x80", "0123456789abcdef", " ", ":", ","};
             std::string s = "\"";
             for (int n = pick(5); n; n--) s += parts[pick(std::size(parts))];
             return s + "\"";
@@ -85,7 +85,7 @@ static void compare_faster_functions() {
         if (i % 3 == 2 && !s.empty()) s[pick((u32)s.size())] = "\"\\{}[],:u0\n\x01 "[pick(14)];
         texts.push_back(s);
     }
-    texts.insert(texts.end(), {"", " ", "nul", "\"\\ud800\"", "\"\\udc00\"", "\"\\ud800\\u0041\"", "\"\\u12", "\"\\x\"", "1.2.3", "-", "{\"a\":1,\"a\":[2]}", "[1,]", "{\"a\"1}", "\n\n\n{\n\"a\"\n:\n?"});
+    texts.insert(texts.end(), {"\b\f\x1f\x7f\x80\xc3\xa9\xf0\x9f\x98\x80", "\xf0\x9f", "\xe3\x81", "", " ", "null", "{}", "nul", "\"\\ud800\"", "\"\\udc00\"", "\"\\ud800\\u0041\"", "\"\\u12", "\"\\x\"", "1.2.3", "-", "{\"a\":1,\"a\":[2]}", "[1,]", "{\"a\"1}", "\n\n\n{\n\"a\"\n:\n?"});
     for (int which = 0; which < 2; which++) {
         auto [parse, fast_parse] = of("8picojson5parse", which);
         auto [destroy, fast_destroy] = of("valueD2Ev");
@@ -124,6 +124,44 @@ static void compare_faster_functions() {
     }
     check(wrong.empty(), ("strings of the server " + wrong).c_str());
 
+    auto [write, fast_write] = of("write_string");
+    auto [find, fast_find] = of("member_of");
+    auto [copy, fast_copy] = of("copy_values");
+    auto [free_value, fast_free] = of("destroy_value");
+    const u64 parse = game.base + 0x4039ee4;  // bool parse(const std::string&, Value*)
+    wrong.clear();
+    int trees = 0;
+    for (auto& s : texts) {
+        Text text(s);
+        std::string some = s.size() > 40 ? s.substr(pick((u32)s.size() - 30), pick(30)) : s;
+        Text part(some), out[2] = {Text("before "), Text("before ")};
+        guest_call(write, part.bytes, out[0].bytes);
+        guest_call(fast_write, part.bytes, out[1].bytes);
+        if (string_at(out[0].bytes) != string_at(out[1].bytes)) wrong += "\n" + some + "\n  original " + string_at(out[0].bytes) + "\n  native   " + string_at(out[1].bytes);
+
+        struct Value { alignas(8) u8 bytes[0x58]; } value = {}, other = {};
+        if (!(guest_call(parse, text.bytes, value.bytes) & 1)) continue;
+        guest_call(parse, text.bytes, other.bytes);
+        trees++;
+        for (const char* name : {"key", "a name longer than the short ones", "key"}) {  // new members, then an old one
+            Text t(name);
+            u64 at = guest_call(find, value.bytes, t.bytes), fast_at = guest_call(fast_find, other.bytes, t.bytes);
+            if (guest_call(fast_find, value.bytes, t.bytes) != at || guest_call(find, other.bytes, t.bytes) != fast_at) wrong += "\n" + s + ": a member is found twice";
+        }
+        if (server_json_text(&value) != server_json_text(&other)) wrong += "\n" + s + "\n  original " + server_json_text(&value) + "\n  native   " + server_json_text(&other);
+        guest_call(free_value, &other);
+        Value* lists[2][3] = {};
+        guest_call(copy, lists[0], &value, &value + 1, 1);
+        guest_call(fast_copy, lists[1], &value, &value + 1, 1);
+        std::string before = server_json_text(&value);
+        guest_call(fast_free, &value);
+        for (auto& l : lists)
+            if (server_json_text(l[0]) != before) wrong += "\n" + s + "\n  original " + before + "\n  copy     " + server_json_text(l[0]);
+        guest_call(fast_free, lists[0][0]);
+        guest_call(free_value, lists[1][0]);
+    }
+    check(wrong.empty() && trees > 400, ("values of the server " + wrong).c_str());
+
     auto [locator, fast_locator] = of("transform_locator");
     bad = 0;
     for (int i = 0; i < 20000; i++) {
@@ -151,9 +189,19 @@ static void compare_faster_functions() {
     void* list[7] = {};
     list[6] = &items;
     bad = 0;
-    for (const char* name : {"16getMstWithAreaIdEi", "19getMstWithMissionIdEi"})
-        for (items.count = 200; items.count >= 0; items.count -= 100)
-            for (int id = -1; id < 310; id++) bad += guest_call(of(name).first, list, id) != guest_call(of(name).second, list, id);
+    for (int round = 0; round < 3; round++) {
+        for (const char* name : {"16getMstWithAreaIdEi", "19getMstWithMissionIdEi"})
+            for (items.count = 200; items.count >= 0; items.count -= 100)
+                for (int id = -1; id < 310; id++) bad += guest_call(of(name).first, list, id) != guest_call(of(name).second, list, id);
+        // The game reads the list again: as many events at the same addresses, but others. Only the call
+        // tells the index, so the lookups before and after it see the same count.
+        items.count = 200;
+        for (const char* name : {"16getMstWithAreaIdEi", "19getMstWithMissionIdEi"}) guest_call(of(name).second, list, 1);
+        for (auto& e : events) e.area = (i32)pick(40), e.mission = (i32)pick(300);
+        i32 response[12] = {};
+        response[9] = 1;  // goes on with the list, so the original does nothing
+        guest_call(count_event_tables(), response);
+    }
     check(!bad, "events of areas and quests");
 }
 

@@ -38,6 +38,21 @@ struct String {
     void free() {
         if (is_large()) mi_free(large.data);
     }
+    void append(std::string_view s) {
+        size_t n = view().size(), room = is_large() ? (large.capacity & ~1ull) - 1 : 22;
+        if (n + s.size() > room) {
+            u64 capacity = (std::max(room * 2, n + s.size()) + 16) & ~15ull;
+            char* to = (char*)mi_malloc(capacity);
+            memcpy(to, view().data(), n);
+            free();
+            large = {capacity | 1, n, to};
+        }
+        char* to = is_large() ? large.data : small.data;
+        memcpy(to + n, s.data(), s.size());
+        to[n + s.size()] = 0;
+        if (is_large()) large.size = n + s.size();
+        else small.twice_size = (u8)((n + s.size()) * 2);
+    }
     void replace(std::string_view s) {  // keeps its memory when that is enough
         u64 capacity = is_large() ? (large.capacity & ~1ull) - 1 : 22;
         if (s.size() > capacity) {
@@ -507,21 +522,123 @@ static bool read_string(Reader& r, std::string_view s, std::string& out) {
     }
 }
 static u32 read_server_string(Reader* r, String* out) {
-    std::string s(out->view());
+    std::string s;
     bool ok = read_string(*r, r->text->view(), s);
-    out->replace(s);
+    out->append(s);
     return ok;
 }
 
+// ---- the JSON values of that server. It copies whole trees and reads and writes its save and replies with them.
+
+struct ServerMember;
+struct ServerValue {
+    i32 type;
+    bool boolean;
+    double number;
+    String text;
+    ServerValue *items, *items_end, *items_limit;
+    ServerMember *members, *members_end, *members_limit;
+};
+struct ServerMember {
+    String name;
+    ServerValue value;
+};
+static_assert(sizeof(ServerValue) == 0x58 && sizeof(ServerMember) == 0x70);
+
+template <class T> struct ServerList { T *begin, *end, *limit; };
+static void copy_members(ServerList<ServerMember>* to, const ServerMember* from, const ServerMember* end, u64 n);
+static void copy_values(ServerList<ServerValue>* to, const ServerValue* from, const ServerValue* end, u64 n);
+static void copy(ServerValue& to, const ServerValue& from) {
+    to = from;
+    if (from.text.is_large()) to.text.set(from.text.view());
+    to.items = to.items_end = to.items_limit = nullptr;
+    to.members = to.members_end = to.members_limit = nullptr;
+    copy_values((ServerList<ServerValue>*)&to.items, from.items, from.items_end, from.items_end - from.items);
+    copy_members((ServerList<ServerMember>*)&to.members, from.members, from.members_end, from.members_end - from.members);
+}
+// Both are called with an empty list.
+static void copy_values(ServerList<ServerValue>* to, const ServerValue* from, const ServerValue* end, u64 n) {
+    if (!n) return;
+    to->begin = to->end = (ServerValue*)mi_malloc(n * sizeof(ServerValue));
+    to->limit = to->begin + n;
+    for (; from != end; from++) copy(*to->end++, *from);
+}
+static void copy_members(ServerList<ServerMember>* to, const ServerMember* from, const ServerMember* end, u64 n) {
+    if (!n) return;
+    to->begin = to->end = (ServerMember*)mi_malloc(n * sizeof(ServerMember));
+    to->limit = to->begin + n;
+    for (; from != end; from++, to->end++) {
+        to->end->name = from->name;
+        if (from->name.is_large()) to->end->name.set(from->name.view());
+        copy(to->end->value, from->value);
+    }
+}
+
+static void destroy_server_value(ServerValue* v) {
+    for (ServerMember* m = v->members; m != v->members_end; m++) {
+        m->name.free();
+        destroy_server_value(&m->value);
+    }
+    mi_free(v->members);
+    for (ServerValue* x = v->items; x != v->items_end; x++) destroy_server_value(x);
+    mi_free(v->items);
+    v->text.free();
+}
+
+// Value& Value::operator[](const std::string&)
+static ServerValue* member_of(ServerValue* v, const String* name) {
+    if (!v->type) v->type = 5;  // an object
+    std::string_view wanted = name->view();
+    for (ServerMember* m = v->members; m != v->members_end; m++)
+        if (m->name.view() == wanted) return &m->value;
+    if (v->members_end == v->members_limit) {
+        size_t n = v->members_end - v->members, room = std::max<size_t>(1, n * 2);
+        v->members = (ServerMember*)mi_realloc(v->members, room * sizeof(ServerMember));
+        v->members_end = v->members + n;
+        v->members_limit = v->members + room;
+    }
+    ServerMember* m = v->members_end++;
+    memset(m, 0, sizeof *m);
+    m->name.set(wanted);
+    return &m->value;
+}
+
+// Appends a text in quotes, everything beyond ASCII as \uXXXX.
+static void write_server_string(const String* from, String* to) {
+    static const char digits[] = "0123456789abcdef";
+    std::string_view s = from->view();
+    std::string out;
+    auto code = [&](u32 x) {
+        char b[6] = {'\\', 'u', digits[x >> 12 & 15], digits[x >> 8 & 15], digits[x >> 4 & 15], digits[x & 15]};
+        out.append(b, 6);
+    };
+    out += '"';
+    for (size_t i = 0; i < s.size(); i++) {
+        u32 c = (u8)s[i];
+        if (c >= 0x80) {
+            int more = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : 0;
+            if (more) c &= more == 3 ? 7 : more == 2 ? 15 : 31;
+            for (; more && i + 1 < s.size(); more--) c = c << 6 | ((u8)s[++i] & 63);
+            if (c >> 16) code(0xd800 + ((c - 0x10000) >> 10)), code(0xdc00 | (c & 0x3ff));
+            else code(c);
+            continue;
+        }
+        static const char special[] = "\b\t\n\f\r\"\\", names[] = "btnfr\"\\";
+        const char* which = c ? strchr(special, (int)c) : nullptr;
+        if (which) out += '\\', out += names[which - special];
+        else if (c < 32) code(c);
+        else out += (char)c;
+    }
+    out += '"';
+    to->append(out);
+}
+
 // bool ResponseData::parse(const std::string&): a table or a part of a reply, one JSON value in each line
-static std::atomic<u32> event_tables;  // how often the list of events has been read
 static void parse_response(Cpu& c) {
     u64 self = c.r[0], functions = *(u64*)self;
     std::string_view text = ((String*)c.r[1])->view();
     auto method = [&](int i) { return ((u64*)functions)[i]; };
     static const u64 parse_array_of = game_symbol("_ZN12ResponseData10parseArrayERKNSt6__ndk16vectorIN8picojson5valueENS0_9allocatorIS3_EEEE");
-    static const u64 of_events = game_symbol("_ZTV24SpDungeonCondMstResponse") + 16;
-    if (functions == of_events) event_tables++;
     guest_call(method(4), self);  // onReadStarted
     bool ok = true;
     for (size_t at = 0; ok && at < text.size();) {
@@ -543,6 +660,16 @@ static void parse_response(Cpu& c) {
 
 // ---- SpDungeonCondMstList: which event an area or a quest belongs to. The game asks this for every
 // quest it has and looks through the whole list each time.
+
+static std::atomic<u32> event_tables;  // how often the list of events has been read
+static u64 begin_events() { return game_symbol("_ZN24SpDungeonCondMstResponse13onReadStartedEv"); }
+u64 count_event_tables() {  // stands for that one, whoever reads the list
+    static const u64 import = bind("onReadStarted", +[](u64 response) {
+        event_tables++;
+        guest_call(begin_events(), response);
+    }, Runs::outside);
+    return import;
+}
 
 struct Event { u8 fields[0x28]; i32 area, dungeon, mission; };
 struct EventIndex {
@@ -615,6 +742,15 @@ std::string json_text(const void* value) {
     return "?";
 }
 
+std::string server_json_text(const void* value) {
+    auto& v = *(const ServerValue*)value;
+    std::string r = std::to_string(v.type) + (v.boolean ? "t" : "f") + std::to_string(v.number) + "'" + std::string(v.text.view()) + "'[";
+    for (const ServerValue* x = v.items; x != v.items_end; x++) r += server_json_text(x) + ",";
+    r += "]{";
+    for (const ServerMember* m = v.members; m != v.members_end; m++) r += std::string(m->name.view()) + ":" + server_json_text(&m->value) + ",";
+    return r + "}";
+}
+
 // ----
 
 const std::vector<Faster>& faster_functions() {
@@ -637,6 +773,11 @@ const std::vector<Faster>& faster_functions() {
         {"_ZN12ResponseData5parseERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind_raw("ResponseData::parse", parse_response, Runs::outside)},
         {"_ZN2ml2bm6module17transform_locator6update7DefaultERNS1_13UpdateContextE", bind("transform_locator", update_locator_of_particle)},
         {"@403addc read_string", bind("read_string", read_server_string), 0xa9402808d10103ff},
+        {"@403c7a0 write_string", bind("write_string", write_server_string), 0xa9054ff4a9ba7bfd},
+        {"@403c588 member_of", bind("member_of", member_of), 0xb9400008d102c3ff},
+        {"@3f14764 copy_values", bind("copy_values", copy_values), 0xf9000bfba9ba7bfd},
+        {"@3f148c4 copy_members", bind("copy_members", copy_members), 0xf9000bfba9ba7bfd},
+        {"@3f13b94 destroy_value", bind("destroy_value", destroy_server_value), 0xa9024ff4a9bd7bfd},
         {"_ZN20SpDungeonCondMstList16getMstWithAreaIdEi", bind("getMstWithAreaId", +[](u64 list, i32 id) { return find_event(list, id, true); })},
         {"_ZN20SpDungeonCondMstList19getMstWithMissionIdEi", bind("getMstWithMissionId", +[](u64 list, i32 id) { return find_event(list, id, false); })},
     };
@@ -655,13 +796,15 @@ static void read_tables(u64 scene) {
 
 // All pointers to a function of the game now go to another one: those of calls between its files and those in data.
 void redirect(u64 from, u64 to) {
+    bool found = false;
     for (int i = 0; i < game.phnum; i++) {
         struct Segment { u32 type, flags; u64 offset, address, physical, file_size, size, align; };
         auto& s = ((Segment*)game.phdr)[i];
         if (s.type != 1 || !(s.flags & 2)) continue;
         for (u64* p = (u64*)(game.base + s.address); p < (u64*)(game.base + s.address + s.size); p++)
-            if (*p == from) *p = to;
+            if (*p == from) *p = to, found = true;
     }
+    if (!found) die("The game library has no pointer to %s", describe(from).c_str());
 }
 
 u64 original(const Faster& f) {
@@ -676,5 +819,6 @@ void use_faster_functions() {
         else logf("the game has no %s", f.symbol);
     read_table = game_symbol("_ZN10LoginScene20procStateMstLoadWaitEv");
     redirect(read_table, bind("procStateMstLoadWait", read_tables, Runs::outside));
+    redirect(begin_events(), count_event_tables());
     use_fast_png();
 }
