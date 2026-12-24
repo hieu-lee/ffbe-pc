@@ -131,7 +131,7 @@ void fatal_message(const std::string& text) {
     if (!headless) MessageBoxW(nullptr, wide("The game has stopped.\n\n" + text + "\n\nThe log file has the details.").c_str(), L"Exvius", MB_ICONERROR | MB_SETFOREGROUND);
 }
 
-// A crash in our own code. Faults of translated code are handled by the JIT first.
+// A crash in our own code.
 static LONG WINAPI crashed(EXCEPTION_POINTERS* e) {
     auto* r = e->ExceptionRecord;
     u64 at = (u64)r->ExceptionAddress, base = (u64)GetModuleHandleW(nullptr);
@@ -149,15 +149,16 @@ static LONG WINAPI crashed(EXCEPTION_POINTERS* e) {
     die("The program crashed (error %lx).", (unsigned long)r->ExceptionCode);
 }
 
-// Faults of translated code belong to the JIT. Everything else ends the program here, before
-// the unwinder walks through frames of translated code that it cannot read.
+// Every fault ends the program here, before the unwinder walks through frames of translated code
+// that it cannot read.
 static LONG WINAPI first_look(EXCEPTION_POINTERS* e) {
-    DWORD code = e->ExceptionRecord->ExceptionCode;
+    auto* r = e->ExceptionRecord;
+    DWORD code = r->ExceptionCode;
     if (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_ILLEGAL_INSTRUCTION && code != EXCEPTION_STACK_OVERFLOW && code != EXCEPTION_INT_DIVIDE_BY_ZERO)
         return EXCEPTION_CONTINUE_SEARCH;
-    MEMORY_BASIC_INFORMATION m{};
-    VirtualQuery(e->ExceptionRecord->ExceptionAddress, &m, sizeof m);
-    if (code == EXCEPTION_ACCESS_VIOLATION && m.Type == MEM_PRIVATE) return EXCEPTION_CONTINUE_SEARCH;
+    if (u64 pc = guest_address((u64)r->ExceptionAddress))
+        die("The game code used the address %llx (error %lx) in the block at %s", (unsigned long long)(r->NumberParameters > 1 ? r->ExceptionInformation[1] : 0),
+            (unsigned long)code, describe(pc).c_str());
     return crashed(e);
 }
 

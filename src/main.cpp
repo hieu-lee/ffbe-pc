@@ -3,8 +3,10 @@
 #include <mmsystem.h>
 #include <SDL.h>
 #include <SDL_syswm.h>
+#include <dwmapi.h>
 
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <mutex>
 #include <set>
@@ -12,6 +14,7 @@
 #include "app.h"
 #include "audio.h"
 #include "control.h"
+#include "faster.h"
 #include "gl.h"
 #include "guest.h"
 #include "host.h"
@@ -23,6 +26,8 @@
 #include "saves.h"
 #include "selftest.h"
 #include "settings.h"
+#include "translations.h"
+#include "web.h"
 
 int screen_width = 720, screen_height = 1280;
 bool headless = false;
@@ -67,6 +72,7 @@ void quit_process(int code) {
     if (window && !headless) note_window(), save_settings();
     Preferences::flush_all();
     audio_finish_record();
+    save_translations();
     ExitProcess((UINT)code);
 }
 
@@ -149,22 +155,36 @@ static void open_window() {
     }
     if (!window) die("Cannot open the window: %s", SDL_GetError());
     if (!SDL_GL_CreateContext(window)) die("This PC has no OpenGL ES 2 driver: %s", SDL_GetError());
-    SDL_GL_SetSwapInterval(1);
     if (settings.fullscreen && !headless) set_fullscreen(true);
     auto get = (const char*(WINAPI*)(unsigned))SDL_GL_GetProcAddress("glGetString");
     logf("OpenGL %s, %s", get(0x1f02), get(0x1f01));
 }
 
-// Waits until the next frame is due. The swap itself then waits for the screen, so half a refresh
-// is left to it: without that a 60 fps game would miss every other refresh of a 60 Hz screen.
+// The driver has a thread of its own, and the game asks it something in every frame. It would first have to
+// show the last picture then, and wait for the screen. So it does not wait; pace() does. In a window
+// Windows still shows only whole pictures.
+static void let_driver_wait(bool on) {
+    static int now = -1;
+    if (now != on) SDL_GL_SetSwapInterval(now = on);
+}
+
+// Waits until the next frame is due: just after the screen has shown one, when the game is as fast as
+// the screen or a whole part of that.
 static void pace() {
     static double due = seconds();
-    SDL_DisplayMode m{};
-    SDL_GetCurrentDisplayMode(std::max(0, SDL_GetWindowDisplayIndex(window)), &m);
     double interval = std::max(frame_interval, 1.0 / settings.frame_limit), now = seconds();
     due = std::max(due + interval, now - interval);  // never catch up more than one frame
-    double rest = due - 0.5 / std::max(m.refresh_rate, 60) - now;
-    if (rest > 0.0005) sleep_ns((i64)(rest * 1e9));
+    DWM_TIMING_INFO t{};
+    t.cbSize = sizeof t;
+    LARGE_INTEGER count, second;
+    if (DwmGetCompositionTimingInfo(nullptr, &t) == S_OK && t.qpcRefreshPeriod) {
+        QueryPerformanceFrequency(&second);
+        QueryPerformanceCounter(&count);
+        double period = (double)t.qpcRefreshPeriod / (double)second.QuadPart, rounds = interval / period;
+        double shown = now - (double)(i64)(count.QuadPart - t.qpcVBlank) / (double)second.QuadPart;
+        if (std::abs(rounds - std::round(rounds)) < 0.02 && rounds > 0.9) due -= std::remainder(due - shown - 0.001, period) * 0.1;
+    }
+    if (due - now > 0.0002) sleep_ns((i64)((due - now) * 1e9));
 }
 
 static void window_size() {
@@ -283,6 +303,8 @@ int main(int argc, char** argv) {
         else if (a == "--control") control_folder(wide(next()));
         else if (a == "--profile") profile_from = atof(next().c_str()), profile_to = atof(next().c_str());
         else if (a == "--trace") trace_after = next();
+        else if (a == "--check") check_shortcuts = true;
+        else if (a == "--time") timed_imports = next();
     }
     make_parents(data_dir + L"\\");
     lock_data_folder();
@@ -318,6 +340,8 @@ int main(int argc, char** argv) {
     load_game(narrow(data_dir) + "\\libgame.so");
     logf("library loaded in %.2f s", seconds() - t);
     t = seconds();
+    if (selftest.empty()) use_faster_functions();  // the test compares them with the originals
+    load_translations();
     run_constructors(game);
     logf("constructors in %.2f s", seconds() - t);
     if (!selftest.empty()) quit_process(run_selftest(selftest) ? 0 : 1);
@@ -326,17 +350,23 @@ int main(int argc, char** argv) {
     logf("game started in %.2f s", seconds() - t);
 
     if (!script.empty()) control_script(script);
-    double last = seconds();
+    double last = seconds(), shown = 0, previous = last, work = 0;
     int frames = 0;
     while (!quitting) {
         if (profile_from > 0 && seconds() > profile_from) profile_from = 0, profile_start();
         if (profile_from == 0 && profile_to > 0 && seconds() > profile_to) profile_to = 0, profile_stop(data_dir + L"\\profile.txt");
         events();
+        web_frame();
         if (asleep) {
             SDL_WaitEventTimeout(nullptr, 100);
             continue;
         }
-        pace();
+        bool loading = game_is_loading();  // then no frame waits, and not all are shown
+        if (!loading) pace();
+        let_driver_wait(!loading && settings.fullscreen);
+        double begin = seconds();
+        note_frame(work, begin - previous);
+        previous = begin;
         run_posted();
         gl_begin_frame();
         call_native("org/cocos2dx/lib/Cocos2dxRenderer", "nativeRender");
@@ -347,8 +377,10 @@ int main(int argc, char** argv) {
             if (log_level < 3) log_all_guest_threads();
             break;
         }
-        SDL_GL_SwapWindow(window);
         double now = seconds();
+        work = now - begin;
+        if (work > 0.1) logf("a frame took %d ms%s", (int)(work * 1000), loading ? " while loading" : "");
+        if (!loading || now - shown > 1.0 / settings.frame_limit) SDL_GL_SwapWindow(window), now = shown = seconds();
         if (now - last > 10) {
             logf("%.1f frames per second", frames / (now - last));
             frames = 0;

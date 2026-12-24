@@ -252,8 +252,8 @@ u64 jni_env() { return (u64)&env; }
 
 static void missing(Cpu&, void* n) { die("JNI function %d is not written yet", (int)(u64)n); }
 
-template <class R, class... A> static void set(int at, R (*f)(A...)) { table[at] = bind("jni", f, true); }
-static void set_raw(int at, void (*f)(Cpu&)) { table[at] = bind_raw("jni", f, true); }
+template <class R, class... A> static void set(int at, R (*f)(A...)) { table[at] = bind("jni", f, Runs::outside); }
+static void set_raw(int at, void (*f)(Cpu&)) { table[at] = bind_raw("jni", f, Runs::outside); }
 
 template <class T> static void array_functions(int k, const char* cls) {
     static const char* name;
@@ -290,7 +290,7 @@ u64 native_method(const std::string& cls, const std::string& method) {
 }
 
 void init_jni() {
-    for (int i = 4; i < 233; i++) table[i] = make_import("jni", missing, (void*)(u64)i, false);
+    for (int i = 4; i < 233; i++) table[i] = make_import("jni", missing, (void*)(u64)i, Runs::inside);
     set(4, +[](void*) { return 0x10006; });
     set(6, +[](void*, const char* n) { return java_class(n); });
     set(10, +[](void*, void*) { return java_class("java/lang/Object"); });

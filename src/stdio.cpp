@@ -217,11 +217,10 @@ static int windows_error() {
     return kEACCES;
 }
 
-// Looks for a file of the game data, during development also in the published packs.
+// The file, or an empty text. During development it may still come from the published packs.
 static std::wstring existing(const char* path) {
     std::wstring w = host_path(path);
-    if (!w.empty() && !file_exists(w)) packs_fetch(path);
-    return w;
+    return !w.empty() && (file_exists(w) || packs_fetch(path)) ? w : L"";
 }
 
 static void trace(const char* what, const char* path, i64 result) {
@@ -235,9 +234,10 @@ int guest_open(const char* path, int flags) {
         if (random_file < 0) random_file = _open("NUL", _O_RDONLY | _O_BINARY);
         return random_file;
     }
-    std::wstring w = (flags & 3) == 0 ? existing(path) : host_path(path);
+    std::wstring w = host_path(path);
     if (w.empty()) return fail(kENOENT);
     HANDLE h = open_handle(w, flags);
+    if (h == INVALID_HANDLE_VALUE && (flags & 3) == 0 && packs_fetch(path)) h = open_handle(w, flags);
     trace(flags & 3 ? "open for writing" : "open", path, h == INVALID_HANDLE_VALUE ? -1 : 0);
     if (h == INVALID_HANDLE_VALUE) return fail(windows_error());
     return _open_osfhandle((intptr_t)h, _O_BINARY | (flags & 02000 ? _O_APPEND : 0));
@@ -316,9 +316,10 @@ static int fill_stat(Stat* s, DWORD attributes, u64 size, FILETIME a, FILETIME m
 }
 
 static int guest_stat(const char* path, Stat* s) {
-    std::wstring w = existing(path);
+    std::wstring w = host_path(path);
     WIN32_FILE_ATTRIBUTE_DATA d;
-    if (w.empty() || !GetFileAttributesExW(w.c_str(), GetFileExInfoStandard, &d)) return fail(kENOENT);
+    auto read = [&] { return GetFileAttributesExW(w.c_str(), GetFileExInfoStandard, &d); };
+    if (w.empty() || !(read() || (packs_fetch(path) && read()))) return fail(kENOENT);
     u64 id = 1469598103934665603ull;
     for (wchar_t c : w) id = (id ^ c) * 1099511628211ull;
     return fill_stat(s, d.dwFileAttributes, (u64)d.nFileSizeHigh << 32 | d.nFileSizeLow, d.ftLastAccessTime, d.ftLastWriteTime, d.ftCreationTime, id);
@@ -444,15 +445,14 @@ void init_stdio() {
     bind("ioctl", +[](int, u64) { return fail(kENOSYS); });
     bind("stat", guest_stat);
     bind("fstat", guest_fstat);
-    bind("access", +[](const char* p, int) { std::wstring w = existing(p); return w.empty() || !file_exists(w) ? fail(kENOENT) : 0; });
+    bind("access", +[](const char* p, int) { return existing(p).empty() ? fail(kENOENT) : 0; });
     bind("chmod", +[](const char*, u32) { return 0; });
     bind("__umask_chk", +[](u32) { return 077; });
     bind("mkdir", +[](const char* p, u32) { std::wstring w = host_path(p); return w.empty() ? fail(kENOENT) : CreateDirectoryW(w.c_str(), nullptr) ? 0 : fail(windows_error()); });
     bind("rename", guest_rename);
     bind("remove", guest_remove);
     bind("realpath", +[](const char* p, char* out) -> char* {
-        std::wstring w = existing(p);
-        if (w.empty() || !file_exists(w)) { fail(kENOENT); return nullptr; }
+        if (existing(p).empty()) { fail(kENOENT); return nullptr; }
         if (!out) out = (char*)mi_malloc(4096);
         return strcpy(out, p);
     });
@@ -481,6 +481,6 @@ void init_stdio() {
         *out = (Dirent**)mi_malloc((kept.size() + 1) * 8);
         memcpy(*out, kept.data(), kept.size() * 8);
         c.r[0] = kept.size();
-    }, true);
+    }, Runs::outside);
     bind("alphasort", +[](Dirent** a, Dirent** b) { return strcmp((*a)->name, (*b)->name); });
 }

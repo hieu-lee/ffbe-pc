@@ -1,0 +1,13 @@
+magnification by level 2233f1a72ee818bc
+limit burst damage 8ada8c690e4840b7
+limit of damage a1758f758895c2a4
+resistance to damage 70c0c932beb1c201
+file decoding f6abd2ab7f15ab37
+text to numbers ffb5f7c6d514d705
+matrices 005f923e39afb925
+movement curves 5479c763d090ebfb
+particles bee946c7487933aa
+zlib f6804713e3582d4c
+hashes and AES d4d8f61349d3f9cc
+PNG ad1ecfa5221d7bf7
+JPEG 03fa586f6e033f6e

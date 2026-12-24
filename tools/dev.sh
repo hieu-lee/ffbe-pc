@@ -21,6 +21,7 @@ mkdir -p "$out/fonts" "$out/data" "$out/control"
 win=$(wslpath -w "$out")
 stop() { powershell.exe -NoProfile -Command "Get-Process exvius -ErrorAction SilentlyContinue | Where-Object Path -eq '$win\\exvius.exe' | Stop-Process -Force" 2>/dev/null || true; }
 cp -u "$root/build/exvius.exe" "$out/" 2>/dev/null || { stop; sleep 1; cp "$root/build/exvius.exe" "$out/"; }  # still running
+cp -u "$root/deps/webview2/WebView2Loader.dll" "$out/"
 cp -u "$root"/fonts/* "$out/fonts/"
 [ -n "$INSTALL" ] || cp -u "$root/deps/apk/lib/arm64-v8a/libgame.so" "$out/data/"
 [ $# -gt 0 ] || exit 0

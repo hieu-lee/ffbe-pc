@@ -17,6 +17,11 @@ struct Rela { u64 offset; u32 type, sym; i64 addend; };
 Module game;
 std::vector<const Module*> modules;
 
+// The game library is always at the same place, for the translated code of the last run (translations.cpp).
+// Below 4 GB because addresses are shorter there in x64 code. Taken early, before drivers and heaps are there.
+static constexpr size_t kPlaceSize = 256 << 20;
+static u8* place = (u8*)VirtualAlloc((void*)0x40000000, kPlaceSize, MEM_RESERVE, PAGE_READWRITE);
+
 Module load_library(const std::string& path) {
     Module m;
     FILE* f = _wfopen(wide(path).c_str(), L"rb");
@@ -33,7 +38,9 @@ Module load_library(const std::string& path) {
     for (auto& p : ph)
         if (p.type == 1) size = std::max(size, p.vaddr + p.memsz);
     size = (size + 0xffff) & ~0xffffull;
-    u8* base = (u8*)VirtualAlloc(nullptr, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    u8* base = nullptr;
+    if (!game.base && size <= kPlaceSize) base = (u8*)VirtualAlloc(std::exchange(place, nullptr), size, MEM_COMMIT, PAGE_READWRITE);
+    if (!base) base = (u8*)VirtualAlloc(nullptr, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     if (!base) die("No memory for %s", path.c_str());
     const Dyn* dyn = nullptr;
     for (auto& p : ph) {
@@ -77,7 +84,7 @@ Module load_library(const std::string& path) {
         if (!a && s.info >> 4 != 2) {
             missing++;
             logf("missing import %s", name);
-            a = make_import(name, [](Cpu&, void* n) { die("import %s is not written yet", (const char*)n); }, (void*)name, false);
+            a = make_import(name, [](Cpu&, void* n) { die("import %s is not written yet", (const char*)n); }, (void*)name, Runs::inside);
         }
         address[i] = a;
     }
@@ -126,6 +133,23 @@ u64 symbol(const Module& m, const char* name) {
     return 0;
 }
 
+// Start of the function around an offset in the library, from the table for exceptions: it also has the functions without a name.
+static u64 function_start(u64 off) {
+    for (int i = 0; i < game.phnum; i++) {
+        const Phdr& p = ((Phdr*)game.phdr)[i];
+        if (p.type != 0x6474e550) continue;  // PT_GNU_EH_FRAME
+        u64 at = game.base + p.vaddr;
+        if (*(u32*)at != 0x3b031b01) return 0;  // sorted pairs of offsets from here
+        struct Entry { i32 start, info; } *first = (Entry*)(at + 12), *last = first + *(u32*)(at + 8);
+        auto e = std::upper_bound(first, last, (i64)off - (i64)p.vaddr, [](i64 x, const Entry& y) { return x < y.start; });
+        if (e == first) return 0;
+        u64 start = p.vaddr + (i64)e[-1].start;
+        u32 size = *(u32*)(at + e[-1].info + 12);  // the part that replaces the server has no entries
+        return off - start < size ? start : off & ~0xffull;
+    }
+    return 0;
+}
+
 std::string describe(u64 a) {
     char b[1024];
     if (a < game.base || a >= game.end) {
@@ -133,24 +157,22 @@ std::string describe(u64 a) {
         __mingw_snprintf(b, sizeof b, "%llx%s%s", (unsigned long long)a, import ? " import " : "", import ? import : "");
         return b;
     }
-    static std::vector<std::pair<u64, u32>> by_address;
+    static std::unordered_map<u64, u32> names;
     static std::once_flag once;
     std::call_once(once, [] {
         for (u32 i = 1; i < game.symbol_count; i++)
-            if (game.symbols[i].shndx && (game.symbols[i].info & 15) == 2) by_address.push_back({game.symbols[i].value, i});
-        std::sort(by_address.begin(), by_address.end());
+            if (game.symbols[i].shndx && (game.symbols[i].info & 15) == 2) names.emplace(game.symbols[i].value, i);
     });
-    u64 off = a - game.base;
-    auto i = std::upper_bound(by_address.begin(), by_address.end(), std::make_pair(off, ~0u));
-    if (i == by_address.begin() || off - (i - 1)->first > 0x40000) {
-        __mingw_snprintf(b, sizeof b, "libgame+%llx", (unsigned long long)off);
+    u64 off = a - game.base, start = function_start(off);
+    auto i = names.find(start);
+    if (i == names.end()) {
+        __mingw_snprintf(b, sizeof b, "libgame+%llx function_%llx+%llx", (unsigned long long)off, (unsigned long long)start, (unsigned long long)(off - start));
         return b;
     }
-    --i;
     const char* name = game.strings + game.symbols[i->second].name;
     int status = 0;
     char* nice = abi::__cxa_demangle(name, nullptr, nullptr, &status);
-    __mingw_snprintf(b, sizeof b, "libgame+%llx %.700s+%llx", (unsigned long long)off, nice ? nice : name, (unsigned long long)(off - i->first));
+    __mingw_snprintf(b, sizeof b, "libgame+%llx %.700s+%llx", (unsigned long long)off, nice ? nice : name, (unsigned long long)(off - start));
     free(nice);
     return b;
 }

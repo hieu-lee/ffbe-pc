@@ -1,7 +1,10 @@
 #include "selftest.h"
 
 #include <cmath>
+#include <cstring>
+#include <random>
 
+#include "faster.h"
 #include "guest.h"
 #include "host.h"
 #include "jni.h"
@@ -10,6 +13,148 @@ static int failures;
 static void check(bool ok, const char* what) {
     logf("%s %s", ok ? "ok    " : "FAILED", what);
     failures += !ok;
+}
+
+// The original and the native version of each function get the same input.
+static void compare_faster_functions() {
+    struct Text {
+        alignas(8) u8 bytes[24];
+        explicit Text(std::string_view s) { set_string(bytes, s); }
+    };
+    std::mt19937 random(1);
+    auto pick = [&](u32 n) { return random() % n; };
+    auto of = [](const char* part, size_t n = 0) {  // both versions of the n-th function with that text in its name
+        for (auto& f : faster_functions())
+            if (strstr(f.symbol, part) && !n--) return std::pair{original(f), f.address};
+        die("no function %s", part);
+    };
+
+    std::vector<std::string> numbers = {"", " ", "0", "-0", "+7", "-", "+", "--1", "12", " \t\n12", "12 ", "12abc", "abc", "0x1f", "1.9", "1e3", "007", "1,234", "2147483647", "2147483648",
+        "-2147483648", "-2147483649", "4294967295", "4294967296", "-1", "-65535", "-65536", "65535", "65536", "32767", "32768", "-32768", "-32769", "9223372036854775807", "9223372036854775808",
+        "-9223372036854775808", "-9223372036854775809", "18446744073709551615", "18446744073709551616", "-18446744073709551615", "99999999999999999999999999999999999999999999999",
+        "000000000000000000000000000000000000000000000000012", std::string("1\0002", 3), std::string("\0001", 2), "1:2", "@"};
+    for (int i = 0; i < 300; i++) {
+        std::string s;
+        for (int n = pick(12); n; n--) s += "0123456789 -+a."[pick(15)];
+        numbers.push_back(s);
+    }
+    std::string wrong;
+    for (auto& f : faster_functions()) {
+        bool text = strstr(f.symbol, "StrToIntEPKc");
+        if (!text && !strstr(f.symbol, "StrTo") && !strstr(f.symbol, "toNumber")) continue;
+        for (auto& s : numbers) {
+            Text t(s);
+            const void* argument = text ? (const void*)s.c_str() : t.bytes;
+            u64 a = guest_call(original(f), argument), b = guest_call(f.address, argument);
+            if (a != b) wrong += std::string(f.symbol + 17, 12) + " of '" + s + "' is " + std::to_string((i64)a) + ", not " + std::to_string((i64)b) + "; ";
+        }
+    }
+    check(wrong.empty(), ("text to integers " + wrong).c_str());
+
+    auto [frame, fast_frame] = of("compDmgFrame");
+    std::vector<std::string> frames = {"", " ", ":", "::5", "12", "12:30", "3:10:7", ":4:1", "x:1", " :1", "-4:9", "12:99"};
+    int bad = 0;
+    for (auto& a : frames)
+        for (auto& b : frames) {
+            Text x(a), y(b);
+            u64 p = guest_call(frame, x.bytes, y.bytes), q = guest_call(fast_frame, x.bytes, y.bytes);
+            if ((u32)p != (u32)q) logf("%s < %s: %d, not %d", a.c_str(), b.c_str(), (int)p, (int)q), bad++;
+        }
+    check(!bad, "order of damage frames");
+
+    std::vector<std::string> texts;
+    auto json = [&](auto& json, int depth) -> std::string {
+        auto space = [&] { return pick(8) ? "" : std::string(1, " \t\r\n"[pick(4)]); };
+        auto quoted = [&] {
+            static const char* const parts[] = {"a", "Zq", "7", "key", "\\n", "\\\"", "\\\\", "\\/", "\\u0041", "\\u00e9", "\\u3042", "\\ud83d\\ude00", "\xe3\x81\x82", "0123456789abcdef", " ", ":", ","};
+            std::string s = "\"";
+            for (int n = pick(5); n; n--) s += parts[pick(std::size(parts))];
+            return s + "\"";
+        };
+        static const char* const plain[] = {"null", "true", "false", "0", "-1", "12345", "1.5", "-2.25e3", "123456789012345678", "1e400", "-0", "0.1"};
+        u32 kind = pick(depth ? 5 : 2);
+        std::string r;
+        if (kind < 2) return space() + (kind ? plain[pick(std::size(plain))] : quoted()) + space();
+        int n = pick(12);
+        for (int i = 0; i < n; i++) r += (i ? "," : "") + (kind == 2 ? "" : space() + quoted() + space() + ":") + json(json, depth - 1);
+        return space() + (kind == 2 ? "[" + r + "]" : "{" + r + "}") + space();
+    };
+    for (int i = 0; i < 1500; i++) {
+        std::string s = json(json, 1 + i % 4);
+        if (i % 3 == 1 && !s.empty()) s.resize(pick((u32)s.size()));  // cut off
+        if (i % 3 == 2 && !s.empty()) s[pick((u32)s.size())] = "\"\\{}[],:u0\n\x01 "[pick(14)];
+        texts.push_back(s);
+    }
+    texts.insert(texts.end(), {"", " ", "nul", "\"\\ud800\"", "\"\\udc00\"", "\"\\ud800\\u0041\"", "\"\\u12", "\"\\x\"", "1.2.3", "-", "{\"a\":1,\"a\":[2]}", "[1,]", "{\"a\"1}", "\n\n\n{\n\"a\"\n:\n?"});
+    for (int which = 0; which < 2; which++) {
+        auto [parse, fast_parse] = of("8picojson5parse", which);
+        auto [destroy, fast_destroy] = of("valueD2Ev");
+        auto [text_of, fast_text_of] = of("to_str");
+        wrong.clear();
+        for (auto& s : texts) {
+            const char *first = s.data(), *last = first + s.size();
+            alignas(8) u8 values[2][16] = {};
+            Text errors[2] = {Text(""), Text("")}, out[2] = {Text(""), Text("")};
+            u64 ends[2];
+            for (int fast = 0; fast < 2; fast++) {
+                ends[fast] = guest_call(fast ? fast_parse : parse, values[fast], &first, &last, errors[fast].bytes);
+                cpu().r[8] = (u64)out[fast].bytes;
+                guest_call(fast ? fast_text_of : text_of, values[fast]);
+            }
+            if (ends[0] != ends[1] || json_text(values[0]) != json_text(values[1]) || string_at(errors[0].bytes) != string_at(errors[1].bytes) || string_at(out[0].bytes) != string_at(out[1].bytes))
+                if (wrong.size() < 1000) wrong += "\n" + s + "\n  original " + json_text(values[0]) + " " + string_at(errors[0].bytes) + "\n  native   " + json_text(values[1]) + " " + string_at(errors[1].bytes);
+            // Each version frees what the other one has made.
+            guest_call(fast_destroy, values[0]);
+            guest_call(destroy, values[1]);
+        }
+        check(wrong.empty(), ("JSON " + wrong).c_str());
+    }
+
+    auto [read, fast_read] = of("read_string");
+    wrong.clear();
+    for (auto& s : texts) {
+        Text text(s);
+        size_t at = s.find('"') == s.npos ? 0 : s.find('"');
+        struct { void* text; u64 at; } reader[2] = {{text.bytes, at}, {text.bytes, at}};
+        Text out[2] = {Text("before "), Text("before ")};
+        u64 ok[2];
+        for (int fast = 0; fast < 2; fast++) ok[fast] = guest_call(fast ? fast_read : read, &reader[fast], out[fast].bytes) & 1;
+        if (ok[0] != ok[1] || (ok[0] && reader[0].at != reader[1].at) || string_at(out[0].bytes) != string_at(out[1].bytes))
+            wrong += "\n" + s + "\n  original " + string_at(out[0].bytes) + "\n  native   " + string_at(out[1].bytes);
+    }
+    check(wrong.empty(), ("strings of the server " + wrong).c_str());
+
+    auto [locator, fast_locator] = of("transform_locator");
+    bad = 0;
+    for (int i = 0; i < 20000; i++) {
+        auto real = [&](float most) { return ((float)pick(2000001) / 1000000 - 1) * most; };
+        float parent[9], angles[3];
+        for (float& x : parent) x = i % 4 ? real(2) : pick(3) ? 0 : 1;
+        for (float& x : angles) x = i % 5 ? real(12) : (float)pick(5) * 1.5707963f;
+        alignas(16) u8 contexts[2][0x100] = {};
+        for (auto& c : contexts) {
+            *(float**)(c + 0x88) = parent;
+            *(float**)(c + 0xd8) = angles;
+        }
+        for (int at = 0xf0; at < 0xfc; at += 4) *(float*)(contexts[0] + at) = *(float*)(contexts[1] + at) = pick(9) ? real(3) : (float)pick(2);
+        guest_call(locator, contexts[0]);
+        guest_call(fast_locator, contexts[1]);
+        bad += memcmp(contexts[0], contexts[1], sizeof contexts[0]) != 0;
+    }
+    check(!bad, ("matrices of particles, different: " + std::to_string(bad)).c_str());
+
+    struct Event { u8 fields[0x28]; i32 area, dungeon, mission, rest; };
+    std::vector<Event> events(200);
+    std::vector<Event*> at;
+    for (auto& e : events) e.area = (i32)pick(40), e.mission = (i32)pick(300), at.push_back(&e);
+    struct { i64 count, room; Event** at; } items = {200, 200, at.data()};
+    void* list[7] = {};
+    list[6] = &items;
+    bad = 0;
+    for (const char* name : {"16getMstWithAreaIdEi", "19getMstWithMissionIdEi"})
+        for (items.count = 200; items.count >= 0; items.count -= 100)
+            for (int id = -1; id < 310; id++) bad += guest_call(of(name).first, list, id) != guest_call(of(name).second, list, id);
+    check(!bad, "events of areas and quests");
 }
 
 bool run_selftest(const std::wstring& path) {
@@ -37,5 +182,11 @@ bool run_selftest(const std::wstring& path) {
     check(call("wide") == 1, "wide characters are 32 bits, UTF-8 when narrow");
     check(call("random_values") == 1, "rand() is the generator of the phone");
     check(call("time_round_trip") == 1, "gmtime_r and timegm");
+    std::string wanted;
+    read_file(path.substr(0, path.rfind(L'\\') + 1) + L"formulas.txt", wanted);
+    std::vector<std::string> ours = lines_of((char*)call("formulas")), theirs = lines_of(wanted);
+    check(ours.size() == theirs.size(), "as many results of the game's functions as tests/formulas.txt has");
+    for (size_t i = 0; i < std::min(ours.size(), theirs.size()); i++) check(ours[i] == theirs[i], (ours[i] + ", without the port " + theirs[i]).c_str());
+    compare_faster_functions();
     return !failures;
 }

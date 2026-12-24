@@ -170,7 +170,7 @@ static void init_strings() {
     });
     bind("strdup", +[](const char* s) { u64 n = strlen(s) + 1; return (char*)memcpy(mi_malloc(n), s, n); });
     bind("strtok_r", token);
-    bind("strtok", +[](char* s, const char* d) { static thread_local char* state; return token(s, d, &state); });
+    bind("strtok", +[](char* s, const char* d) { return token(s, d, &cpu().token); });
     bind("strerror", error_text);
     bind("strerror_r", +[](int e, char* b, u64 n) { strncpy(b, error_text(e), n); if (n) b[n - 1] = 0; return 0; });
     bind("basename", +[](const char* p) -> const char* { const char* s = p ? strrchr(p, '/') : nullptr; return s ? s + 1 : p; });
@@ -374,6 +374,8 @@ template <class R, class F> static R number(F f, const char* s, char** end) {
     return r;
 }
 
+double text_to_double(const char* s, char** end) { return number<double>([](auto a, auto b) { return strtod(a, b); }, s, end); }
+
 // random() of BSD with the default 31-word state. rand() is the same generator on the phone.
 struct Random {
     std::mutex lock;
@@ -419,7 +421,7 @@ static void init_numbers() {
     auto unsigned_number = +[](const char* s, char** end, int base) -> u64 { return number<u64>([base](auto a, auto b) { return strtoull(a, b, base); }, s, end); };
     for (const char* n : {"strtol", "strtoll", "strtoll_l"}) bind(n, signed_number);
     for (const char* n : {"strtoul", "strtoull", "strtoull_l"}) bind(n, unsigned_number);
-    bind("strtod", +[](const char* s, char** end) { return number<double>([](auto a, auto b) { return strtod(a, b); }, s, end); });
+    bind("strtod", text_to_double);
     bind("strtof", +[](const char* s, char** end) { return number<float>([](auto a, auto b) { return strtof(a, b); }, s, end); });
     for (const char* n : {"strtold", "strtold_l"})
         bind(n, +[](const char* s, char** end) -> __float128 { return number<long double>([](auto a, auto b) { return strtold(a, b); }, s, end); });
@@ -727,7 +729,7 @@ static void init_system() {
             if ((r = (i32)guest_call(fn, &info, sizeof info, data))) break;
         }
         c.r[0] = (u64)(i64)r;
-    }, true);
+    }, Runs::outside);
 
     // The registers a call has to keep, in the order of our own jmp_buf (32 words on the phone).
     static auto save = [](Cpu& c) {
@@ -749,7 +751,7 @@ static void init_system() {
     };
     for (const char* n : {"setjmp", "sigsetjmp"}) bind_raw(n, [](Cpu& c) { save(c); });
     // The stub ends with `ret`, which goes to the restored x30.
-    for (const char* n : {"longjmp", "siglongjmp"}) bind_raw(n, [](Cpu& c) { load(c); });
+    for (const char* n : {"longjmp", "siglongjmp"}) bind_raw(n, [](Cpu& c) { load(c); }, Runs::jump);
 
     bind_raw("qsort", [](Cpu& c) {
         u8* base = (u8*)c.r[0];
@@ -760,7 +762,7 @@ static void init_system() {
         std::vector<u8> sorted(n * size);
         for (u64 i = 0; i < n; i++) memcpy(&sorted[i * size], at[i], size);
         if (n) memcpy(base, sorted.data(), sorted.size());
-    }, true);
+    }, Runs::outside);
     bind_raw("bsearch", [](Cpu& c) {
         u64 key = c.r[0], base = c.r[1], n = c.r[2], size = c.r[3], compare = c.r[4], lo = 0;
         while (lo < n) {
@@ -770,7 +772,7 @@ static void init_system() {
             if (d < 0) n = mid; else lo = mid + 1;
         }
         c.r[0] = 0;
-    }, true);
+    }, Runs::outside);
 
     // The port has no network.
     for (const char* n : {"socket", "accept", "bind", "connect", "listen", "recv", "recvfrom", "send", "sendto", "shutdown", "socketpair",

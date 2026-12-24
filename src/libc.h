@@ -14,6 +14,7 @@ std::string from_wide32(const u32* s, u64 max);
 i64 local_offset(i64 unix_time);
 void random_bytes(void* p, size_t n);
 void sleep_ns(i64 ns);
+double text_to_double(const char* s, char** end);  // strtod with errno of the guest
 int guest_open(const char* path, int flags);
 bool fd_read_at(int fd, void* to, u64 size, i64 offset);  // zero fills after the end of the file
 [[noreturn]] void quit_process(int code);

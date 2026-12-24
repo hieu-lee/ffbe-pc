@@ -16,6 +16,7 @@
 #include "jni.h"
 #include "profile.h"
 #include "saves.h"
+#include "web.h"
 
 // ---- the scene graph. The offsets come from the getters of this libgame.so; ffbe-cli found them.
 
@@ -220,8 +221,6 @@ static const Item* find_text(const std::vector<Item>& items, const std::string& 
     return nullptr;
 }
 
-enum Result { kDone, kAgain, kFailed };
-
 static void press(float x0, float y0, float x1, float y1, double seconds_down) {
     finger = {true, x0, y0, x1, y1, seconds(), seconds_down};
     send_touch("nativeTouchesBegin", x0, y0);
@@ -266,6 +265,11 @@ static Result run(const std::vector<std::string>& w) {
     if (c == "enter") { type_text("\n"); return kDone; }
     if (c == "pick" && w.size() > 1) { saves_pick(wide(w[1])); return kDone; }
     if (c == "back") { call_native("com/square_enix/android_googleplay/FFBEWW/LapisJNI", "backButtonCallback"); return kDone; }
+    if (c == "page") {
+        Result r = page_command(w, begun, reply);
+        begun = true;
+        return r;
+    }
     if (c == "sound") { reply += "loudest sample " + std::to_string(audio_level()) + "\n"; return kDone; }
     if (c == "peek" && w.size() > 1) {  // a word of the library's data, address in hexadecimal
         char b[48];
@@ -273,6 +277,8 @@ static Result run(const std::vector<std::string>& w) {
         reply += b;
         return kDone;
     }
+    if (c == "frames") { reply += frame_report() + import_time_report(); return kDone; }
+    if (c == "profile" && w.size() > 1) { w[1] == "start" ? profile_start() : profile_stop(data_dir + L"\\profile.txt", w.size() > 2 ? w[2] : ""); return kDone; }
     if (c == "memory") { reply += memory_report(); return kDone; }
     if (c == "threads") { log_all_guest_threads(); return kDone; }
     if (c == "log") { logf("control: %s", w.size() > 1 ? w[1].c_str() : ""); return kDone; }
@@ -299,11 +305,20 @@ static void answer() {
     reply.clear();
 }
 
+static std::string last_scene;
+bool game_is_loading() {
+    for (const char* s : {"StartupScene", "PostStartupScene", "InitializeScene", "DownloadSequencePopup", "ConnectScene", "LoginScene"})
+        if (last_scene == s) return true;
+    return false;
+}
+
 void control_frame() {
-    static std::string last_scene;
     if (std::string scene = scene_name(); scene != last_scene) {
         if (scene == "TitleScene" && last_scene == "ConfirmScene") renew_title();
         if (scene != "TitleScene") title_ready = false;
+        // The built-in server keeps all its tables, some 800 MB that it hardly ever reads again. Windows may
+        // now compress what is not used soon; what is needed comes back at once.
+        if (scene == "HomeScene" && last_scene == "LoginScene") SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
         last_scene = scene;
     }
     if (finger.down) {

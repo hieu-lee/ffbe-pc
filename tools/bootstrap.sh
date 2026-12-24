@@ -26,6 +26,12 @@ echo "ecbe659322217f355ceb9417ba373626e68cdc31f894d670830f15a181ad8a09  dl/clien
 [ -f apk/lib/arm64-v8a/libgame.so ] || unzip -qo dl/client.apk -d apk
 fetch sdl2.zip https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-devel-2.32.10-mingw.zip
 [ -d SDL2-2.32.10 ] || unzip -q dl/sdl2.zip
+if [ ! -d webview2 ]; then
+    fetch webview2.zip https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4402.50/microsoft.web.webview2.1.0.4402.50.nupkg
+    echo "ce932a5fc2e49a050839434eec3d31f8ff0b7cb8e2ffcc79cb541b256f4b1f2b  dl/webview2.zip" | sha256sum -c --quiet
+    unzip -qj dl/webview2.zip build/native/include/WebView2.h build/native/x64/WebView2Loader.dll LICENSE.txt -d webview2
+    echo '#include <eventtoken.h>' > webview2/EventToken.h  # mingw writes the name in small letters
+fi
 fetch ft.tgz https://github.com/freetype/freetype/archive/refs/tags/VER-2-13-3.tar.gz
 unpack ft.tgz freetype-VER-2-13-3
 sed -i 's/ftdebug.c builds\/windows\/ftver.rc/ftdebug.c/; /^ *src\/base\/ftver.rc)$/d; s/list(APPEND BASE_SRCS builds\/windows\/ftdebug.c$/&)/' freetype-VER-2-13-3/CMakeLists.txt

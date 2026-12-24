@@ -18,6 +18,7 @@
 #include "prefs.h"
 #include "saves.h"
 #include "text.h"
+#include "web.h"
 
 #define HELPER "org/cocos2dx/lib/Cocos2dxHelper"
 #define LAPIS "com/square_enix/android_googleplay/FFBEWW/"
@@ -387,7 +388,6 @@ static void init_device() {
     java(HELPER, "getAssetManager", [](Call&) { return (u64)new_object("android/content/res/AssetManager"); });
     java(HELPER, "terminateProcess", [](Call&) -> u64 { quit_process(0); });
     java(HELPER, "conversionEncoding", [](Call& c) -> u64 { logf("conversionEncoding %s to %s", c.s(1).c_str(), c.s(2).c_str()); return (u64)new_bytes(c.o(0)->bytes.data(), c.o(0)->bytes.size()); });
-    java(HELPER, "openURL", [](Call& c) -> u64 { logf("openURL %s", c.s(0).c_str()); return 0; });
     for (const char* n : {"setKeepScreenOn", "vibrate", "enableAccelerometer", "disableAccelerometer", "setAccelerometerInterval", "enableCompass"}) java(HELPER, n, nothing);
     for (const char* n : {"fastLoading", "getTemperature", "setFPS", "setLowPowerMode", "setResolutionPercent"}) java(HELPER, n, minus_one);
     java(HELPER, "showDialog", [](Call& c) -> u64 { show_message(c.s(0), c.s(1)); return 0; });
@@ -424,7 +424,7 @@ static void init_device() {
                           "oneStoreIapRequest", "oneStoreIapSyncAllPrice", "requestNotificationPermission", "resumeCheckMacroToolRunning", "saveNotificationIds",
                           "setActionGroupTitle", "setAppGuardUserId", "shareImage", "shareUrl", "startInputManager", "stopCheckMacroToolRunning", "stopInputManager",
                           "dispApplicationDetailsSetting", "dispRequestPermissionPopup", "CheckAppInstalled", "tjSetUserId", "SendInvite", "checkAccessibility",
-                          "getMacroToolRunningStatus", "isNotificationIdAlreadyAdded", "launchNewApplication"})
+                          "getMacroToolRunningStatus", "isNotificationIdAlreadyAdded"})
         java(jni, n, nothing);
 
     java(LAPIS "Lapis", "getActivity", [](Call&) { return (u64)new_object("android/app/Activity"); });
@@ -540,4 +540,5 @@ void init_java() {
     init_text_calls();
     init_raid();
     init_saves();
+    init_web();
 }

@@ -10,12 +10,14 @@ uint64_t unix_nanoseconds();
 
 extern uint64_t stack_guard;
 extern int log_level;  // of Android messages: 2 verbose .. 6 error
+extern bool check_shortcuts;      // debugging: compare our knowledge of OpenGL and our PNG reader with the originals
 extern bool trace_imports;        // debugging: log every import call
+extern std::string timed_imports; // the same: measure the time of all imports whose names begin so
+std::string import_time_report();
 extern std::string trace_after;   // switches that on when a message contains this
 void open_log(const std::wstring& path);
 void fatal_message(const std::string& text);
 void install_crash_handler();
-bool readable(const void* p, size_t n);
 const char* import_name_at(uint64_t address);
 
 std::wstring wide(const std::string& utf8);
@@ -30,6 +32,7 @@ extern const std::string kGuestHome;   // /data/data/<package>
 extern const std::string kGuestFiles;  // kGuestHome + "/files"
 
 std::vector<std::string> lines_of(const std::string& text);
+uint64_t hash(const void* data, size_t n, uint64_t seed);
 bool file_exists(const std::wstring& path);
 bool read_file(const std::wstring& path, std::string& out);
 bool write_file(const std::wstring& path, const std::string& data);         // plain

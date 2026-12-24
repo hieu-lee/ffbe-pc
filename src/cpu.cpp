@@ -14,6 +14,9 @@
 #include <dynarmic/interface/exclusive_monitor.h>
 
 #include "host.h"
+#include "translations.h"
+
+extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 using namespace Dynarmic;
 
@@ -22,15 +25,18 @@ static constexpr int kMaxImports = 2048;
 static ExclusiveMonitor monitor(kMaxThreads);
 
 static std::mutex import_lock;
-static u32* stubs;
+alignas(8) static u32 stubs[kMaxImports * 2];  // guest code
 static int import_count;
-static struct Import { const char* name; Handler run; void* target; bool outside; } imports[kMaxImports];
+static struct Import { const char* name; Handler run; void* target; Runs runs; HostCall direct; } imports[kMaxImports];
 static std::unordered_map<std::string_view, u64> import_index;
 static int return_import;
 
 static FILE* log_file;
 static std::mutex log_lock;
-bool trace_imports = false;
+bool trace_imports = false, check_shortcuts = false;
+std::string timed_imports;
+static struct { double seconds; int calls; } import_times[kMaxImports];
+static bool is_timed(const char* name) { return !timed_imports.empty() && !strncmp(name, timed_imports.c_str(), timed_imports.size()); }
 static const char quiet[] = "memcmp malloc free memmove memcpy memchr memset strlen strcmp calloc realloc pthread_self pthread_mutex_lock pthread_mutex_unlock gettimeofday clock_gettime div pthread_getspecific OpenSL ES";
 
 void open_log(const std::wstring& path) {
@@ -60,16 +66,13 @@ void logf(const char* format, ...) {
     va_end(ap);
 }
 
-static thread_local Cpu* current;
-
-bool readable(const void* p, size_t n) {
-    MEMORY_BASIC_INFORMATION m;
-    for (u64 a = (u64)p; a < (u64)p + n;) {
-        if (!VirtualQuery((void*)a, &m, sizeof m) || m.State != MEM_COMMIT || (m.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
-        a = (u64)m.BaseAddress + m.RegionSize;
-    }
-    return true;
-}
+// The Cpu of this thread, in a slot of Windows: thread variables of mingw are slow, and most imports need this one.
+static const DWORD slot = [] {
+    DWORD i = TlsAlloc();
+    if (i >= TLS_MINIMUM_AVAILABLE) abort();  // those further on are somewhere else
+    return i;
+}();
+static Cpu* current() { return (Cpu*)__readgsqword(0x1480 + slot * 8); }  // TlsSlots of the TEB
 
 static void log_state(Cpu& c) {
     logf("  guest thread %d pc %s lr %s sp %llx", c.id, describe(c.jit->GetPC()).c_str(), describe(c.r[30]).c_str(), (unsigned long long)c.sp());
@@ -83,8 +86,16 @@ static void log_state(Cpu& c) {
     }
 }
 
+u64 guest_address(u64 host) {
+    Cpu* c = current();
+    if (!c || host - c->jit->CodeStart() >= c->jit->CodeSize()) return 0;
+    for (auto& b : c->jit->TranslatedBlocks())
+        if (host - (u64)b.host < b.size) return b.guest;
+    return 0;
+}
+
 void log_guest_state() {
-    if (current) log_state(*current);
+    if (Cpu* c = current()) log_state(*c);
 }
 
 void die(const char* format, ...) {
@@ -103,23 +114,45 @@ void die(const char* format, ...) {
     __builtin_unreachable();
 }
 
-// The JIT comes here after a fault on a guest address.
-static u64 checked(u64 a, size_t n, const char* what) {
-    if (!readable((void*)a, n)) die("guest %s at %llx", what, (unsigned long long)a);
-    return a;
-}
+static void run_handler(Cpu& c, const Import& i) { i.run(c, i.target); }
 
 struct Callbacks final : A64::UserCallbacks {
     Cpu& c;
+    std::unordered_map<u32, HostCall> handlers;
     explicit Callbacks(Cpu& c) : c(c) {}
 
-    template <class T> static T load(u64 a) { T x; memcpy(&x, (void*)checked(a, sizeof x, "read"), sizeof x); return x; }
-    template <class T> static void store(u64 a, T x) { memcpy((void*)checked(a, sizeof x, "write"), &x, sizeof x); }
-    template <class T> static bool swap(u64 a, T x, T old) { return __sync_bool_compare_and_swap((T*)checked(a, sizeof x, "write"), old, x); }
+    // Translated code does not use these: guest memory is our own.
+    template <class T> static T load(u64 a) { return *(T*)a; }
+    template <class T> static void store(u64 a, T x) { *(T*)a = x; }
 
     std::optional<u32> MemoryReadCode(u64 a) override {
         if (a < 0x10000) return std::nullopt;
+        c.foreign_code |= a - game.base >= game.end - game.base && a - (u64)stubs >= sizeof stubs;
         return *(u32*)a;
+    }
+    // Every call between functions of the library goes through a PLT stub, whose target no longer changes:
+    // adrp x16, page; ldr x17, [x16, #n]; add x16, x16, #n; br x17
+    u64 BranchTarget(u64 a) override {
+        while (a >= 0x10000) {
+            const u32* p = (u32*)a;
+            if ((p[0] & 0x9F00001F) != 0x90000010 || (p[1] & 0xFFC003FF) != 0xF9400211 || p[3] != 0xD61F0220) break;
+            i64 pages = (i32)((p[0] & 0xFFFFE0) << 8) >> 11 | (i32)(p[0] >> 29 & 3);
+            a = *(u64*)((a & ~0xFFFull) + pages * 4096 + (p[1] >> 10 & 0xFFF) * 8);
+        }
+        return a;
+    }
+    const HostCall* GetHostCall(u64 a) override {
+        if (a < 0x10000 || !trace_after.empty()) return nullptr;
+        const u32* p = (u32*)a;
+        u32 n = p[0] >> 5 & 0xFFFF;
+        if ((p[0] & 0xFFE0001F) != 0xD4000001 || p[1] != 0xD65F03C0 || !n || n >= (u32)import_count) return nullptr;
+        const Import& i = imports[n];
+        if (i.runs != Runs::inside || is_timed(i.name)) return nullptr;
+        if (i.direct.function) return &i.direct;
+        HostCall& h = handlers[n];
+        h.function = (void (*)())run_handler;
+        h.args = {{{HostCall::Kind::Constant, (u64)&c}, {HostCall::Kind::Constant, (u64)&i}}};
+        return &h;
     }
     u8 MemoryRead8(u64 a) override { return load<u8>(a); }
     u16 MemoryRead16(u64 a) override { return load<u16>(a); }
@@ -131,25 +164,17 @@ struct Callbacks final : A64::UserCallbacks {
     void MemoryWrite32(u64 a, u32 x) override { store(a, x); }
     void MemoryWrite64(u64 a, u64 x) override { store(a, x); }
     void MemoryWrite128(u64 a, A64::Vector x) override { store(a, x); }
-    bool MemoryWriteExclusive8(u64 a, u8 x, u8 e) override { return swap(a, x, e); }
-    bool MemoryWriteExclusive16(u64 a, u16 x, u16 e) override { return swap(a, x, e); }
-    bool MemoryWriteExclusive32(u64 a, u32 x, u32 e) override { return swap(a, x, e); }
-    bool MemoryWriteExclusive64(u64 a, u64 x, u64 e) override { return swap(a, x, e); }
-    bool MemoryWriteExclusive128(u64 a, A64::Vector x, A64::Vector e) override {
-        unsigned __int128 now, old;
-        memcpy(&now, &x, 16);
-        memcpy(&old, &e, 16);
-        return swap(a, now, old);
-    }
     void InterpreterFallback(u64 pc, size_t n) override { die("no translation for %d instructions at %s", (int)n, describe(pc).c_str()); }
     void CallSVC(u32 n) override {
         const Import& i = imports[n];
         if (trace_imports && !strstr(quiet, i.name)) logf("[%d] %s %llx %llx %llx from %s", c.id, i.name, (unsigned long long)c.r[0], (unsigned long long)c.r[1], (unsigned long long)c.r[2], describe(c.r[30]).c_str());
-        if (i.outside) {
+        if (i.runs == Runs::outside) {
             c.pending = (int)n;
             c.jit->HaltExecution();
         } else {
-            i.run(c, i.target);
+            double start = is_timed(i.name) ? seconds() : 0;
+            run_handler(c, i);
+            if (start) import_times[n].seconds += seconds() - start, import_times[n].calls++;
         }
     }
     void ExceptionRaised(u64 pc, A64::Exception e) override {
@@ -161,24 +186,41 @@ struct Callbacks final : A64::UserCallbacks {
     u64 GetCNTPCT() override { return nanoseconds(); }
 };
 
-u64 make_import(const char* name, Handler h, void* target, bool outside) {
+u64 make_import(const char* name, Handler h, void* target, Runs runs, const HostCall& direct) {
     std::lock_guard l(import_lock);
-    auto add = [&](const char* n, Handler run, void* t, bool out) {
+    auto add = [](const Import& import) {
         if (import_count == kMaxImports) die("too many imports");
         int i = import_count++;
-        imports[i] = {n, run, t, out};
+        imports[i] = import;
         stubs[i * 2] = 0xD4000001 | i << 5;  // svc #i
         stubs[i * 2 + 1] = 0xD65F03C0;       // ret
         return i;
     };
-    if (!stubs) {
-        stubs = (u32*)VirtualAlloc(nullptr, kMaxImports * 8, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-        add("<kernel>", [](Cpu& c, void*) { kernel_call(c); }, nullptr, false);  // `svc #0` of the game itself
-        return_import = add("<return>", [](Cpu&, void*) {}, nullptr, true);
+    if (!import_count) {
+        add({"<kernel>", [](Cpu& c, void*) { kernel_call(c); }, nullptr, Runs::inside, {}});  // `svc #0` of the game itself
+        return_import = add({"<return>", [](Cpu&, void*) {}, nullptr, Runs::outside, {}});
     }
-    u64 at = (u64)&stubs[add(name, h, target, outside) * 2];
+    // Translated code is kept for the next start, when a DLL may be somewhere else.
+    bool ours = (u64)target - (u64)&__ImageBase < ((IMAGE_NT_HEADERS*)((u64)&__ImageBase + __ImageBase.e_lfanew))->OptionalHeader.SizeOfImage;
+    u64 at = (u64)&stubs[add({name, h, target, runs, ours ? direct : HostCall{}}) * 2];
     import_index[name] = at;
     return at;
+}
+
+std::string import_time_report() {
+    std::vector<std::pair<double, int>> v;
+    for (int i = 0; i < import_count; i++)
+        if (import_times[i].calls) v.push_back({import_times[i].seconds, i});
+    std::sort(v.rbegin(), v.rend());
+    std::string r;
+    char b[200];
+    for (size_t i = 0; i < v.size() && i < 25; i++) {
+        auto& t = import_times[v[i].second];
+        snprintf(b, sizeof b, "%8.2f ms %7d calls of %s\n", t.seconds * 1000, t.calls, imports[v[i].second].name);
+        r += b;
+    }
+    memset(import_times, 0, sizeof import_times);
+    return r;
 }
 
 u64 make_data(const char* name, void* data) {
@@ -192,8 +234,18 @@ u64 find_import(const char* name) {
     return i == import_index.end() ? 0 : i->second;
 }
 
+u64 hash_imports(u64 h) {
+    for (int i = 0; i < import_count; i++) {
+        const Import& m = imports[i];
+        h = hash(m.name, strlen(m.name), h);
+        h = hash(&m.runs, sizeof m.runs, h);
+        h = hash(&m.direct.function, sizeof m.direct.function, h);
+    }
+    return h;
+}
+
 const char* import_name_at(u64 address) {
-    if (!stubs || address < (u64)stubs || address >= (u64)(stubs + import_count * 2)) return nullptr;
+    if (address < (u64)stubs || address >= (u64)(stubs + import_count * 2)) return nullptr;
     return imports[(address - (u64)stubs) / 8].name;
 }
 
@@ -202,7 +254,9 @@ static std::vector<Cpu*> idle, all;
 static int cpu_count;
 
 static Cpu* new_cpu() {
-    Cpu* c = new Cpu;
+    static Cpu first;
+    static Callbacks first_callbacks(first);
+    Cpu* c = cpu_count ? new Cpu : &first;
     c->id = cpu_count++;
     if (c->id >= kMaxThreads) die("too many threads");
     c->stack_size = c->id == 0 ? 16 << 20 : 2 << 20;
@@ -211,7 +265,7 @@ static Cpu* new_cpu() {
     c->tls[5] = stack_guard;  // bionic keeps the stack protector value in TLS slot 5
 
     A64::UserConfig conf;
-    conf.callbacks = new Callbacks(*c);
+    conf.callbacks = c->id ? new Callbacks(*c) : &first_callbacks;
     conf.processor_id = c->id;
     conf.global_monitor = &monitor;
     conf.tpidr_el0 = &c->tpidr;
@@ -222,12 +276,15 @@ static Cpu* new_cpu() {
     conf.fastmem_pointer = 0;
     conf.fastmem_address_space_bits = 64;
     conf.fastmem_exclusive_access = true;
+    conf.fastmem_fallback = false;  // a fault is a bug and goes to the crash handler
+    conf.asynchronous_halt = false;
     // An exclusive store is one compare-and-swap with the loaded value, like QEMU does it.
     // The code of the game only needs that; the monitor would be one lock for all threads.
     conf.unsafe_optimizations = true;
     conf.optimizations = all_safe_optimizations | OptimizationFlag::Unsafe_IgnoreGlobalMonitor;
     conf.define_unpredictable_behaviour = true;
-    conf.code_cache_size = 512 << 20;  // only reserved; committed as it fills
+    conf.code_cache_size = kCodeCacheSize;
+    if (!c->id) conf.code_cache_memory = translation_memory();
     c->jit = new A64::Jit(conf);
     c->r = c->jit->RegisterData();
     c->v = c->jit->VectorData();
@@ -236,7 +293,7 @@ static Cpu* new_cpu() {
 }
 
 Cpu& cpu() {
-    if (current) return *current;
+    if (Cpu* c = current()) return *c;
     Cpu* c = nullptr;
     {
         std::lock_guard l(cpu_lock);
@@ -250,17 +307,18 @@ Cpu& cpu() {
     c->jit->SetSP((u64)c->stack + c->stack_size - 64);
     c->tid = GetCurrentThreadId();
     c->error = 0;
-    current = c;
+    TlsSetValue(slot, c);
     return *c;
 }
 
 void cpu_release() {
-    if (!current) return;
-    current->specific.clear();
-    current->self = nullptr;
+    Cpu* c = current();
+    if (!c) return;
+    c->specific.clear();
+    c->self = nullptr;
     std::lock_guard l(cpu_lock);
-    idle.push_back(current);
-    current = nullptr;
+    idle.push_back(c);
+    TlsSetValue(slot, nullptr);
 }
 
 u64 guest_run(Cpu& c, u64 fn) {
@@ -277,7 +335,7 @@ u64 guest_run(Cpu& c, u64 fn) {
         if (p < 0) continue;
         c.pending = -1;
         if (p == return_import) break;
-        imports[p].run(c, imports[p].target);
+        run_handler(c, imports[p]);
     }
     c.depth--;
     j->SetPC(pc);

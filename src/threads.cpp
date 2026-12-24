@@ -224,7 +224,7 @@ void init_threads() {
             WaitOnAddress(state, &now, 4, INFINITE);
         }
         c.r[0] = 0;
-    }, true);
+    }, Runs::outside);
 
     bind("pthread_mutexattr_init", +[](i64* a) { *a = 0; return 0; });
     bind("pthread_mutexattr_destroy", +[](i64*) { return 0; });

@@ -33,12 +33,14 @@ struct Cpu {
     int id = 0;
     int pending = -1;  // import to run once the JIT has returned
     int error = 0;     // errno of the guest
+    char* token = nullptr;  // of strtok
     u32 tid = 0;
     u64 tpidr = 0;
     alignas(16) u64 tls[64] = {};
     u8* stack = nullptr;
     size_t stack_size = 0;
     int depth = 0;
+    bool foreign_code = false;    // translated something that is not in the game library
     std::vector<void*> specific;  // pthread keys
     void* self = nullptr;         // guest pthread_t
     std::vector<void*> locals;    // JNI local references
@@ -52,6 +54,7 @@ struct Cpu {
 
 Cpu& cpu();              // of the calling thread, made on first use
 void cpu_release();      // the thread is about to end
+u64 guest_address(u64 host);  // the guest code that this translated code of the thread belongs to, or 0
 void log_guest_state();  // registers and guest call stack of this thread
 void log_all_guest_threads();
 
@@ -74,9 +77,15 @@ template <class... A> u64 guest_call(u64 fn, A... args) {
 }
 
 using Handler = void (*)(Cpu&, void* target);
-// Makes a guest-callable function and returns its address. `outside`: the handler itself
-// calls guest code, so it has to run after the JIT has returned.
-u64 make_import(const char* name, Handler h, void* target, bool outside);
+using HostCall = Dynarmic::A64::HostCall;
+// How an import runs. Inside: called by the translated code that needs it. Outside: the handler
+// itself calls guest code, so it has to run after the JIT has returned.
+// Jump: it goes on somewhere else than behind the call.
+enum class Runs { inside, outside, jump };
+// Makes a guest-callable function and returns its address. `direct`: how translated code can call
+// the target without the handler, if it can.
+u64 make_import(const char* name, Handler h, void* target, Runs runs, const HostCall& direct = {});
+u64 hash_imports(u64 seed);  // of everything about them that translated code depends on
 u64 make_data(const char* name, void* data);
 u64 find_import(const char* name);
 
@@ -162,13 +171,32 @@ template <class R, class... A> void call_host(Cpu& c, void* target) {
     else give<R>(c, std::apply(f, t));
 }
 
+// The same for translated code, or an empty HostCall when the arguments do not fit into registers.
+template <class R, class... A> HostCall direct_call(R (*f)(A...)) {
+    constexpr auto fits = [](size_t size) { return size == 4 || size == 8; };
+    constexpr bool simple = sizeof...(A) <= 4 && (std::is_scalar_v<A> && ...) && ((sizeof(A) <= 8) && ...);
+    HostCall c;
+    if constexpr (std::is_void_v<R>) c.result = HostCall::Kind::None;
+    else if constexpr (std::is_same_v<R, float>) c.result = HostCall::Kind::S;
+    else if constexpr (std::is_same_v<R, double>) c.result = HostCall::Kind::D;
+    else if constexpr (std::is_scalar_v<R> && fits(sizeof(R))) c.result = sizeof(R) == 8 ? HostCall::Kind::X : HostCall::Kind::W;
+    else return {};
+    if constexpr (!simple) return {};
+    u64 n = 0, gp = 0, fp = 0;
+    ((c.args[n++] = std::is_same_v<A, float>    ? HostCall::Argument{HostCall::Kind::S, fp++}
+                    : std::is_same_v<A, double> ? HostCall::Argument{HostCall::Kind::D, fp++}
+                                                : HostCall::Argument{sizeof(A) == 8 ? HostCall::Kind::X : HostCall::Kind::W, gp++}), ...);
+    c.function = (void (*)())f;
+    return c;
+}
+
 // bind("strlen", +[](const char* s) -> u64 { ... }): the types of the lambda decide how the
 // arguments are read, so guest `long` must be written as i64.
-template <class R, class... A> u64 bind(const char* name, R (*f)(A...), bool outside = false) {
-    return make_import(name, call_host<R, A...>, (void*)f, outside);
+template <class R, class... A> u64 bind(const char* name, R (*f)(A...), Runs runs = Runs::inside) {
+    return make_import(name, call_host<R, A...>, (void*)f, runs, direct_call(f));
 }
-inline u64 bind_raw(const char* name, void (*f)(Cpu&), bool outside = false) {
-    return make_import(name, [](Cpu& c, void* t) { ((void (*)(Cpu&))t)(c); }, (void*)f, outside);
+inline u64 bind_raw(const char* name, void (*f)(Cpu&), Runs runs = Runs::inside) {
+    return make_import(name, [](Cpu& c, void* t) { ((void (*)(Cpu&))t)(c); }, (void*)f, runs);
 }
 
 struct Sym { u32 name; u8 info, other; u16 shndx; u64 value, size; };

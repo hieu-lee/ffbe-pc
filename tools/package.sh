@@ -7,6 +7,7 @@ dest=${1:?where to}
 "$root/tools/dev.sh"
 mkdir -p "$dest/fonts" "$dest/licenses"
 cp "$root/build/exvius.exe" "$dest/Exvius.exe"
+cp "$root/deps/webview2/WebView2Loader.dll" "$dest/"
 LD_LIBRARY_PATH="$root/deps/sys/usr/lib/x86_64-linux-gnu" "$root/deps/sys/usr/bin/x86_64-w64-mingw32-strip" "$dest/Exvius.exe"
 cp "$root"/fonts/* "$dest/fonts/"
 license() { cp "$root/deps/$2" "$dest/licenses/$1.txt"; }
@@ -20,6 +21,7 @@ license FreeType freetype-VER-2-13-3/docs/FTL.TXT
 license mimalloc mimalloc-2.2.4/LICENSE
 license musl musl-1.2.5/COPYRIGHT
 license zlib zlib-1.3.1/LICENSE
+license WebView2 webview2/LICENSE.txt
 license json inc/json-LICENSE.MIT
 license optimized-routines aor/LICENSE
 cat > "$dest/README.txt" <<'T'

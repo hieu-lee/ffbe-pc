@@ -1,0 +1,680 @@
+#include "faster.h"
+
+#include <mimalloc.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cstring>
+#include <limits>
+#include <mutex>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+#include "guest.h"
+#include "host.h"
+#include "libc.h"
+
+// ---- the containers of the game (libc++). Memory comes from its malloc.
+
+struct String {
+    union {
+        struct { u64 capacity; u64 size; char* data; } large;  // the lowest bit of the capacity is set
+        struct { u8 twice_size; char data[23]; } small;
+    };
+    bool is_large() const { return small.twice_size & 1; }
+    std::string_view view() const { return is_large() ? std::string_view(large.data, large.size) : std::string_view(small.data, small.twice_size >> 1); }
+    void set(std::string_view s) {  // the string has no memory yet
+        char* to = small.data;
+        if (s.size() <= 22) small.twice_size = (u8)(s.size() * 2);
+        else {
+            u64 capacity = (s.size() + 16) & ~15ull;
+            to = (char*)mi_malloc(capacity);
+            large = {capacity | 1, s.size(), to};
+        }
+        memcpy(to, s.data(), s.size());
+        to[s.size()] = 0;
+    }
+    void free() {
+        if (is_large()) mi_free(large.data);
+    }
+    void replace(std::string_view s) {  // keeps its memory when that is enough
+        u64 capacity = is_large() ? (large.capacity & ~1ull) - 1 : 22;
+        if (s.size() > capacity) {
+            free();
+            set(s);
+            return;
+        }
+        char* to = is_large() ? large.data : small.data;
+        memmove(to, s.data(), s.size());
+        to[s.size()] = 0;
+        if (is_large()) large.size = s.size();
+        else small.twice_size = (u8)(s.size() * 2);
+    }
+};
+static_assert(sizeof(String) == 24);
+
+// ---- text to numbers: the game puts the text into a stringstream and reads the number from there
+
+static bool space(char c) { return c == ' ' || (u8)(c - 9) < 5; }
+
+// `stream >> number` of an integer that is 0 before.
+template <class T> static T number(std::string_view s) {
+    size_t i = 0;
+    while (i < s.size() && space(s[i])) i++;
+    s = s.substr(i);
+    bool negative = !s.empty() && s[0] == '-', digits = false;
+    unsigned __int128 x = 0;
+    for (i = !s.empty() && (s[0] == '-' || s[0] == '+'); i < s.size() && (u8)(s[i] - '0') < 10; i++) {
+        if (x <= UINT64_MAX) x = x * 10 + (u8)(s[i] - '0');
+        digits = true;
+    }
+    if (!digits) return 0;
+    if constexpr (std::is_signed_v<T>) {
+        unsigned __int128 limit = (unsigned __int128)std::numeric_limits<T>::max() + negative;
+        x = std::min(x, limit);
+        return (T)(negative ? -(__int128)x : (__int128)x);
+    } else {
+        if (x > std::numeric_limits<T>::max()) return std::numeric_limits<T>::max();
+        return (T)(negative ? -(u64)x : (u64)x);
+    }
+}
+
+template <class T> static u64 number_of(const String* s) {
+    return (std::make_unsigned_t<T>)number<T>(s->view());
+}
+static u64 int_of_text(const char* s) { return s ? (u32)number<i32>(s) : 0; }
+
+// The first number of a list like 12:30.
+static bool first_number(std::string_view s, i32& x) {
+    s = s.substr(0, s.find('\0'));
+    size_t from = s.find_first_not_of(':');
+    if (from == s.npos || s == " ") return false;
+    s = s.substr(from);
+    x = number<i32>(s.substr(0, s.find(':')));
+    return true;
+}
+
+// BattleUtils::compDmgFrame(a, b): a comes first
+static u32 frame_before(const String* a, const String* b) {
+    if (a->view().empty()) return 1;
+    if (b->view().empty()) return 0;
+    i32 x, y;
+    if (!first_number(a->view(), x)) return 1;
+    if (!first_number(b->view(), y)) return 0;
+    return x < y;
+}
+
+// ---- JSON: picojson of the game
+
+enum class Type : i32 { null, boolean, number, string, array, object };
+struct Tree;
+struct Array;
+struct Value {
+    Type type;
+    union { bool boolean; double number; String* string; Array* array; Tree* object; };
+};
+struct Array { Value *begin, *end, *limit; };
+struct Node {
+    Node *left, *right, *parent;
+    bool black;
+    String key;
+    Value value;
+};
+struct Tree {
+    Node* first;
+    Node* root;  // the address of this field is the end: a node whose left child is the root
+    u64 size;
+    Node* end() { return (Node*)&root; }
+};
+static_assert(sizeof(Value) == 16 && offsetof(Node, key) == 32 && offsetof(Node, value) == 56);
+
+static void destroy(Value& v);
+static void destroy(Node* n) {
+    for (Node* next; n; n = next) {
+        destroy(n->left);
+        next = n->right;
+        destroy(n->value);
+        n->key.free();
+        mi_free(n);
+    }
+}
+static void destroy(Value& v) {
+    if (v.type == Type::string) {
+        v.string->free();
+        mi_free(v.string);
+    } else if (v.type == Type::array) {
+        for (Value* x = v.array->begin; x != v.array->end; x++) destroy(*x);
+        mi_free(v.array->begin);
+        mi_free(v.array);
+    } else if (v.type == Type::object) {
+        destroy(v.object->root);
+        mi_free(v.object);
+    }
+}
+static void destroy_value(Value* v) { destroy(*v); }
+
+static void rotate(Node* x, bool left) {
+    Node* y = left ? x->right : x->left;
+    Node*& inner = left ? y->left : y->right;
+    (left ? x->right : x->left) = inner;
+    if (inner) inner->parent = x;
+    y->parent = x->parent;
+    (x == x->parent->left ? x->parent->left : x->parent->right) = y;
+    inner = x;
+    x->parent = y;
+}
+
+static void insert(Tree& t, Node* parent, Node*& place, Node* x) {
+    x->left = x->right = nullptr;
+    x->parent = parent;
+    place = x;
+    if (t.first->left) t.first = t.first->left;
+    t.size++;
+    x->black = x == t.root;
+    while (x != t.root && !x->parent->black) {
+        Node *p = x->parent, *g = p->parent;
+        bool left = p == g->left;
+        if (Node* uncle = left ? g->right : g->left; uncle && !uncle->black) {
+            p->black = uncle->black = true;
+            g->black = g == t.root;
+            x = g;
+            continue;
+        }
+        if (x == (left ? p->right : p->left)) rotate(p, left), p = x;
+        p->black = true;
+        g->black = false;
+        rotate(g, !left);
+        break;
+    }
+}
+
+static Value& member(Tree& t, std::string_view key) {
+    Node *parent = t.end(), **place = &t.root;
+    while (*place) {
+        parent = *place;
+        int order = key.compare(parent->key.view());
+        if (!order) return parent->value;
+        place = order < 0 ? &parent->left : &parent->right;
+    }
+    Node* x = (Node*)mi_malloc(sizeof(Node));
+    x->key.set(key);
+    x->value.type = Type::null;
+    insert(t, parent, *place, x);
+    return x->value;
+}
+
+struct Input {
+    const char *at, *end;
+    int last = 0;  // -1 at the end
+    bool again = false;
+    int line = 1;
+
+    int get() {
+        if (again) {
+            again = false;
+            return last;
+        }
+        if (at == end) return last = -1;
+        if (last == '\n') line++;
+        return last = (u8)*at++;
+    }
+    void back() { again = last != -1; }
+    void skip_space() {
+        int c;
+        do c = get();
+        while (c == ' ' || c == '\t' || c == '\n' || c == '\r');
+        back();
+    }
+    bool expect(int c) {
+        skip_space();
+        if (get() == c) return true;
+        back();
+        return false;
+    }
+    bool match(const char* s) {
+        for (; *s; s++)
+            if (get() != *s) {
+                back();
+                return false;
+            }
+        return true;
+    }
+    int hex4() {
+        int x = 0;
+        for (int i = 0; i < 4; i++) {
+            int c = get();
+            if (c == -1) return -1;
+            if (c >= '0' && c <= '9') c -= '0';
+            else if (c >= 'A' && c <= 'F') c -= 'A' - 10;
+            else if (c >= 'a' && c <= 'f') c -= 'a' - 10;
+            else {
+                back();
+                return -1;
+            }
+            x = x * 16 + c;
+        }
+        return x;
+    }
+};
+
+static bool parse_code(std::string& s, Input& in) {
+    int c = in.hex4();
+    if (c == -1) return false;
+    if (0xd800 <= c && c <= 0xdfff) {
+        if (0xdc00 <= c) return false;  // the second half of a pair
+        if (in.get() != '\\' || in.get() != 'u') {
+            in.back();
+            return false;
+        }
+        int second = in.hex4();
+        if (!(0xdc00 <= second && second <= 0xdfff)) return false;
+        c = ((c - 0xd800) << 10 | (second - 0xdc00)) + 0x10000;
+    }
+    if (c < 0x80) s += (char)c;
+    else {
+        if (c < 0x800) s += (char)(0xc0 | c >> 6);
+        else {
+            if (c < 0x10000) s += (char)(0xe0 | c >> 12);
+            else {
+                s += (char)(0xf0 | c >> 18);
+                s += (char)(0x80 | (c >> 12 & 0x3f));
+            }
+            s += (char)(0x80 | (c >> 6 & 0x3f));
+        }
+        s += (char)(0x80 | (c & 0x3f));
+    }
+    return true;
+}
+
+// Reads up to the closing quote. `text` is a part of the input, or `room` when something was escaped.
+static bool parse_text(std::string_view& text, std::string& room, Input& in) {
+    if (!in.again) {
+        const char* p = in.at;
+        while (p != in.end && *p != '"' && *p != '\\' && (u8)*p >= ' ') p++;
+        if (p != in.end && *p == '"') {
+            text = {in.at, (size_t)(p - in.at)};
+            if (in.last == '\n') in.line++;
+            in.last = '"';
+            in.at = p + 1;
+            return true;
+        }
+    }
+    room.clear();
+    bool ok = false;
+    for (;;) {
+        int c = in.get();
+        if (c < ' ') {
+            in.back();
+            break;
+        }
+        if (c == '"') {
+            ok = true;
+            break;
+        }
+        if (c == '\\') {
+            c = in.get();
+            if (c == 'u') {
+                if (!parse_code(room, in)) break;
+                continue;
+            }
+            static const char from[] = "\"\\/bfnrt", to[] = "\"\\/\b\f\n\r\t";
+            const char* which = c > 0 ? strchr(from, c) : nullptr;
+            if (!which) break;
+            c = to[which - from];
+        }
+        room += (char)c;
+    }
+    text = room;
+    return ok;
+}
+
+static bool parse_number(Value& v, Input& in) {
+    const char* from = in.at - 1;  // the first character has been read and put back
+    char c;
+    in.again = false;
+    const char* p = from;
+    while (p != in.end && (c = *p, (u8)(c - '0') < 10 || c == '+' || c == '-' || c == 'e' || c == 'E' || c == '.')) p++;
+    in.at = p;
+    in.last = (u8)p[-1];
+    in.get();
+    in.back();
+    double x = 0;
+    const char* digits = from + (*from == '-');
+    bool ok = true;
+    if (p - digits <= 15 && p != digits && std::all_of(digits, p, [](char c) { return (u8)(c - '0') < 10; })) {
+        for (; digits != p; digits++) x = x * 10 + (*digits - '0');
+        if (*from == '-') x = -x;
+    } else {
+        std::string s(from, p);
+        char* end;
+        x = text_to_double(s.c_str(), &end);
+        ok = end == s.c_str() + s.size();
+    }
+    destroy(v);
+    v.type = Type::number;
+    v.number = x;
+    return ok;
+}
+
+static bool parse(Value& v, Input& in);
+
+static bool parse_array(Value& v, Input& in) {
+    destroy(v);
+    v.array = (Array*)mi_zalloc(sizeof(Array));
+    v.type = Type::array;
+    if (in.expect(']')) return true;
+    do {
+        Array& a = *v.array;
+        if (a.end == a.limit) {
+            size_t n = a.end - a.begin, room = std::max<size_t>(1, n * 2);
+            a.begin = (Value*)mi_realloc(a.begin, room * sizeof(Value));
+            a.end = a.begin + n;
+            a.limit = a.begin + room;
+        }
+        a.end->type = Type::null;
+        if (!parse(*a.end++, in)) return false;
+    } while (in.expect(','));
+    return in.expect(']');
+}
+
+static bool parse_object(Value& v, Input& in) {
+    destroy(v);
+    Tree* t = v.object = (Tree*)mi_zalloc(sizeof(Tree));
+    t->first = t->end();
+    v.type = Type::object;
+    if (in.expect('}')) return true;
+    std::string room;
+    do {
+        std::string_view key;
+        if (!in.expect('"') || !parse_text(key, room, in) || !in.expect(':')) return false;
+        Value x{};
+        if (!parse(x, in)) {
+            destroy(x);
+            return false;
+        }
+        Value& place = member(*t, key);
+        destroy(place);
+        place = x;
+    } while (in.expect(','));
+    return in.expect('}');
+}
+
+static bool parse(Value& v, Input& in) {
+    in.skip_space();
+    int c = in.get();
+    auto simple = [&](const char* rest, Type type, bool b) {
+        if (!in.match(rest)) return false;
+        destroy(v);
+        v.type = type;
+        if (type == Type::boolean) v.boolean = b;
+        return true;
+    };
+    switch (c) {
+        case 'n': return simple("ull", Type::null, false);
+        case 'f': return simple("alse", Type::boolean, false);
+        case 't': return simple("rue", Type::boolean, true);
+        case '[': return parse_array(v, in);
+        case '{': return parse_object(v, in);
+        case '"': {
+            std::string_view text;
+            std::string room;
+            bool ok = parse_text(text, room, in);
+            destroy(v);
+            v.type = Type::string;
+            v.string = (String*)mi_malloc(sizeof(String));
+            v.string->set(text);
+            return ok;
+        }
+    }
+    in.back();
+    return ((u8)(c - '0') < 10 && c > 0) || c == '-' ? parse_number(v, in) : false;
+}
+
+// Iterator picojson::parse(value& out, const Iterator& first, const Iterator& last, std::string* error)
+static const char* parse_json(Value* out, const char* const* first, const char* const* last, String* error) {
+    Input in{*first, *last};
+    if (!parse(*out, in) && error) {
+        std::string text = "syntax error at line " + std::to_string(in.line) + " near: ";
+        for (int c; (c = in.get()) != -1 && c != '\n';)
+            if (c >= ' ') text += (char)c;
+        error->replace(text);
+    }
+    return in.at;
+}
+
+// std::string picojson::value::to_str() const
+static void value_text(Cpu& c) {
+    auto& v = *(Value*)c.r[0];
+    auto* out = (String*)c.r[8];
+    char b[256];
+    switch (v.type) {
+        case Type::null: out->set("null"); break;
+        case Type::boolean: out->set(v.boolean ? "true" : "false"); break;
+        case Type::number: __mingw_snprintf(b, sizeof b, "%f", v.number), out->set(b); break;
+        case Type::string: out->set(v.string->view()); break;
+        case Type::array: out->set("array"); break;
+        case Type::object: out->set("object"); break;
+        default: out->set("");
+    }
+}
+
+// The reader for strings in the server that was added to the game: `at` is before the opening quote.
+struct Reader {
+    String* text;
+    u64 at;
+};
+static bool read_hex(Reader& r, std::string_view s, u32& x) {
+    if (r.at + 4 > s.size()) return false;
+    x = 0;
+    for (int i = 0; i < 4; i++) {
+        u8 c = (u8)s[r.at++];
+        if ((u8)(c - '0') < 10) c -= '0';
+        else if ((u8)(c - 'a') < 6) c -= 'a' - 10;
+        else if ((u8)(c - 'A') < 6) c -= 'A' - 10;
+        else return false;
+        x = x << 4 | c;
+    }
+    return true;
+}
+static bool read_string(Reader& r, std::string_view s, std::string& out) {
+    if (r.at >= s.size() || s[r.at] != '"') return false;
+    r.at++;
+    for (;;) {
+        size_t to = std::min(s.find_first_of("\"\\", r.at), s.size());
+        out.append(s, r.at, to - r.at);
+        r.at = to + 1;
+        if (to == s.size()) return r.at--, false;
+        if (s[to] == '"') return true;
+        if (r.at >= s.size()) return false;
+        char c = s[r.at++];
+        if (c == 'u') {
+            u32 x, low;
+            if (!read_hex(r, s, x)) return false;
+            if (x >> 10 == 0x36 && r.at + 6 <= s.size() && s[r.at] == '\\' && s[r.at + 1] == 'u') {
+                r.at += 2;
+                if (!read_hex(r, s, low)) return false;
+                x = low + (x << 10) + 0xfca02400;
+            }
+            char utf8[4];
+            out.append(utf8, encode_utf8(x, utf8));
+            continue;
+        }
+        static const char from[] = "\"\\/bfnrt", to_[] = "\"\\/\b\f\n\r\t";
+        const char* which = c ? strchr(from, c) : nullptr;
+        if (!which) return false;
+        out += to_[which - from];
+    }
+}
+static u32 read_server_string(Reader* r, String* out) {
+    std::string s(out->view());
+    bool ok = read_string(*r, r->text->view(), s);
+    out->replace(s);
+    return ok;
+}
+
+// bool ResponseData::parse(const std::string&): a table or a part of a reply, one JSON value in each line
+static std::atomic<u32> event_tables;  // how often the list of events has been read
+static void parse_response(Cpu& c) {
+    u64 self = c.r[0], functions = *(u64*)self;
+    std::string_view text = ((String*)c.r[1])->view();
+    auto method = [&](int i) { return ((u64*)functions)[i]; };
+    static const u64 parse_array_of = game_symbol("_ZN12ResponseData10parseArrayERKNSt6__ndk16vectorIN8picojson5valueENS0_9allocatorIS3_EEEE");
+    static const u64 of_events = game_symbol("_ZTV24SpDungeonCondMstResponse") + 16;
+    if (functions == of_events) event_tables++;
+    guest_call(method(4), self);  // onReadStarted
+    bool ok = true;
+    for (size_t at = 0; ok && at < text.size();) {
+        std::string_view line = text.substr(at, text.find('\n', at) - at);
+        at += line.size() + 1;
+        if (line.empty()) continue;
+        line = line.substr(0, line.find('\0'));
+        Value v{};
+        Input in{line.data(), line.data() + line.size()};
+        parse(v, in);
+        ok = false;
+        if (v.type == Type::object) ok = guest_call(method(2), self, 0, v.object) & 1;  // parseObject
+        else if (v.type == Type::array) ok = guest_call(parse_array_of, self, v.array) & 1;
+        destroy(v);
+    }
+    if (ok) guest_call(method(5), self);  // onReadFinished
+    c.r[0] = ok;
+}
+
+// ---- SpDungeonCondMstList: which event an area or a quest belongs to. The game asks this for every
+// quest it has and looks through the whole list each time.
+
+struct Event { u8 fields[0x28]; i32 area, dungeon, mission; };
+struct EventIndex {
+    u32 table = 0;
+    i64 count = -1;
+    Event** events = nullptr;
+    std::unordered_map<i32, Event*> areas, missions;  // the first one of each
+};
+
+static Event* find_event(u64 list, i32 id, bool area) {
+    struct Items { i64 count, room; Event** at; };
+    auto& items = **(Items**)(list + 0x30);
+    i64 count = (i32)items.count;
+    if (count < 1) return nullptr;
+    static std::mutex lock;
+    static EventIndex index;
+    std::lock_guard l(lock);
+    if (index.table != event_tables || index.count != count || index.events != items.at) {
+        index = {event_tables, count, items.at, {}, {}};
+        for (i64 i = 0; i < count; i++) {
+            index.areas.emplace(items.at[i]->area, items.at[i]);
+            index.missions.emplace(items.at[i]->mission, items.at[i]);
+        }
+    }
+    auto& map = area ? index.areas : index.missions;
+    auto i = map.find(id);
+    return i == map.end() ? nullptr : i->second;
+}
+
+// ---- for the test
+
+void set_string(void* s, std::string_view text) { ((String*)s)->set(text); }
+std::string string_at(const void* s) { return std::string(((String*)s)->view()); }
+
+// The value as text, and whether its trees are in order and balanced.
+static int black_height(const Node* n) {
+    if (!n) return 1;
+    int left = black_height(n->left), right = black_height(n->right);
+    if (left != right || (n->left && (n->left->parent != n || n->left->key.view() >= n->key.view())) ||
+        (n->right && (n->right->parent != n || n->right->key.view() <= n->key.view())) || (!n->black && ((n->left && !n->left->black) || (n->right && !n->right->black))))
+        return -1000;
+    return left + n->black;
+}
+std::string json_text(const void* value) {
+    auto& v = *(const Value*)value;
+    char b[64];
+    std::string r;
+    switch (v.type) {
+        case Type::null: return "null";
+        case Type::boolean: return v.boolean ? "true" : "false";
+        case Type::number: snprintf(b, sizeof b, "%a", v.number); return b;
+        case Type::string: return "'" + std::string(v.string->view()) + "'";
+        case Type::array:
+            for (Value* x = v.array->begin; x != v.array->end; x++) r += json_text(x) + ",";
+            return "[" + r + "]";
+        case Type::object: {
+            Tree& t = *v.object;
+            auto walk = [&](auto& walk, const Node* n) -> u64 {
+                if (!n) return 0;
+                u64 count = walk(walk, n->left) + 1;
+                r += std::string(n->key.view()) + ":" + json_text(&n->value) + ",";
+                return count + walk(walk, n->right);
+            };
+            const Node* first = t.end();
+            while (first->left) first = first->left;
+            if (walk(walk, t.root) != t.size || first != t.first || black_height(t.root) < 0 || (t.root && (!t.root->black || t.root->parent != t.end()))) r += "BAD TREE";
+            return "{" + r + "}";
+        }
+    }
+    return "?";
+}
+
+// ----
+
+const std::vector<Faster>& faster_functions() {
+    static const std::vector<Faster> all = {
+        {"_ZN11CommonUtils8StrToIntERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind("StrToInt", number_of<i32>)},
+        {"_ZN11CommonUtils8StrToIntEPKc", bind("StrToInt", int_of_text)},
+        {"_ZN11CommonUtils13StrToLongLongERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind("StrToLongLong", number_of<i64>)},
+        {"_ZN11CommonUtils8toNumberIiEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<i32>)},
+        {"_ZN11CommonUtils8toNumberIsEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<i16>)},
+        {"_ZN11CommonUtils8toNumberItEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<u16>)},
+        {"_ZN11CommonUtils8toNumberIjEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<u32>)},
+        {"_ZN11CommonUtils8toNumberIlEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<i64>)},
+        {"_ZN11CommonUtils8toNumberIxEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<i64>)},
+        {"_ZN11CommonUtils8toNumberIyEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<u64>)},
+        {"_ZN11BattleUtils12compDmgFrameENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES6_", bind("compDmgFrame", frame_before)},
+        {"_ZN8picojson5parseIPKcEET_RNS_5valueERKS3_S7_PNSt6__ndk112basic_stringIcNS8_11char_traitsIcEENS8_9allocatorIcEEEE", bind("parse JSON", parse_json)},
+        {"_ZN8picojson5parseINSt6__ndk111__wrap_iterIPKcEEEET_RNS_5valueERKS6_SA_PNS1_12basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE", bind("parse JSON", parse_json)},
+        {"_ZN8picojson5valueD2Ev", bind("~value", destroy_value)},
+        {"_ZNK8picojson5value6to_strEv", bind_raw("to_str", value_text)},
+        {"_ZN12ResponseData5parseERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind_raw("ResponseData::parse", parse_response, Runs::outside)},
+        {"_ZN2ml2bm6module17transform_locator6update7DefaultERNS1_13UpdateContextE", bind("transform_locator", update_locator_of_particle)},
+        {"@403addc read_string", bind("read_string", read_server_string), 0xa9402808d10103ff},
+        {"_ZN20SpDungeonCondMstList16getMstWithAreaIdEi", bind("getMstWithAreaId", +[](u64 list, i32 id) { return find_event(list, id, true); })},
+        {"_ZN20SpDungeonCondMstList19getMstWithMissionIdEi", bind("getMstWithMissionId", +[](u64 list, i32 id) { return find_event(list, id, false); })},
+    };
+    return all;
+}
+
+// void LoginScene::procStateMstLoadWait() reads one of about 500 tables in each frame. This goes on with the
+// next ones without drawing a frame for each.
+static u64 read_table;  // the original
+static void read_tables(u64 scene) {
+    u64 loader = *(u64*)(game.base + 0x3a26408);
+    double end = seconds() + 0.04;
+    do guest_call(read_table, scene);
+    while (*(u64*)(loader + 0x38) != loader + 0x48 && seconds() < end);  // the next one is not the end of the list
+}
+
+// All pointers to a function of the game now go to another one: those of calls between its files and those in data.
+void redirect(u64 from, u64 to) {
+    for (int i = 0; i < game.phnum; i++) {
+        struct Segment { u32 type, flags; u64 offset, address, physical, file_size, size, align; };
+        auto& s = ((Segment*)game.phdr)[i];
+        if (s.type != 1 || !(s.flags & 2)) continue;
+        for (u64* p = (u64*)(game.base + s.address); p < (u64*)(game.base + s.address + s.size); p++)
+            if (*p == from) *p = to;
+    }
+}
+
+u64 original(const Faster& f) {
+    if (f.symbol[0] != '@') return game_symbol(f.symbol);
+    u64 at = game.base + strtoull(f.symbol + 1, nullptr, 16);
+    return at < game.end && *(u64*)at == f.starts_with ? at : 0;
+}
+
+void use_faster_functions() {
+    for (auto& f : faster_functions())
+        if (u64 at = original(f)) memcpy((void*)at, (void*)f.address, 8);  // two instructions: call the import, return
+        else logf("the game has no %s", f.symbol);
+    read_table = game_symbol("_ZN10LoginScene20procStateMstLoadWaitEv");
+    redirect(read_table, bind("procStateMstLoadWait", read_tables, Runs::outside));
+    use_fast_png();
+}

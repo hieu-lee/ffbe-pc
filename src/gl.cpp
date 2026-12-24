@@ -34,7 +34,7 @@ static decltype(&glClear) clear;
 static decltype(&glClearColor) clear_color;
 static decltype(&glDisable) disable;
 static decltype(&glEnable) enable;
-static decltype(&glIsEnabled) is_enabled;
+static float background[4];  // glClearColor of the game
 static decltype(&glPixelStorei) pixel_store;
 
 // Rectangles on the screen go through the scale of the window, those of textures do not.
@@ -58,14 +58,11 @@ void gl_set_window(int width, int height) {
 void gl_begin_frame() {
     if (!view.x && !view.y) return;
     // The bars beside the picture.
-    float color[4];
-    bool cut = is_enabled(GL_SCISSOR_TEST);
-    static auto get_floats = driver<decltype(&glGetFloatv)>("glGetFloatv");
-    get_floats(GL_COLOR_CLEAR_VALUE, color);
+    bool cut = gl_enabled(GL_SCISSOR_TEST);
     if (cut) disable(GL_SCISSOR_TEST);
     clear_color(0, 0, 0, 1);
     clear(GL_COLOR_BUFFER_BIT);
-    clear_color(color[0], color[1], color[2], color[3]);
+    clear_color(background[0], background[1], background[2], background[3]);
     if (cut) enable(GL_SCISSOR_TEST);
 }
 
@@ -115,6 +112,7 @@ void init_gl() {
 #define X(name) pass(#name, (decltype(&name))nullptr);
     GL_FUNCTIONS(X)
 #undef X
+    init_gl_state(+[](const char* name) { return driver<void*>(name); });
     bind_framebuffer = driver<decltype(bind_framebuffer)>("glBindFramebuffer");
     set_viewport = driver<decltype(set_viewport)>("glViewport");
     set_scissor = driver<decltype(set_scissor)>("glScissor");
@@ -124,7 +122,6 @@ void init_gl() {
     clear_color = driver<decltype(clear_color)>("glClearColor");
     disable = driver<decltype(disable)>("glDisable");
     enable = driver<decltype(enable)>("glEnable");
-    is_enabled = driver<decltype(is_enabled)>("glIsEnabled");
     pixel_store = driver<decltype(pixel_store)>("glPixelStorei");
 
     if (headless) make_offscreen();
@@ -135,13 +132,18 @@ void init_gl() {
         framebuffer = (int)f;
         if (changed) place(viewport, set_viewport), place(scissor, set_scissor);
     });
+    bind("glClearColor", +[](float r, float g, float b, float a) {
+        clear_color(r, g, b, a);
+        float x[4] = {r, g, b, a};
+        memcpy(background, x, sizeof x);
+    });
     bind("glViewport", +[](int x, int y, int w, int h) { int r[4] = {x, y, w, h}; memcpy(viewport, r, sizeof r); place(r, set_viewport); });
     bind("glScissor", +[](int x, int y, int w, int h) { int r[4] = {x, y, w, h}; memcpy(scissor, r, sizeof r); place(r, set_scissor); });
     bind("glGetIntegerv", +[](u32 name, int* out) {
         if (name == GL_VIEWPORT) memcpy(out, viewport, sizeof viewport);
         else if (name == GL_SCISSOR_BOX) memcpy(out, scissor, sizeof scissor);
         else if (name == GL_FRAMEBUFFER_BINDING) *out = framebuffer;
-        else get_integers(name, out);
+        else if (!gl_integer(name, out)) get_integers(name, out);
     });
     static auto get_floats = driver<decltype(&glGetFloatv)>("glGetFloatv");
     bind("glGetFloatv", +[](u32 name, float* out) {
@@ -164,10 +166,23 @@ void init_gl() {
         const char* text = s.c_str();
         shader_source(shader, 1, &text, nullptr);
     });
-    pass("glMapBufferOES", (void*(GL_APIENTRY*)(GLenum, GLenum))nullptr);
-    pass("glUnmapBufferOES", (GLboolean(GL_APIENTRY*)(GLenum))nullptr);
+    // cocos makes its vertex buffer empty and maps it for every batch. The driver waits for the graphics
+    // chip then, instead of taking other memory. Here the game writes into our memory, which becomes the new buffer.
+    static auto buffer_data = driver<decltype(&glBufferData)>("glBufferData");
+    static struct { std::vector<u8> room; i64 size = 0; u32 usage; } mapped;
+    bind("glBufferData", +[](u32 target, i64 size, const void* data, u32 usage) {
+        if (target == GL_ARRAY_BUFFER) mapped.size = data ? 0 : size, mapped.usage = usage;
+        if (data || target != GL_ARRAY_BUFFER) buffer_data(target, size, data, usage);
+    });
+    bind("glMapBufferOES", +[](u32 target, u32) -> void* {
+        if (target != GL_ARRAY_BUFFER || !mapped.size) die("glMapBuffer of a buffer that is not empty");
+        if ((i64)mapped.room.size() < mapped.size) mapped.room.resize(mapped.size);
+        return mapped.room.data();
+    });
+    bind("glUnmapBufferOES", +[](u32 target) -> u32 {
+        buffer_data(target, mapped.size, mapped.room.data(), mapped.usage);
+        return 1;
+    });
     pass("glGenVertexArraysOES", (void(GL_APIENTRY*)(GLsizei, GLuint*))nullptr);
-    pass("glBindVertexArrayOES", (void(GL_APIENTRY*)(GLuint))nullptr);
-    pass("glDeleteVertexArraysOES", (void(GL_APIENTRY*)(GLsizei, const GLuint*))nullptr);
     bind("eglGetProcAddress", +[](const char* n) { u64 a = find_import(n); logf("eglGetProcAddress %s%s", n, a ? "" : ": not found"); return a; });
 }
