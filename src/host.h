@@ -10,7 +10,7 @@ uint64_t unix_nanoseconds();
 
 extern uint64_t stack_guard;
 extern int log_level;  // of Android messages: 2 verbose .. 6 error
-extern bool check_shortcuts;      // debugging: compare our knowledge of OpenGL, our PNG reader and the index of archives with the originals
+extern bool check_shortcuts;      // debugging: compare our knowledge of OpenGL, our PNG reader, the index of archives and the kept bonuses of units with the originals
 extern bool trace_imports;        // debugging: log every import call
 extern std::string timed_imports; // the same: measure the time of all imports whose names begin so
 std::string import_time_report();
@@ -38,6 +38,7 @@ bool read_file(const std::wstring& path, std::string& out);
 bool write_file(const std::wstring& path, const std::string& data);         // plain
 bool write_file_atomic(const std::wstring& path, const std::string& data);  // temporary file, flush, rename
 void make_parents(const std::wstring& path);
+void close_data_files();  // stdio.cpp: before a file that the game may keep open is replaced or removed
 
 // Called before a file is replaced by a finished new version. Saves are flushed and the old
 // version is kept as a backup.

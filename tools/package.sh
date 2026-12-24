@@ -22,6 +22,7 @@ license FreeType freetype-VER-2-13-3/docs/FTL.TXT
 license mimalloc mimalloc-2.2.4/LICENSE
 license musl musl-1.2.5/COPYRIGHT
 license zlib zlib-1.3.1/LICENSE
+license libdeflate libdeflate-1.24/COPYING
 license WebView2 webview2/LICENSE.txt
 license json inc/json-LICENSE.MIT
 license optimized-routines aor/LICENSE

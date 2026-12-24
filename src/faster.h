@@ -10,10 +10,12 @@ struct Faster {
     const char* symbol;         // or @ and the place in the library
     uint64_t address;           // of the native version, for guest_call
     uint64_t starts_with = 0;   // for a place: the first two instructions there
+    bool avx2 = false;          // only for processors that have it
 };
 uint64_t original(const Faster& f);  // its address, or 0
 const std::vector<Faster>& faster_functions();
-uint64_t count_event_tables();  // stands for SpDungeonCondMstResponse::onReadStarted
+
+bool plain_float(std::string_view text, float& x);  // false: the original has to do it
 
 // For the test: strings and JSON values in the memory of the game.
 void set_string(void* s, std::string_view text);  // 24 bytes without a string yet
@@ -21,10 +23,17 @@ std::string string_at(const void* s);
 std::string json_text(const void* value);
 std::string server_json_text(const void* value);  // the other kind, of the built-in server
 
+// lists.cpp: searches in the lists of the game
+std::vector<Faster> with_list_functions(std::vector<Faster> others);
+void watch_lists();
+
 void redirect(uint64_t from, uint64_t to);  // every pointer to a function of the game now goes to another one
 extern void (*const update_locator_of_particle)(void*);  // particles.cpp
 uint64_t find_file_in_archive();             // archive.cpp
 void forget_archive(const void* table);      // its memory holds another one now
 void watch_archives();                       // calls that whenever the game reads one
+const void* paint_frost(void* fog, float seconds);  // frost.cpp
 void use_fast_png();                         // png.cpp
+std::vector<uint32_t> pack_points(const uint32_t* points, size_t n);
+void unpack_points(const std::vector<uint32_t>& packed, uint32_t* to);
 void use_faster_functions();  // before the game runs and before load_translations

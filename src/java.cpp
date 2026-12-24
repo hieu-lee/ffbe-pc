@@ -245,6 +245,7 @@ static bool remove_guest_tree(const std::string& guest) {
     std::wstring w = host_path(guest);
     if (w.empty() || w == data_dir || w == data_dir + L"\\files" || !file_exists(w)) return false;
     logf("removing %s", guest.c_str());
+    close_data_files();
     if (GetFileAttributesW(w.c_str()) & FILE_ATTRIBUTE_DIRECTORY) remove_tree(w);
     else DeleteFileW(w.c_str());
     return true;
@@ -310,7 +311,7 @@ static void init_files() {
     java(LAPIS "LapisJNI", "makeDirectory", [](Call& c) -> u64 { std::wstring w = host_path(c.s(0)); if (w.empty()) return 0; make_parents(w + L"\\"); return file_exists(w); });
     java(LAPIS "LapisJNI", "removeDirectory", [](Call& c) -> u64 { return remove_guest_tree(c.s(0)); });
     java(LAPIS "LapisJNI", "deleteFileOrDirectory", [](Call& c) -> u64 { remove_guest_tree(c.s(0)); return 0; });
-    java(LAPIS "FileDownloader", "deleteFile", [](Call& c) -> u64 { DeleteFileW(host_path(c.s(0)).c_str()); return 0; });
+    java(LAPIS "FileDownloader", "deleteFile", [](Call& c) -> u64 { close_data_files(); DeleteFileW(host_path(c.s(0)).c_str()); return 0; });
     java(LAPIS "LapisJNI", "getCheckSum", [](Call& c) -> u64 { std::string b; packs_fetch(c.s(0).c_str()); return read_file(host_path(c.s(0)), b) ? (u64)new_string(md5(b)) : 0; });
     java(LAPIS "LapisJNI", "getCheckSumForString", [](Call& c) { return (u64)new_string(md5(c.s(0))); });
     auto free_space = [](Call& c) -> u64 { ULARGE_INTEGER avail{}, total{}; GetDiskFreeSpaceExW(data_dir.c_str(), &avail, &total, nullptr); return !strcmp(c.name, "getDeviceStorageSize") ? total.QuadPart : avail.QuadPart; };

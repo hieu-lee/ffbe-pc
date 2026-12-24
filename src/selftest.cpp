@@ -1,5 +1,6 @@
 #include "selftest.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <random>
@@ -50,6 +51,20 @@ static void compare_faster_functions() {
         }
     }
     check(wrong.empty(), ("text to integers " + wrong).c_str());
+
+    wrong.clear();
+    const u64 to_float = game_symbol("_ZN11CommonUtils10StrToFloatEPKc");
+    int plain = 0;
+    for (int i = 0; i < 5000; i++) {
+        std::string s = i < 20 ? std::vector<std::string>{"0", "-0", "1", "-1.5", "0.1", "00.10", "16777217", "33554435", "0.000001", "123456789012345678901234567890", "3.4028236", "", "-", ".5", "5.", "1e3", " 1", "1 ", "+1", "1.2.3"}[i]
+                               : (pick(2) ? "-" : "") + std::to_string(pick(3) ? pick(1000) : pick(1u << 31)) + (pick(3) ? "." + std::to_string(pick(1u << 30)).substr(0, 1 + pick(9)) : "");
+        float x = 0;
+        if (!plain_float(s, x)) continue;
+        plain++;
+        guest_call(to_float, s.c_str());
+        if (float y = cpu().s(0); memcmp(&x, &y, 4)) wrong += s + "; ";
+    }
+    check(wrong.empty() && plain > 4900, ("text to fractions " + wrong).c_str());
 
     auto [frame, fast_frame] = of("compDmgFrame");
     std::vector<std::string> frames = {"", " ", ":", "::5", "12", "12:30", "3:10:7", ":4:1", "x:1", " :1", "-4:9", "12:99"};
@@ -204,6 +219,25 @@ static void compare_faster_functions() {
     }
     check(wrong.empty() && hits > 300, ("files of an archive, found " + std::to_string(hits) + wrong).c_str());
 
+    auto [frost, fast_frost] = of("paint_frost");
+    std::vector<u8> fog(0xd9a80);
+    guest_call(game.base + 0x4035b1c, fog.data());  // makes the tables
+    bad = 0;
+    double spent[2] = {};
+    for (int n = 0; n < 40; n++) {
+        float when = n < 4 ? (float)n * 1.25f - 1 : (float)pick(1000000) / 7919;
+        std::vector<u8> pictures[2];
+        for (int fast = 0; fast < 2; fast++) {
+            double start = seconds();
+            auto* p = (const u8*)guest_call(fast ? fast_frost : frost, fog.data(), when);
+            spent[fast] += seconds() - start;
+            pictures[fast].assign(p, p + 344 * 212 * 4);
+        }
+        bad += pictures[0] != pictures[1];
+    }
+    logf("the fog: %.1f ms, natively %.2f ms", spent[0] * 25, spent[1] * 25);
+    check(!bad, ("pictures of the fog, different: " + std::to_string(bad)).c_str());
+
     auto [locator, fast_locator] = of("transform_locator");
     bad = 0;
     for (int i = 0; i < 20000; i++) {
@@ -223,28 +257,100 @@ static void compare_faster_functions() {
     }
     check(!bad, ("matrices of particles, different: " + std::to_string(bad)).c_str());
 
-    struct Event { u8 fields[0x28]; i32 area, dungeon, mission, rest; };
-    std::vector<Event> events(200);
-    std::vector<Event*> at;
-    for (auto& e : events) e.area = (i32)pick(40), e.mission = (i32)pick(300), at.push_back(&e);
-    struct { i64 count, room; Event** at; } items = {200, 200, at.data()};
-    void* list[7] = {};
-    list[6] = &items;
-    bad = 0;
-    for (int round = 0; round < 3; round++) {
-        for (const char* name : {"16getMstWithAreaIdEi", "19getMstWithMissionIdEi"})
-            for (items.count = 200; items.count >= 0; items.count -= 100)
-                for (int id = -1; id < 310; id++) bad += guest_call(of(name).first, list, id) != guest_call(of(name).second, list, id);
-        // The game reads the list again: as many events at the same addresses, but others. Only the call
-        // tells the index, so the lookups before and after it see the same count.
-        items.count = 200;
-        for (const char* name : {"16getMstWithAreaIdEi", "19getMstWithMissionIdEi"}) guest_call(of(name).second, list, 1);
-        for (auto& e : events) e.area = (i32)pick(40), e.mission = (i32)pick(300);
+    // Rows of the lists of events, groups of events, and units. All numbers are made up.
+    struct Row { u64 functions; i32 owners, a[7]; i32 number, dungeon, mission, b[(0xec - 0x34) / 4], series, c[(0x1dc - 0xf0) / 4], shift, d, order, e[8]; };
+    static_assert(offsetof(Row, number) == 0x28 && offsetof(Row, series) == 0xec && offsetof(Row, shift) == 0x1dc && offsetof(Row, order) == 0x1e4);
+    std::vector<Row> rows(200);
+    std::vector<u64*> begins;  // where the game finds the functions that begin to read a list
+    for (std::string name : {"24SpDungeonCondMstResponse", "27SeasonEventGroupMstResponse", "34SeasonEventGroupAbilityMstResponse", "30SeasonEventScheduleMstResponse", "15UnitMstResponse"}) {
+        u64 *table = (u64*)game_symbol(("_ZTV" + name).c_str()), begin = game_symbol(("_ZN" + name + "13onReadStartedEv").c_str());
+        begins.push_back(std::find(table, table + 10, begin));
+        if (begins.back() == table + 10) die("%s has no onReadStarted", name.c_str());
+    }
+    watch_lists();
+    auto fill = [&](u64 begin) {
+        for (auto& r : rows) {
+            r = {game_symbol("_ZTVN7cocos2d3RefE") + 16, 100000, {}, (i32)pick(40), (i32)pick(40), (i32)pick(300), {}, (i32)pick(40), {}, (i32)pick(40), 0, (i32)pick(4), {}};
+        }
         i32 response[12] = {};
         response[9] = 1;  // goes on with the list, so the original does nothing
-        guest_call(count_event_tables(), response);
+        guest_call(begin, response);
+    };
+    std::vector<Row*> at;
+    for (auto& r : rows) at.push_back(&r);
+    struct { i64 count, room; Row** at; } items = {200, 200, at.data()};
+    struct { u8 a[16]; u32 count; } hashes = {{}, 200};
+    struct Element { u8 key[0x108]; Row* row; void *table, *before; Element* next; };
+    std::vector<Element> elements(200);
+    for (size_t i = 0; i < 200; i++) elements[i] = {{}, at[i], &hashes, nullptr, i < 199 ? &elements[i + 1] : nullptr};
+    void *list[7] = {}, *units[7] = {};
+    list[6] = &items, units[6] = elements.data();
+    auto in_array = [](u64 array) {  // cocos2d::__Array
+        auto* a = *(decltype(items)**)(array + 0x30);
+        return std::vector<Row*>(a->at, a->at + (i32)a->count);
+    };
+    bad = 0;
+    int found = 0;
+    for (u64* begin : begins) {
+        // Other rows at the same addresses, as when the game reads a list again. Only that call tells the index.
+        fill(*begin);
+        for (items.count = 200; items.count >= 0; items.count -= 100)
+            for (int id = -1; id < 310; id++) {
+                for (const char* name : {"16getMstWithAreaIdEi", "19getMstWithMissionIdEi"}) bad += guest_call(of(name).first, list, id) != guest_call(of(name).second, list, id);
+                for (const char* name : {"23getMstListWithDungeonIdEi", "24getListWithSeasonEventIdEi", "17getSeriesUnitListEi"}) {
+                    void* from = name[2] == 'g' && name[5] == 'S' ? units : list;
+                    auto a = in_array(guest_call(of(name).first, from, id)), b = in_array(guest_call(of(name).second, from, id));
+                    bad += a != b, found += (int)a.size();
+                }
+                for (int order = 0; order < 4; order++) bad += guest_call(of("getNeoVisionShiftUnit").first, units, id, order) != guest_call(of("getNeoVisionShiftUnit").second, units, id, order);
+            }
+        items.count = 200;
     }
-    check(!bad, "events of areas and quests");
+    check(!bad && found > 1000, ("lists of events and units, found " + std::to_string(found)).c_str());
+}
+
+// Pictures are kept as runs of points; here with every kind of end.
+static void compare_packed_points() {
+    std::mt19937 random(2);
+    int bad = 0;
+    for (size_t n = 0; n < 3000; n++) {
+        std::vector<u32> points(n), again(n);
+        u32 colours = 1 + (u32)(n % 4);  // one: a single run
+        for (size_t i = 0; i < n; i++) points[i] = n % 7 == 0 ? (u32)i : i % 16 < n % 16 ? 5 : random() % colours;
+        unpack_points(pack_points(points.data(), n), again.data());
+        bad += points != again;
+    }
+    check(!bad, ("packed points, different: " + std::to_string(bad)).c_str());
+}
+
+// A closed file of the game's data waits to be opened again. It must not show old contents.
+static void reopen_data_files() {
+    std::string file = kGuestFiles + "/mst/selftest.dat", other = kGuestFiles + "/selftest.new";
+    auto import = [](const char* name, auto... a) { return guest_call(find_import(name), a...); };
+    auto write = [&](const std::string& to, const char* text) {
+        u64 f = import("fopen", to.c_str(), "wb");
+        import("fputs", text, f), import("fclose", f);
+    };
+    auto read = [&] {
+        char text[8] = {};
+        u64 f = import("fopen", file.c_str(), "rb");
+        if (!f) return std::string("none");
+        import("fread", text, 1, 3, f), import("fclose", f);
+        return std::string(text);
+    };
+    make_parents(host_path(file));
+    write(file, "one");
+    std::string got = read() + read();
+    write(file, "two");
+    got += read();
+    write(other, "six");
+    import("rename", other.c_str(), file.c_str());
+    got += read();
+    write_file_atomic(host_path(file), "ten");
+    got += read();
+    import("remove", file.c_str());
+    got += read();
+    check(got == "oneonetwosixtennone", ("files opened again: " + got).c_str());
 }
 
 bool run_selftest(const std::wstring& path) {
@@ -278,5 +384,7 @@ bool run_selftest(const std::wstring& path) {
     check(ours.size() == theirs.size(), "as many results of the game's functions as tests/formulas.txt has");
     for (size_t i = 0; i < std::min(ours.size(), theirs.size()); i++) check(ours[i] == theirs[i], (ours[i] + ", without the port " + theirs[i]).c_str());
     compare_faster_functions();
+    compare_packed_points();
+    reopen_data_files();
     return !failures;
 }

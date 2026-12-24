@@ -104,6 +104,7 @@ bool materialize(const std::string& path, const std::string& destination) {
     std::wstring to = host_path(destination);
     if (to.empty()) return false;
     make_parents(to);
+    close_data_files();
     return write_file(to + L".local", r.body) && MoveFileExW((to + L".local").c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING);
 }
 

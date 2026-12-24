@@ -11,7 +11,10 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <list>
 #include <mutex>
+#include <string_view>
+#include <unordered_map>
 
 #include "host.h"
 #include "libc.h"
@@ -277,14 +280,66 @@ static u64 write_text(void* f, const char* s, u64 n) {
     return fwrite(s, 1, n, host_file(f));
 }
 
+// The game opens a table again for each of its rows, 3000 times for one visit to Home, and Windows takes some 50
+// microseconds for that. So closed files of the game's data wait here to be opened again.
+static struct {
+    std::mutex lock;
+    std::list<std::pair<std::string, FILE*>> closed;     // the last one first
+    std::unordered_map<FILE*, std::string> open;
+} data_files;
+static bool is_data(const char* path) { return strstr(path, "/files/mst/") || std::string_view(path).ends_with(".cpk"); }
+
+static FILE* open_again(const char* path) {
+    std::lock_guard l(data_files.lock);
+    for (auto i = data_files.closed.begin(); i != data_files.closed.end(); ++i) {
+        if (i->first != path) continue;
+        FILE* f = i->second;
+        data_files.open[f] = i->first;
+        data_files.closed.erase(i);
+        rewind(f);
+        return f;
+    }
+    return nullptr;
+}
+static int guest_fclose(void* file) {
+    if (is_standard(file)) return 0;
+    FILE *f = host_file(file), *oldest = nullptr;
+    {
+        std::lock_guard l(data_files.lock);
+        auto i = data_files.open.find(f);
+        if (i == data_files.open.end()) oldest = f;
+        else {
+            data_files.closed.emplace_front(std::move(i->second), f);
+            data_files.open.erase(i);
+            if (data_files.closed.size() <= 64) return 0;
+            oldest = data_files.closed.back().second;
+            data_files.closed.pop_back();
+        }
+    }
+    int result = fclose(oldest);
+    return oldest == f ? result : 0;
+}
+void close_data_files() {
+    std::lock_guard l(data_files.lock);
+    for (auto& [path, f] : data_files.closed) fclose(f);
+    data_files.closed.clear();
+    data_files.open.clear();  // guest_fclose really closes these, a file in use may be the old one
+}
+
 static void* guest_fopen(const char* path, const char* mode) {
+    bool data = (!strcmp(mode, "rb") || !strcmp(mode, "r")) && is_data(path);
+    if (FILE* f = data ? open_again(path) : nullptr) return f;
     int flags = mode[0] == 'r' ? 0 : mode[0] == 'w' ? 01101 : 02101;
     if (strchr(mode, '+')) flags = (flags & ~3) | 2;
     if (strchr(mode, 'x')) flags |= 0200;
     int fd = guest_open(path, flags);
     if (fd < 0) return nullptr;
     if (mode[0] == 'a') _lseeki64(fd, 0, SEEK_END);
-    return _fdopen(fd, mode[0] == 'r' ? (flags & 2 ? "r+b" : "rb") : mode[0] == 'w' ? (flags & 2 ? "w+b" : "wb") : (flags & 2 ? "a+b" : "ab"));
+    FILE* f = _fdopen(fd, mode[0] == 'r' ? (flags & 2 ? "r+b" : "rb") : mode[0] == 'w' ? (flags & 2 ? "w+b" : "wb") : (flags & 2 ? "a+b" : "ab"));
+    if (!f || !data) return f;
+    std::lock_guard l(data_files.lock);
+    data_files.open[f] = path;
+    return f;
 }
 
 struct Stat {
@@ -333,6 +388,7 @@ static int guest_fstat(int fd, Stat* s) {
 }
 
 static int guest_rename(const char* from, const char* to) {
+    close_data_files();
     std::wstring a = host_path(from), b = host_path(to);
     if (a.empty() || b.empty()) return fail(kENOENT);
     before_replacing(b);
@@ -349,6 +405,7 @@ static int guest_rename(const char* from, const char* to) {
 }
 
 static int guest_remove(const char* path) {
+    close_data_files();
     std::wstring w = host_path(path);
     if (w.empty()) return fail(kENOENT);
     DWORD a = GetFileAttributesW(w.c_str());
@@ -403,7 +460,7 @@ void init_stdio() {
 
     bind("fopen", guest_fopen);
     bind("fdopen", +[](int fd, const char* mode) { return (void*)_fdopen(fd, mode[0] == 'r' ? "rb" : mode[0] == 'w' ? "wb" : "ab"); });
-    bind("fclose", +[](void* f) { return is_standard(f) ? 0 : fclose(host_file(f)); });
+    bind("fclose", guest_fclose);
     bind("fread", +[](void* b, u64 size, u64 n, void* f) -> u64 { return is_standard(f) ? 0 : fread(b, size, n, host_file(f)); });
     bind("fwrite", +[](const char* b, u64 size, u64 n, void* f) -> u64 { return size ? write_text(f, b, size * n) / size : 0; });
     bind("fputs", +[](const char* s, void* f) { return write_text(f, s, strlen(s)) ? 1 : 0; });

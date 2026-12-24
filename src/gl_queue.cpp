@@ -98,7 +98,7 @@ void* gl_queue::room(void (*f)(void*), size_t size) {
 
 void gl_queue::note_large(size_t size) {
     large += size;
-    if (large > 64 << 20) gl_finish();
+    if (large > 256 << 20) gl_finish();  // a page has up to 150 MB of pictures
 }
 
 void gl_start_thread(SDL_Window* w) {

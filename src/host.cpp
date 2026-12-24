@@ -116,6 +116,7 @@ bool write_file(const std::wstring& path, const std::string& data) { return writ
 bool write_file_atomic(const std::wstring& path, const std::string& data) {
     std::wstring temporary = path + L".new";
     if (!write(temporary, data, true)) return false;
+    close_data_files();
     for (int i = 0; i < 20; i++) {
         if (MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
         Sleep(10);

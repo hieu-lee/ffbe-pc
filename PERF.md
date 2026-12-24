@@ -39,6 +39,31 @@ The chain of 100 hits, same scene and PC, second start of each version, first an
 - Earlier: from the title to Home took 24 s. The tables of the game are read without a frame between them, and its JSON, PNG,
   number and particle functions have native versions.
 
+A save of 690 units, rank 117, same PC. Home and the list of units:
+
+| | before (`3586072`) | now |
+|---|---|---|
+| Home, work for a frame | 97.7 ms, 16 to 20 frames per second | 3.3 ms, 99 % within 7.3 ms, 60 frames per second |
+| list of 667 units, work for a frame, at rest and scrolling | not measured | 4.7 and 5.4 ms, 99 % within 8.0 ms, worst 9.7 ms |
+
+From the finger on the button to the last slow frame of the new page, for a page that was open once since the start. The first time
+takes longer, because the pictures and the bonuses of each unit are not in memory yet: 1.2 to 1.6 s for Units, 1.8 to 3.5 s for the list, 0.9 to 1.0 s for Summon.
+The times change by some 0.2 s with what else the PC does.
+
+| | before | now |
+|---|---|---|
+| Units | 1.33 s | 0.5 to 0.9 s |
+| list of units | 3.99 s | 0.5 to 0.6 s |
+| back to Units | 1.26 s | 0.5 s |
+| Home | 1.80 s | 0.6 to 0.9 s, once 1.7 s |
+
+- Home: the game paints fog on the picture of the arena, point by point, 52 to 60 ms in each frame. The native version takes 2 ms and
+  its 40 test pictures are the same bit for bit.
+- Searches through the lists of events and units, for each picture of a unit. Now an index, and the answers are kept.
+- Pictures: `libdeflate` instead of `zlib`, and the last ones stay in memory, packed into at most 128 MB.
+- The game opened its tables again for each row, 3000 times for one visit to Home. Now the files stay open.
+- Pages slide and fade three times as fast. The game waits for that before it begins with the next page.
+
 ## Two hours without a break
 
 7391 s in one run with event bosses one after the other, more than 40 different battles: no crash, normal end. Private memory after
@@ -46,7 +71,7 @@ The chain of 100 hits, same scene and PC, second start of each version, first an
 
 ## The largest costs that are left
 
-1. The start of a mission: 1 to 3 s of loading while the picture stands still. The server in the library makes its answer from the whole
+1. The start of a mission: 4 s for the first one after a start, then 1 to 2 s, of loading while the picture stands still. The server in the library makes its answer from the whole
    save, and the battle reads all units at once, both in one frame of the game. To spread that would mean to change the game's logic.
 2. Memory: 1 GB and more are the tables of the game, 250,000 small objects that it keeps for its whole life.
 3. Particles and sprites of a battle in translated code, some 4 ms of a frame, spread over a hundred functions. No single one takes more

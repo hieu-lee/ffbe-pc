@@ -29,7 +29,7 @@ repository nor the release holds the APK or its data. Both are downloaded from t
 |---|---|
 | `src/cpu.cpp`, `src/guest.h` | JIT per thread, calls in both directions, import stubs (`svc #n; ret`) |
 | `src/translations.cpp` | keeps the translated code for the next start (`data\translations*.bin`) |
-| `src/faster.cpp`, `archive.cpp`, `png.cpp`, `particles.cpp` | native versions of a few functions of the game that cost the most time |
+| `src/faster.cpp`, `archive.cpp`, `lists.cpp`, `png.cpp`, `particles.cpp`, `frost.cpp` | native versions of a few functions of the game that cost the most time |
 | `src/elf.cpp` | loads and links `libgame.so`, symbol names |
 | `src/libc.cpp`, `stdio.cpp`, `threads.cpp` | bionic: memory, text, numbers, time, files, threads, futex, raw system calls |
 | `src/math/`, `phonemath` in CMake | the math functions of the phone's C library, so that results match |
@@ -59,7 +59,7 @@ repository nor the release holds the APK or its data. Both are downloaded from t
 The program runs from `C:\Users\<user>\AppData\Local\ffbe-pc-dev`. With `--index FILE` (the scripts pass it) missing data files are
 fetched when the game first asks for them; FILE lists them all and is made when it does not exist. Android paths (`/data/data/com.exvius.offline.test/...`) map to `data\` beside the program,
 or to the folder given with `--data`. The log is `data\log.txt`; `--verbose` logs every file, `--trace TEXT` every import after a message with TEXT,
-`--check` compares our knowledge of the OpenGL state, our PNG reader and the index of archives with the originals, `--time gl` measures the imports whose names begin so (shown by the command `frames`),
+`--check` compares our knowledge of the OpenGL state, our PNG reader, the index of archives and the kept bonuses of units with the originals, `--time gl` measures the imports whose names begin so (shown by the command `frames`),
 `--profile FROM TO` samples the game thread (`tools/profile.py` shows the result), `tools/disassemble.py 0xADDRESS|NAME` disassembles the library.
 
 `tools/package.sh DEST` makes the folder for players.
@@ -77,7 +77,7 @@ or to the folder given with `--data`. The log is `data\log.txt`; `--verbose` log
 - `tests/formulas.txt` holds what formulas, picture readers, hashes and matrix functions of `libgame.so` give without this port:
   `tests/original.sh` runs them in QEMU, with the same math library. The self-test compares the port with it.
 - A native version of a game function must give the same bits. `tests/run.sh` compares them with the originals on made-up input,
-  `--check` does so with every picture, every OpenGL question and every file of an archive while playing.
+  `--check` does so with every picture, every OpenGL question, every file of an archive and the kept bonuses of units while playing.
 - WebView2 calls back on the main thread, which is the game thread. Requests of a page go to a background thread and return with `post_to_game`;
   waiting for the browser on the main thread would stop both. The command `page shot FILE` takes its picture, because `shot` holds only what OpenGL drew.
 - Programs started from WSL run in Windows session 0 without a graphics driver, so `tools/dev.sh` starts the game through a scheduled task.

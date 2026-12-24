@@ -37,6 +37,8 @@ unpack ft.tgz freetype-VER-2-13-3
 sed -i 's/ftdebug.c builds\/windows\/ftver.rc/ftdebug.c/; /^ *src\/base\/ftver.rc)$/d; s/list(APPEND BASE_SRCS builds\/windows\/ftdebug.c$/&)/' freetype-VER-2-13-3/CMakeLists.txt
 fetch zlib.tgz https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz
 unpack zlib.tgz zlib-1.3.1
+fetch libdeflate.tgz https://github.com/ebiggers/libdeflate/archive/refs/tags/v1.24.tar.gz
+unpack libdeflate.tgz libdeflate-1.24
 fetch mimalloc.tgz https://github.com/microsoft/mimalloc/archive/refs/tags/v2.2.4.tar.gz
 unpack mimalloc.tgz mimalloc-2.2.4
 fetch musl.tgz http://archive.ubuntu.com/ubuntu/pool/universe/m/musl/musl_1.2.5.orig.tar.gz

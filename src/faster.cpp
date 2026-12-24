@@ -3,12 +3,10 @@
 #include <mimalloc.h>
 
 #include <algorithm>
-#include <atomic>
+#include <charconv>
 #include <cstring>
 #include <limits>
-#include <mutex>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 #include "guest.h"
@@ -658,47 +656,6 @@ static void parse_response(Cpu& c) {
     c.r[0] = ok;
 }
 
-// ---- SpDungeonCondMstList: which event an area or a quest belongs to. The game asks this for every
-// quest it has and looks through the whole list each time.
-
-static std::atomic<u32> event_tables;  // how often the list of events has been read
-static u64 begin_events() { return game_symbol("_ZN24SpDungeonCondMstResponse13onReadStartedEv"); }
-u64 count_event_tables() {  // stands for that one, whoever reads the list
-    static const u64 import = bind("onReadStarted", +[](u64 response) {
-        event_tables++;
-        guest_call(begin_events(), response);
-    }, Runs::outside);
-    return import;
-}
-
-struct Event { u8 fields[0x28]; i32 area, dungeon, mission; };
-struct EventIndex {
-    u32 table = 0;
-    i64 count = -1;
-    Event** events = nullptr;
-    std::unordered_map<i32, Event*> areas, missions;  // the first one of each
-};
-
-static Event* find_event(u64 list, i32 id, bool area) {
-    struct Items { i64 count, room; Event** at; };
-    auto& items = **(Items**)(list + 0x30);
-    i64 count = (i32)items.count;
-    if (count < 1) return nullptr;
-    static std::mutex lock;
-    static EventIndex index;
-    std::lock_guard l(lock);
-    if (index.table != event_tables || index.count != count || index.events != items.at) {
-        index = {event_tables, count, items.at, {}, {}};
-        for (i64 i = 0; i < count; i++) {
-            index.areas.emplace(items.at[i]->area, items.at[i]);
-            index.missions.emplace(items.at[i]->mission, items.at[i]);
-        }
-    }
-    auto& map = area ? index.areas : index.missions;
-    auto i = map.find(id);
-    return i == map.end() ? nullptr : i->second;
-}
-
 // ---- for the test
 
 void set_string(void* s, std::string_view text) { ((String*)s)->set(text); }
@@ -754,7 +711,7 @@ std::string server_json_text(const void* value) {
 // ----
 
 const std::vector<Faster>& faster_functions() {
-    static const std::vector<Faster> all = {
+    static const std::vector<Faster> all = with_list_functions({
         {"_ZN11CommonUtils8StrToIntERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind("StrToInt", number_of<i32>)},
         {"_ZN11CommonUtils8StrToIntEPKc", bind("StrToInt", int_of_text)},
         {"_ZN11CommonUtils13StrToLongLongERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind("StrToLongLong", number_of<i64>)},
@@ -778,11 +735,10 @@ const std::vector<Faster>& faster_functions() {
         {"@3f14764 copy_values", bind("copy_values", copy_values), 0xf9000bfba9ba7bfd},
         {"@3f148c4 copy_members", bind("copy_members", copy_members), 0xf9000bfba9ba7bfd},
         {"@3f13b94 destroy_value", bind("destroy_value", destroy_server_value), 0xa9024ff4a9bd7bfd},
+        {"@403546c paint_frost", bind("paint_frost", paint_frost), 0x2f00e401d10443ff, true},
         {"criCpkTocInfo_GetFileInfoLinearSearch", find_file_in_archive()},
         {"criCpkTocInfo_GetFileInfoBinarySearch", find_file_in_archive()},  // the same, for sorted ones
-        {"_ZN20SpDungeonCondMstList16getMstWithAreaIdEi", bind("getMstWithAreaId", +[](u64 list, i32 id) { return find_event(list, id, true); })},
-        {"_ZN20SpDungeonCondMstList19getMstWithMissionIdEi", bind("getMstWithMissionId", +[](u64 list, i32 id) { return find_event(list, id, false); })},
-    };
+    });
     return all;
 }
 
@@ -794,6 +750,24 @@ static void read_tables(u64 scene) {
     double end = seconds() + 0.04;
     do guest_call(read_table, scene);
     while (*(u64*)(loader + 0x38) != loader + 0x48 && seconds() < end);  // the next one is not the end of the list
+}
+
+// CommonUtils::StrToFloat, for the numbers in the animations of units. Only plain ones; the original does the rest.
+static u64 text_to_float[2];
+bool plain_float(std::string_view s, float& x) {
+    size_t i = s.starts_with('-'), digits = 0;
+    for (bool point = false; i < s.size(); i++) {
+        if (s[i] == '.' && !point && digits) point = true;
+        else if ((u8)(s[i] - '0') < 10) digits++;
+        else return false;
+    }
+    return digits && s.back() != '.' && std::from_chars(s.data(), s.data() + s.size(), x).ec == std::errc();
+}
+template <int which> static float float_of(const void* s) {
+    float x;
+    if (plain_float(which ? std::string_view((const char*)s) : ((const String*)s)->view(), x)) return x;
+    guest_call(text_to_float[which], s);
+    return cpu().s(0);
 }
 
 // All pointers to a function of the game now go to another one: those of calls between its files and those in data.
@@ -826,15 +800,50 @@ static void make_name_beside_portrait(u64 manager, u64 unit, int layer, float x,
     guest_call(make_name, manager, unit, layer, old->first, y);
 }
 
+// Between two pages the old one slides out and fades by a step in each frame, and the new one fades and slides in.
+// The game waits for that, so it is made three times as fast: 0.25 seconds less for each page.
+constexpr int kPagesFaster = 3;
+static u64 fade_out, fade_in;  // the originals: GameLayer::fadeOut(int layer, int step) and fadeIn
+static u64 slide_time;         // GameUtils::getSlideTime(Vec2 from, Vec2 to) in seconds
+// Other parts of the game use these for something else, so the callers count: BaseScene from update to isChangeScene,
+// and GameScene from slideInWorkLayer to slideOutFooter.
+static u64 page_fades, page_fades_end, page_slides, page_slides_end;
+
+static bool between(u64 caller, u64 from, u64 to) { return caller >= from && caller < to; }
+template <u64& original> static void fade_page(Cpu& c) {
+    int step = (i32)c.r[2];
+    guest_call(original, c.r[0], (i32)c.r[1], between(c.r[30], page_fades, page_fades_end) ? step * kPagesFaster : step);
+}
+static void page_slide_time(Cpu& c) {
+    u64 caller = c.r[30];
+    guest_call(slide_time, c.r[0], c.r[1]);
+    if (between(caller, page_slides, page_slides_end)) c.s(0, c.s(0) / kPagesFaster);
+}
+
 void use_faster_functions() {
     for (auto& f : faster_functions())
-        if (u64 at = original(f)) memcpy((void*)at, (void*)f.address, 8);  // two instructions: call the import, return
+        if (f.avx2 && !__builtin_cpu_supports("avx2")) continue;
+        else if (u64 at = original(f)) memcpy((void*)at, (void*)f.address, 8);  // two instructions: call the import, return
         else logf("the game has no %s", f.symbol);
     read_table = game_symbol("_ZN10LoginScene20procStateMstLoadWaitEv");
     redirect(read_table, bind("procStateMstLoadWait", read_tables, Runs::outside));
-    redirect(begin_events(), count_event_tables());
+    watch_lists();
+    text_to_float[0] = game_symbol("_ZN11CommonUtils10StrToFloatERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE");
+    text_to_float[1] = game_symbol("_ZN11CommonUtils10StrToFloatEPKc");
+    redirect(text_to_float[0], bind("StrToFloat", float_of<0>, Runs::outside));
+    redirect(text_to_float[1], bind("StrToFloat", float_of<1>, Runs::outside));
     make_name = game_symbol("_ZN20MissionBattleManager23createUnitNameLabelListEP10PlayerUnitiff");
     redirect(make_name, bind("createUnitNameLabelList", make_name_beside_portrait, Runs::outside));
+    page_fades = game_symbol("_ZN9BaseScene6updateEf");
+    page_fades_end = game_symbol("_ZN9BaseScene13isChangeSceneEv") + 0xac;
+    fade_out = game_symbol("_ZN9GameLayer7fadeOutEii");
+    fade_in = game_symbol("_ZN9GameLayer6fadeInEii");
+    redirect(fade_out, bind_raw("fadeOut", fade_page<fade_out>, Runs::outside));
+    redirect(fade_in, bind_raw("fadeIn", fade_page<fade_in>, Runs::outside));
+    slide_time = game_symbol("_ZN9GameUtils12getSlideTimeERKN7cocos2d4Vec2ES3_");
+    page_slides = game_symbol("_ZN9GameScene16slideInWorkLayerEv");
+    page_slides_end = game_symbol("_ZN9GameScene21slideInstantOutFooterEv");
+    redirect(slide_time, bind_raw("getSlideTime", page_slide_time, Runs::outside));
     watch_archives();
     use_fast_png();
 }

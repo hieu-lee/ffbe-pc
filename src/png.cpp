@@ -1,9 +1,13 @@
 // cocos2d::Image::initWithPngData without libpng: reading pictures is what a page waits for most.
 #include <emmintrin.h>
+#include <libdeflate.h>
 #include <mimalloc.h>
-#include <zlib.h>
 
+#include <algorithm>
 #include <cstring>
+#include <list>
+#include <memory>
+#include <mutex>
 
 #include "faster.h"
 #include "guest.h"
@@ -30,35 +34,33 @@ static bool unpack(const u8* p, u64 size, Png& png) {
     if (png.type > 6 || !channels[png.type]) return false;
     png.rows.resize((size_t)png.height * (1 + (size_t)png.width * channels[png.type]));
     memset(png.palette, 255, sizeof png.palette);
-    z_stream z{};
-    if (inflateInit(&z) != Z_OK) return false;
-    z.next_out = png.rows.data();
-    z.avail_out = (uInt)png.rows.size();
-    int result = Z_OK, colors = 0;
+    std::vector<std::pair<const u8*, u32>> parts;
+    int colors = 0;
     bool end = false;
-    for (u64 at = 33; result == Z_OK && !end && at + 12 <= size;) {
+    for (u64 at = 33; !end && at + 12 <= size;) {
         u32 n = big_endian(p + at);
         const u8 *name = p + at + 4, *body = name + 4;
         if (n > size - at - 12) break;
-        if (!memcmp(name, "IDAT", 4)) {
-            z.next_in = (Bytef*)body;
-            z.avail_in = n;
-            result = inflate(&z, Z_NO_FLUSH);
-            if (result == Z_BUF_ERROR && !z.avail_in) result = Z_OK;
-        } else if (!memcmp(name, "PLTE", 4)) {
+        if (!memcmp(name, "IDAT", 4)) parts.push_back({body, n});
+        else if (!memcmp(name, "PLTE", 4)) {
             colors = (int)n / 3;
-            if (n > 768) break;
+            if (n > 768) return false;
             for (int i = 0; i < colors; i++) memcpy(png.palette[i], body + i * 3, 3);
         } else if (!memcmp(name, "tRNS", 4)) {
-            if (png.type != 3 || n > 256) break;
+            if (png.type != 3 || n > 256) return false;
             png.transparent = true;
             for (u32 i = 0; i < n; i++) png.palette[i][3] = body[i];
         } else if (!memcmp(name, "IEND", 4)) end = true;
-        else if (!(name[0] & 32)) break;  // needed, and unknown
+        else if (!(name[0] & 32)) return false;  // needed, and unknown
         at += n + 12;
     }
-    inflateEnd(&z);
-    if (result != Z_STREAM_END || z.avail_out) return false;
+    if (parts.empty()) return false;
+    std::vector<u8> joined;
+    if (parts.size() > 1)
+        for (auto [body, n] : parts) joined.insert(joined.end(), body, body + n);
+    auto packed = parts.size() > 1 ? std::pair{(const u8*)joined.data(), joined.size()} : std::pair{parts[0].first, (size_t)parts[0].second};
+    static thread_local libdeflate_decompressor* unpacker = libdeflate_alloc_decompressor();
+    if (libdeflate_zlib_decompress(unpacker, packed.first, packed.second, png.rows.data(), png.rows.size(), nullptr)) return false;
     return png.type != 3 || colors;
 }
 
@@ -176,6 +178,74 @@ static bool read_png(Image& image, const u8* file, u64 size) {
     return true;
 }
 
+// ---- the last pictures, because each page reads its own again whenever it opens: 140 MB for Home. Most points are
+// empty or like the one before, so they are kept as runs: so many different points, then so many like the last one.
+
+std::vector<u32> pack_points(const u32* p, size_t n) {
+    std::vector<u32> r;
+    r.reserve(n / 8);
+    for (size_t i = 0; i < n;) {
+        size_t from = i, equal = 0;
+        for (; i < n; i++) {  // until four in a row are equal
+            if (i + 4 <= n && p[i] == p[i + 1] && p[i] == p[i + 2] && p[i] == p[i + 3]) {
+                equal = 4;
+                while (i + equal < n && p[i + equal] == p[i]) equal++;
+                break;
+            }
+        }
+        r.push_back((u32)(i - from));
+        r.push_back((u32)equal);
+        r.insert(r.end(), p + from, p + i);
+        if (equal) r.push_back(p[i]);
+        i += equal;
+    }
+    r.shrink_to_fit();
+    return r;
+}
+void unpack_points(const std::vector<u32>& packed, u32* to) {
+    for (const u32 *p = packed.data(), *end = p + packed.size(); p < end;) {
+        size_t different = p[0], equal = p[1];
+        memcpy(to, p + 2, different * 4);
+        to += different, p += 2 + different;
+        if (equal) std::fill_n(to, equal, *p++);
+        to += equal;
+    }
+}
+
+constexpr size_t kKept = 128 << 20;
+struct Kept {
+    u64 key;
+    Image image;
+    std::vector<u32> points;
+};
+static bool read_kept_png(Image& image, const u8* file, u64 size) {
+    static std::list<std::shared_ptr<Kept>> kept;  // the last used one first
+    static size_t used;
+    static std::mutex lock;
+    u64 key = hash(file, size, size);
+    std::shared_ptr<Kept> known;
+    {
+        std::lock_guard l(lock);
+        auto i = std::find_if(kept.begin(), kept.end(), [&](auto& k) { return k->key == key; });
+        if (i != kept.end()) kept.splice(kept.begin(), kept, i), known = kept.front();
+    }
+    if (known) {
+        const Image& from = known->image;
+        image.width = from.width, image.height = from.height, image.format = from.format, image.size = from.size;
+        if (from.premultiplied) image.premultiplied = true;
+        image.data = (u8*)mi_malloc((size_t)image.size);
+        unpack_points(known->points, (u32*)image.data);
+        return true;
+    }
+    if (!read_png(image, file, size)) return false;
+    if ((size_t)image.size != (size_t)image.width * image.height * 4) return true;
+    known = std::make_shared<Kept>(key, image, pack_points((u32*)image.data, (size_t)image.size / 4));
+    std::lock_guard l(lock);
+    kept.push_front(known);
+    for (used += known->points.size() * 4; used > kKept; kept.pop_back()) used -= kept.back()->points.size() * 4;
+    return true;
+}
+
 static u64 original_reader;
 static void init_with_png(Cpu& c) {
     Image& image = *(Image*)c.r[0];
@@ -183,14 +253,14 @@ static void init_with_png(Cpu& c) {
     u64 size = c.r[2];
     if (check_shortcuts) {
         Image a = image, b = image;
-        bool ours = read_png(a, file, size), theirs = guest_call(original_reader, &b, file, size) & 1;
+        bool ours = read_kept_png(a, file, size), theirs = guest_call(original_reader, &b, file, size) & 1;
         if (ours && (!theirs || a.width != b.width || a.height != b.height || a.format != b.format || a.size != b.size || a.premultiplied != b.premultiplied || memcmp(a.data, b.data, a.size)))
             die("A picture of %d x %d is not the same as with libpng", a.width, a.height);
         if (!ours) logf("a picture for libpng: %d x %d, bits %d, type %d, interlace %d, %d", b.width, b.height, file[24], file[25], file[28], theirs);
         if (ours) mi_free(a.data);
         if (theirs) mi_free(b.data);
     }
-    c.r[0] = read_png(image, file, size) || (guest_call(original_reader, &image, file, size) & 1);
+    c.r[0] = read_kept_png(image, file, size) || (guest_call(original_reader, &image, file, size) & 1);
 }
 
 void use_fast_png() {

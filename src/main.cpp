@@ -5,6 +5,7 @@
 #include <SDL_system.h>
 #include <SDL_syswm.h>
 #include <dwmapi.h>
+#include <mimalloc.h>
 
 #include <atomic>
 #include <cmath>
@@ -369,6 +370,7 @@ int main(int argc, char** argv) {
     write_file(data_dir + L"\\proc\\self\\cmdline", std::string("com.exvius.offline.test") + '\0');
     install_crash_handler();
     timeBeginPeriod(1);
+    mi_option_set(mi_option_purge_delay, 1000);  // a page needs the memory of the one before again
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);  // before what other programs do in the background
 
     open_saves();
