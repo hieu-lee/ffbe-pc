@@ -1,0 +1,235 @@
+#include "settings.h"
+
+#include <windows.h>
+#include <commctrl.h>
+#include <shlobj.h>
+
+#include <json.hpp>
+#include <atomic>
+#include <thread>
+
+#include "app.h"
+#include "audio.h"
+#include "guest.h"
+#include "host.h"
+#include "packs.h"
+
+using nlohmann::json;
+
+Settings settings;
+static std::wstring settings_file() { return program_dir + L"\\settings.json"; }
+
+void load_settings() {
+    std::string text;
+    if (!read_file(settings_file(), text)) return;
+    json j = json::parse(text, nullptr, false);
+    if (!j.is_object()) return;
+    try {
+        settings.width = j.value("width", 0);
+        settings.height = j.value("height", 0);
+        settings.x = j.value("x", kNoPlace);
+        settings.y = j.value("y", kNoPlace);
+        settings.fullscreen = j.value("fullscreen", false);
+        settings.volume = std::clamp(j.value("volume", 100), 0, 100);
+        settings.frame_limit = j.value("frame_limit", 60) == 30 ? 30 : 60;
+        settings.run_minimised = j.value("run_minimised", false);
+        settings.data = wide(j.value("data", ""));
+    } catch (json::exception&) { settings = {}; }
+}
+
+void save_settings() {
+    json j = {{"width", settings.width}, {"height", settings.height}, {"x", settings.x}, {"y", settings.y}, {"fullscreen", settings.fullscreen},
+              {"volume", settings.volume}, {"frame_limit", settings.frame_limit}, {"run_minimised", settings.run_minimised}, {"data", narrow(settings.data)}};
+    write_file_atomic(settings_file(), j.dump(2) + "\n");
+}
+
+// ---- the settings window
+
+enum { kFullscreen = 100, kVolume, kLimit, kMinimised, kFolder, kClose };
+static const int kLimits[] = {30, 60};  // the game itself never asks for more than 60
+
+static LRESULT CALLBACK settings_window(HWND w, UINT message, WPARAM a, LPARAM b) {
+    switch (message) {
+    case WM_HSCROLL:
+        settings.volume = (int)SendDlgItemMessageW(w, kVolume, TBM_GETPOS, 0, 0);
+        audio_set_volume((float)settings.volume / 100);
+        return 0;
+    case WM_COMMAND:
+        switch (LOWORD(a)) {
+        case kFullscreen: { bool on = IsDlgButtonChecked(w, kFullscreen); post_to_game([on] { set_fullscreen(on); }); break; }
+        case kMinimised: settings.run_minimised = IsDlgButtonChecked(w, kMinimised); break;
+        case kLimit: settings.frame_limit = kLimits[std::max<LRESULT>(0, SendDlgItemMessageW(w, kLimit, CB_GETCURSEL, 0, 0))]; break;
+        case kFolder: ShellExecuteW(w, L"open", data_dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
+        case kClose: case IDCANCEL: DestroyWindow(w); break;
+        }
+        return 0;
+    case WM_CLOSE: DestroyWindow(w); return 0;
+    case WM_DESTROY: save_settings(); PostQuitMessage(0); return 0;
+    }
+    return DefWindowProcW(w, message, a, b);
+}
+
+static std::atomic<HWND> open_settings;
+
+static void run_settings(HWND parent) {
+    static bool registered = [] {
+        INITCOMMONCONTROLSEX c{sizeof c, ICC_BAR_CLASSES | ICC_STANDARD_CLASSES};
+        InitCommonControlsEx(&c);
+        WNDCLASSW k{};
+        k.lpfnWndProc = settings_window;
+        k.hInstance = GetModuleHandleW(nullptr);
+        k.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        k.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+        k.lpszClassName = L"ExviusSettings";
+        return RegisterClassW(&k) != 0;
+    }();
+    if (!registered) return;
+    int dpi = (int)GetDpiForWindow(parent);
+    auto s = [&](int v) { return MulDiv(v, dpi, 96); };
+    RECT at, size = {0, 0, s(320), s(212)};
+    GetWindowRect(parent, &at);
+    DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE;
+    AdjustWindowRectExForDpi(&size, style, FALSE, 0, (UINT)dpi);
+    int width = size.right - size.left, height = size.bottom - size.top;
+    HWND open = open_settings = CreateWindowExW(WS_EX_CONTROLPARENT, L"ExviusSettings", L"Settings", style, (at.left + at.right - width) / 2, (at.top + at.bottom - height) / 2, width, height, parent, nullptr, nullptr, nullptr);
+    NONCLIENTMETRICSW m{};
+    m.cbSize = sizeof m;
+    SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof m, &m, 0, (UINT)dpi);
+    HFONT font = CreateFontIndirectW(&m.lfMessageFont);
+    auto add = [&](const wchar_t* cls, const wchar_t* text, DWORD flags, int id, int x, int y, int cx, int cy) {
+        HWND c = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | flags, s(x), s(y), s(cx), s(cy), open, (HMENU)(INT_PTR)id, nullptr, nullptr);
+        SendMessageW(c, WM_SETFONT, (WPARAM)font, TRUE);
+        return c;
+    };
+    add(L"BUTTON", L"Full screen (F11)", BS_AUTOCHECKBOX | WS_TABSTOP, kFullscreen, 16, 14, 280, 22);
+    CheckDlgButton(open, kFullscreen, settings.fullscreen);
+    add(L"BUTTON", L"Keep playing while minimised", BS_AUTOCHECKBOX | WS_TABSTOP, kMinimised, 16, 42, 280, 22);
+    CheckDlgButton(open, kMinimised, settings.run_minimised);
+    add(L"STATIC", L"Volume", 0, 0, 16, 78, 90, 22);
+    HWND volume = add(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, kVolume, 104, 74, 200, 28);
+    SendMessageW(volume, TBM_SETRANGE, TRUE, MAKELPARAM(0, 100));
+    SendMessageW(volume, TBM_SETPOS, TRUE, settings.volume);
+    add(L"STATIC", L"Frame limit", 0, 0, 16, 114, 90, 22);
+    HWND limit = add(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, kLimit, 110, 110, 100, 200);
+    for (int i = 0; i < 2; i++) {
+        SendMessageW(limit, CB_ADDSTRING, 0, (LPARAM)std::to_wstring(kLimits[i]).c_str());
+        if (kLimits[i] == settings.frame_limit || !i) SendMessageW(limit, CB_SETCURSEL, (WPARAM)i, 0);
+    }
+    add(L"BUTTON", L"Open data folder", WS_TABSTOP, kFolder, 16, 164, 140, 30);
+    add(L"BUTTON", L"Close", BS_DEFPUSHBUTTON | WS_TABSTOP, kClose, 204, 164, 100, 30);
+    for (MSG m; GetMessageW(&m, nullptr, 0, 0) > 0;) {
+        if (IsDialogMessageW(open, &m)) continue;
+        TranslateMessage(&m);
+        DispatchMessageW(&m);
+    }
+    DeleteObject(font);
+    open_settings = nullptr;
+}
+
+// On its own thread, so that the game goes on.
+void show_settings() {
+    static std::atomic<bool> running;
+    if (HWND w = open_settings) { SetForegroundWindow(w); return; }
+    if (running.exchange(true)) return;
+    std::thread([parent = main_window()] { run_settings(parent); running = false; }).detach();
+}
+
+// ---- first start
+
+static bool choose_folder(std::wstring& folder) {
+    IFileDialog* d = nullptr;
+    if (CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&d))) return false;
+    DWORD options;
+    d->GetOptions(&options);
+    d->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
+    d->SetTitle(L"Folder for the game data");
+    IShellItem* item = nullptr;
+    PWSTR path = nullptr;
+    bool ok = d->Show(nullptr) == S_OK && d->GetResult(&item) == S_OK && item->GetDisplayName(SIGDN_FILESYSPATH, &path) == S_OK;
+    if (ok) folder = path;
+    CoTaskMemFree(path);
+    if (item) item->Release();
+    d->Release();
+    return ok;
+}
+
+struct Progress { Installation state; std::atomic<bool> finished{false}; bool ok = false; double start = 0; };
+
+static HRESULT CALLBACK progress_step(HWND w, UINT message, WPARAM, LPARAM, LONG_PTR data) {
+    auto& p = *(Progress*)data;
+    if (message == TDN_BUTTON_CLICKED) {
+        p.state.cancel = true;
+        return p.finished ? S_OK : S_FALSE;  // closes when the threads have ended
+    }
+    if (message != TDN_TIMER) return S_OK;
+    uint64_t done = p.state.done, total = std::max<uint64_t>(1, p.state.total);
+    uint64_t loaded = p.state.loaded;
+    if (!loaded) p.start = seconds();
+    SendMessageW(w, TDM_SET_PROGRESS_BAR_POS, (WPARAM)(done * 1000 / total), 0);
+    double speed = (double)loaded / std::max(1.0, seconds() - p.start);
+    wchar_t text[512];
+    swprintf(text, 512, L"%.1f of %.1f GB   %.1f MB/s\n%.80ls", (double)done / 1e9, (double)total / 1e9, speed / 1e6, p.state.cancel ? L"Stopping" : wide(p.state.saying()).c_str());
+    SendMessageW(w, TDM_SET_ELEMENT_TEXT, TDE_CONTENT, (LPARAM)text);
+    if (p.finished) SendMessageW(w, TDM_CLICK_BUTTON, IDCANCEL, 0);
+    return S_OK;
+}
+
+bool prepare_data() {
+    if (packs_installed()) return true;
+    if (headless) {  // tests: no questions
+        Installation state;
+        bool ok = packs_install(state);
+        if (!ok) logf("installation failed: %s", state.error.c_str());
+        return ok;
+    }
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    std::string error;
+    for (;;) {
+        std::wstring text = (error.empty() ? L"" : wide(error) + L"\n\n") +
+            L"The game data (17.4 GB) are downloaded once from the pages of the Exvius Offline project. You can stop at any time and go on later.\n\nFolder: " + data_dir;
+        const TASKDIALOG_BUTTON buttons[] = {{1, L"Download"}, {2, L"Other folder..."}};
+        TASKDIALOGCONFIG c{};
+        c.cbSize = sizeof c;
+        c.pszWindowTitle = L"Exvius";
+        c.pszMainInstruction = L"The game needs its data";
+        c.pszContent = text.c_str();
+        c.cButtons = 2;
+        c.pButtons = buttons;
+        c.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+        c.nDefaultButton = 1;
+        c.dwFlags = TDF_SIZE_TO_CONTENT;
+        int pressed = 0;
+        if (TaskDialogIndirect(&c, &pressed, nullptr, nullptr) || pressed == IDCANCEL) return false;
+        if (pressed == 2) {
+            std::wstring folder;
+            if (choose_folder(folder)) {
+                data_dir = settings.data = folder + (folder.ends_with(L"\\") ? L"Exvius" : L"\\Exvius");
+                save_settings();
+                make_parents(data_dir + L"\\");
+                lock_data_folder();
+                open_log(data_dir + L"\\log.txt");
+            }
+            continue;
+        }
+        Progress p;
+        std::thread worker([&] { p.ok = packs_install(p.state); p.finished = true; });
+        TASKDIALOGCONFIG g{};
+        g.cbSize = sizeof g;
+        g.pszWindowTitle = L"Exvius";
+        g.pszMainInstruction = L"Downloading the game data";
+        g.pszContent = L"\n\n";
+        g.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+        g.dwFlags = TDF_SHOW_PROGRESS_BAR | TDF_CALLBACK_TIMER | TDF_CAN_BE_MINIMIZED;
+        g.cxWidth = 260;
+        g.pfCallback = [](HWND w, UINT m, WPARAM a, LPARAM b, LONG_PTR d) -> HRESULT {
+            if (m == TDN_CREATED) SendMessageW(w, TDM_SET_PROGRESS_BAR_RANGE, 0, MAKELPARAM(0, 1000));
+            return progress_step(w, m, a, b, d);
+        };
+        g.lpCallbackData = (LONG_PTR)&p;
+        TaskDialogIndirect(&g, nullptr, nullptr, nullptr);
+        p.state.cancel = p.state.cancel || !p.finished;
+        worker.join();
+        if (p.ok) return true;
+        error = p.state.error;
+    }
+}

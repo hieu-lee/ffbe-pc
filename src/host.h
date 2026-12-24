@@ -1,0 +1,41 @@
+// The Windows side: time, files, errors.
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+double seconds();        // since the start of the program
+uint64_t nanoseconds();  // monotonic
+uint64_t unix_nanoseconds();
+
+extern uint64_t stack_guard;
+extern int log_level;  // of Android messages: 2 verbose .. 6 error
+extern bool trace_imports;        // debugging: log every import call
+extern std::string trace_after;   // switches that on when a message contains this
+void open_log(const std::wstring& path);
+void fatal_message(const std::string& text);
+void install_crash_handler();
+bool readable(const void* p, size_t n);
+const char* import_name_at(uint64_t address);
+
+std::wstring wide(const std::string& utf8);
+std::string narrow(const std::wstring& utf16);
+
+// Every path the game uses is a path of the phone. This gives the Windows path, or an empty
+// string when nothing of ours is there.
+std::wstring host_path(const std::string& guest);
+extern std::wstring data_dir;    // holds files/ and shared_prefs/ of the app
+extern std::wstring program_dir; // holds the .exe and fonts/
+extern const std::string kGuestHome;   // /data/data/<package>
+extern const std::string kGuestFiles;  // kGuestHome + "/files"
+
+std::vector<std::string> lines_of(const std::string& text);
+bool file_exists(const std::wstring& path);
+bool read_file(const std::wstring& path, std::string& out);
+bool write_file(const std::wstring& path, const std::string& data);         // plain
+bool write_file_atomic(const std::wstring& path, const std::string& data);  // temporary file, flush, rename
+void make_parents(const std::wstring& path);
+
+// Called before a file is replaced by a finished new version. Saves are flushed and the old
+// version is kept as a backup.
+void before_replacing(const std::wstring& path);

@@ -1,0 +1,360 @@
+// Window, start of the game and frame loop.
+#include <windows.h>
+#include <mmsystem.h>
+#include <SDL.h>
+#include <SDL_syswm.h>
+
+#include <atomic>
+#include <cstdio>
+#include <mutex>
+#include <set>
+
+#include "app.h"
+#include "audio.h"
+#include "control.h"
+#include "gl.h"
+#include "guest.h"
+#include "host.h"
+#include "jni.h"
+#include "libc.h"
+#include "packs.h"
+#include "prefs.h"
+#include "profile.h"
+#include "saves.h"
+#include "selftest.h"
+#include "settings.h"
+
+int screen_width = 720, screen_height = 1280;
+bool headless = false;
+
+static SDL_Window* window;
+static std::atomic<bool> quitting;
+static double frame_interval = 1.0 / 60;
+
+static std::mutex work_lock;
+static std::vector<std::function<void()>> work;
+
+void post_to_game(std::function<void()> f) {
+    std::lock_guard l(work_lock);
+    work.push_back(std::move(f));
+}
+static void run_posted() {
+    std::vector<std::function<void()>> now;
+    {
+        std::lock_guard l(work_lock);
+        now.swap(work);
+    }
+    for (auto& f : now) f();
+}
+
+void set_frame_interval(double s) {
+    if (s != frame_interval) logf("frame interval %.4f s", s);
+    frame_interval = s;
+}
+void set_text_entry(bool on) { on ? SDL_StartTextInput() : SDL_StopTextInput(); }
+void request_quit() { quitting = true; }
+void quit_with_error() { quit_process(1); }
+void show_message(const std::string& title, const std::string& text) {
+    logf("message: %s: %s", title.c_str(), text.c_str());
+    if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, title.c_str(), text.c_str(), window);
+}
+void set_clipboard(const std::string& s) { SDL_SetClipboardText(s.c_str()); }
+
+static void note_window();
+
+void quit_process(int code) {
+    logf("exit %d", code);
+    if (window && !headless) note_window(), save_settings();
+    Preferences::flush_all();
+    audio_finish_record();
+    ExitProcess((UINT)code);
+}
+
+static void wait_for_process(DWORD id) {
+    HANDLE p = OpenProcess(SYNCHRONIZE, FALSE, id);
+    if (!p) return;
+    WaitForSingleObject(p, 20000);
+    CloseHandle(p);
+}
+
+void restart_program() {
+    if (!headless) note_window(), save_settings();  // the new program reads them at once
+    std::wstring line = GetCommandLineW();
+    line = line.substr(0, line.find(L" --after ")) + L" --after " + std::to_wstring(GetCurrentProcessId());
+    STARTUPINFOW start{};
+    start.cb = sizeof start;
+    PROCESS_INFORMATION p;
+    if (!CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &start, &p)) die("The game cannot start again. Please start it by hand.");
+    logf("restart");
+    request_quit();
+}
+
+struct HWND__* main_window() {
+    SDL_SysWMinfo info;
+    SDL_VERSION(&info.version);
+    return SDL_GetWindowWMInfo(window, &info) ? info.info.win.window : nullptr;
+}
+
+// Two games on one save would destroy it.
+void lock_data_folder() {
+    std::wstring name = L"Local\\exvius-";
+    for (wchar_t c : data_dir) name += c == L'\\' || c == L':' ? L'_' : (wchar_t)towlower(c);
+    static std::set<std::wstring> held;
+    if (!held.insert(name).second) return;  // the player chose the same folder again
+    CreateMutexW(nullptr, TRUE, name.c_str());
+    if (GetLastError() != ERROR_ALREADY_EXISTS) return;
+    if (HWND other = FindWindowW(nullptr, L"Exvius")) SetForegroundWindow(other);
+    ExitProcess(0);
+}
+
+void set_fullscreen(bool on) {
+    settings.fullscreen = on;
+    SDL_SetWindowFullscreen(window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+}
+
+// Remembers place and size of the window.
+static void note_window() {
+    if (headless || SDL_GetWindowFlags(window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_MAXIMIZED)) return;
+    SDL_GetWindowSize(window, &settings.width, &settings.height);
+    SDL_GetWindowPosition(window, &settings.x, &settings.y);
+}
+
+static void open_window() {
+    SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
+    SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "0");
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_EVENTS)) die("SDL cannot start: %s", SDL_GetError());
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    int width = settings.width, height = settings.height, x = settings.x, y = settings.y;
+    SDL_Rect screen{};
+    SDL_GetDisplayUsableBounds(0, &screen);
+    if (width < 200 || height < 200) {  // as tall as the screen allows
+        height = std::max(480, screen.h * 9 / 10);
+        width = height * screen_width / screen_height;
+    }
+    SDL_Point corner = {x + 40, y - 10};  // a part of the title bar
+    bool visible = false;
+    for (int i = 0; i < SDL_GetNumVideoDisplays(); i++) visible |= SDL_GetDisplayBounds(i, &screen) == 0 && x != kNoPlace && SDL_PointInRect(&corner, &screen);
+    if (!visible) x = y = (int)SDL_WINDOWPOS_CENTERED;  // the monitor of last time is gone
+    u32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (headless ? SDL_WINDOW_HIDDEN : 0);
+    window = SDL_CreateWindow("Exvius", x, y, width, height, flags);
+    if (!window) {
+        logf("no OpenGL ES profile: %s", SDL_GetError());
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, 0);
+        window = SDL_CreateWindow("Exvius", x, y, width, height, flags);
+    }
+    if (!window) die("Cannot open the window: %s", SDL_GetError());
+    if (!SDL_GL_CreateContext(window)) die("This PC has no OpenGL ES 2 driver: %s", SDL_GetError());
+    SDL_GL_SetSwapInterval(1);
+    if (settings.fullscreen && !headless) set_fullscreen(true);
+    auto get = (const char*(WINAPI*)(unsigned))SDL_GL_GetProcAddress("glGetString");
+    logf("OpenGL %s, %s", get(0x1f02), get(0x1f01));
+}
+
+// Waits until the next frame is due. The swap itself then waits for the screen, so half a refresh
+// is left to it: without that a 60 fps game would miss every other refresh of a 60 Hz screen.
+static void pace() {
+    static double due = seconds();
+    SDL_DisplayMode m{};
+    SDL_GetCurrentDisplayMode(std::max(0, SDL_GetWindowDisplayIndex(window)), &m);
+    double interval = std::max(frame_interval, 1.0 / settings.frame_limit), now = seconds();
+    due = std::max(due + interval, now - interval);  // never catch up more than one frame
+    double rest = due - 0.5 / std::max(m.refresh_rate, 60) - now;
+    if (rest > 0.0005) sleep_ns((i64)(rest * 1e9));
+}
+
+static void window_size() {
+    int w, h;
+    SDL_GL_GetDrawableSize(window, &w, &h);
+    if (headless) w = screen_width, h = screen_height;
+    if (w && h) gl_set_window(w, h);
+}
+
+static void start_game() {
+    const char* helper = "org/cocos2dx/lib/Cocos2dxHelper";
+    u64 on_load = game_symbol("JNI_OnLoad");
+    logf("JNI_OnLoad gives %llx", (unsigned long long)guest_call(on_load, java_vm, 0));
+    call_native(helper, "nativeSetAudioDeviceInfo", 0, 44100, 192);
+    LocalFrame frame;
+    call_native(helper, "nativeSetApkPath", new_string(kGuestFiles + "/exvius/data/static/client/game-assets.apk"));
+    call_native(helper, "nativeSetContext", new_object("android/app/Activity"), new_object("android/content/res/AssetManager"));
+    call_native("org/cocos2dx/lib/Cocos2dxActivity", "getGLContextAttrs");
+    const char* renderer = "org/cocos2dx/lib/Cocos2dxRenderer";
+    call_native(renderer, "nativeInit", screen_width, screen_height);
+    call_native(renderer, "nativeOnSurfaceChanged", screen_width, screen_height);
+}
+
+static void touch(const char* method, int x, int y) {
+    send_touch(method, (float)(x - view.x) * (float)screen_width / (float)view.width, (float)(y - view.y) * (float)screen_height / (float)view.height);
+}
+
+// A minimised window is what the background is on the phone: no frames, no sound.
+static bool asleep;
+static void sleep_game(bool sleep) {
+    if (sleep == asleep || (sleep && settings.run_minimised)) return;
+    asleep = sleep;
+    call_native("org/cocos2dx/lib/Cocos2dxRenderer", sleep ? "nativeOnPause" : "nativeOnResume");
+    audio_pause(sleep);
+}
+
+static void paste_text() {
+    char* s = SDL_GetClipboardText();
+    std::string line = s ? s : "";
+    SDL_free(s);
+    type_text(line.substr(0, line.find_first_of("\r\n")));
+}
+
+static void events() {
+    static bool down;
+    SDL_Event e;
+    int scale_w, draw_w, h;
+    SDL_GetWindowSize(window, &scale_w, &h);
+    SDL_GL_GetDrawableSize(window, &draw_w, &h);
+    auto pixel = [&](int v) { return scale_w ? v * draw_w / scale_w : v; };
+    while (SDL_PollEvent(&e)) {
+        switch (e.type) {
+        case SDL_QUIT: quitting = true; break;
+        case SDL_WINDOWEVENT:
+            if (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) window_size();
+            if (e.window.event == SDL_WINDOWEVENT_MINIMIZED) sleep_game(true);
+            if (e.window.event == SDL_WINDOWEVENT_RESTORED) sleep_game(false);
+            break;
+        case SDL_MOUSEBUTTONDOWN:
+            if (e.button.button == SDL_BUTTON_LEFT) down = true, touch("nativeTouchesBegin", pixel(e.button.x), pixel(e.button.y));
+            break;
+        case SDL_MOUSEBUTTONUP:
+            if (e.button.button == SDL_BUTTON_LEFT && down) down = false, touch("nativeTouchesEnd", pixel(e.button.x), pixel(e.button.y));
+            break;
+        case SDL_MOUSEMOTION:
+            if (down) touch("nativeTouchesMove", pixel(e.motion.x), pixel(e.motion.y));
+            break;
+        case SDL_TEXTINPUT: type_text(e.text.text); break;
+        case SDL_KEYDOWN:
+            if (SDL_IsTextInputActive()) {
+                if (e.key.keysym.sym == SDLK_BACKSPACE) call_native("org/cocos2dx/lib/Cocos2dxRenderer", "nativeDeleteBackward");
+                if (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER) type_text("\n");
+                if (e.key.keysym.sym == SDLK_v && e.key.keysym.mod & KMOD_CTRL) paste_text();
+            }
+            if (e.key.keysym.sym == SDLK_F11 || (e.key.keysym.sym == SDLK_RETURN && e.key.keysym.mod & KMOD_ALT)) { set_fullscreen(!settings.fullscreen); break; }
+            if (e.key.keysym.sym == SDLK_F1) { show_settings(); break; }
+            if (e.key.keysym.sym == SDLK_ESCAPE && !e.key.repeat) call_native("com/square_enix/android_googleplay/FFBEWW/LapisJNI", "backButtonCallback");
+            break;
+        }
+    }
+}
+
+int main(int argc, char** argv) {
+    wchar_t exe[MAX_PATH];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    program_dir = exe;
+    program_dir.resize(program_dir.rfind(L'\\'));
+    load_settings();
+    data_dir = settings.data.empty() ? program_dir + L"\\data" : settings.data;
+    std::wstring shot, script, selftest, index;
+    double run_for = 0, profile_from = -1, profile_to = -1;
+    int width = 0, height = 0;
+    std::vector<std::string> args(argv + 1, argv + argc);
+    if (!args.empty() && args[0].starts_with("@")) {  // one argument for each line of a file
+        std::string text;
+        read_file(wide(args[0].substr(1)), text);
+        args.erase(args.begin());
+        std::vector<std::string> more = lines_of(text);
+        args.insert(args.begin(), more.begin(), more.end());
+    }
+    for (size_t i = 0; i < args.size(); i++) {
+        std::string a = args[i];
+        auto next = [&] { return i + 1 < args.size() ? args[++i] : std::string(); };
+        if (a == "--data") data_dir = wide(next());
+        else if (a == "--hidden") headless = true;
+        else if (a == "--index") index = wide(next());
+        else if (a == "--shot") shot = wide(next());
+        else if (a == "--seconds") run_for = atof(next().c_str());
+        else if (a == "--window") sscanf(next().c_str(), "%dx%d", &width, &height);
+        else if (a == "--after") wait_for_process((DWORD)atoi(next().c_str()));
+        else if (a == "--verbose") log_level = 2;
+        else if (a == "--selftest") selftest = wide(next());
+        else if (a == "--volume") settings.volume = atoi(next().c_str());
+        else if (a == "--record") audio_record(wide(next()).c_str());
+        else if (a == "--script") script = wide(next());
+        else if (a == "--control") control_folder(wide(next()));
+        else if (a == "--profile") profile_from = atof(next().c_str()), profile_to = atof(next().c_str());
+        else if (a == "--trace") trace_after = next();
+    }
+    make_parents(data_dir + L"\\");
+    lock_data_folder();
+    open_log(data_dir + L"\\log.txt");
+    // With an index of the packs (development) missing files are loaded while playing.
+    if (index.empty()) {
+        if (!prepare_data()) return 1;
+    } else if (!packs_load_index(index)) {
+        std::string error = packs_make_index(index, false);
+        if (!error.empty() || !packs_load_index(index)) die("%s", error.c_str());
+    }
+    make_parents(data_dir + L"\\files\\");
+    make_parents(data_dir + L"\\shared_prefs\\");
+    make_parents(data_dir + L"\\proc\\self\\");
+    write_file(data_dir + L"\\proc\\self\\cmdline", std::string("com.exvius.offline.test") + '\0');
+    install_crash_handler();
+    timeBeginPeriod(1);
+
+    open_saves();
+    if (width) settings.width = width, settings.height = height, settings.x = settings.y = kNoPlace;
+    open_window();
+    init_libc();
+    init_stdio();
+    init_threads();
+    init_android();
+    init_gl();
+    init_audio();
+    audio_set_volume((float)settings.volume / 100);
+    init_jni();
+    window_size();
+    if (profile_from == 0) profile_start();  // from the start of the library
+    double t = seconds();
+    load_game(narrow(data_dir) + "\\libgame.so");
+    logf("library loaded in %.2f s", seconds() - t);
+    t = seconds();
+    run_constructors(game);
+    logf("constructors in %.2f s", seconds() - t);
+    if (!selftest.empty()) quit_process(run_selftest(selftest) ? 0 : 1);
+    t = seconds();
+    start_game();
+    logf("game started in %.2f s", seconds() - t);
+
+    if (!script.empty()) control_script(script);
+    double last = seconds();
+    int frames = 0;
+    while (!quitting) {
+        if (profile_from > 0 && seconds() > profile_from) profile_from = 0, profile_start();
+        if (profile_from == 0 && profile_to > 0 && seconds() > profile_to) profile_to = 0, profile_stop(data_dir + L"\\profile.txt");
+        events();
+        if (asleep) {
+            SDL_WaitEventTimeout(nullptr, 100);
+            continue;
+        }
+        pace();
+        run_posted();
+        gl_begin_frame();
+        call_native("org/cocos2dx/lib/Cocos2dxRenderer", "nativeRender");
+        frames++;
+        control_frame();
+        if (!shot.empty() && seconds() > run_for) {
+            save_png(shot);
+            if (log_level < 3) log_all_guest_threads();
+            break;
+        }
+        SDL_GL_SwapWindow(window);
+        double now = seconds();
+        if (now - last > 10) {
+            logf("%.1f frames per second", frames / (now - last));
+            frames = 0;
+            last = now;
+        }
+        if (run_for && shot.empty() && now > run_for) break;
+    }
+    quit_process(0);
+}

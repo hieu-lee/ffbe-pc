@@ -1,0 +1,86 @@
+diff --git a/src/dynarmic/backend/x64/a64_interface.cpp b/src/dynarmic/backend/x64/a64_interface.cpp
+index 7c0fa8d2..f16687bf 100644
+--- a/src/dynarmic/backend/x64/a64_interface.cpp
++++ b/src/dynarmic/backend/x64/a64_interface.cpp
+@@ -196,6 +196,10 @@ public:
+         std::memcpy(jit_state.vec.data(), value.data(), sizeof(jit_state.vec));
+     }
+ 
++    const auto& Blocks() const { return emitter.AllBlocks(); }
++    u64* RegisterData() { return jit_state.reg.data(); }
++    u64* VectorData() { return jit_state.vec.data(); }
++
+     u32 GetFpcr() const {
+         return jit_state.GetFpcr();
+     }
+@@ -406,6 +410,21 @@ void Jit::SetVectors(const std::array<Vector, 32>& value) {
+     impl->SetVectors(value);
+ }
+ 
++u64* Jit::RegisterData() {
++    return impl->RegisterData();
++}
++
++u64* Jit::VectorData() {
++    return impl->VectorData();
++}
++
++std::vector<Jit::TranslatedBlock> Jit::TranslatedBlocks() const {
++    std::vector<TranslatedBlock> result;
++    for (const auto& [location, block] : impl->Blocks())
++        result.push_back({A64::LocationDescriptor{location}.PC(), block.entrypoint, block.size});
++    return result;
++}
++
+ u32 Jit::GetFpcr() const {
+     return impl->GetFpcr();
+ }
+diff --git a/src/dynarmic/backend/x64/block_of_code.cpp b/src/dynarmic/backend/x64/block_of_code.cpp
+index 22d9868f..864b1d2d 100644
+--- a/src/dynarmic/backend/x64/block_of_code.cpp
++++ b/src/dynarmic/backend/x64/block_of_code.cpp
+@@ -55,7 +55,7 @@ const std::array<Xbyak::Reg64, ABI_PARAM_COUNT> BlockOfCode::ABI_PARAMS = {Block
+ namespace {
+ 
+ constexpr size_t CONSTANT_POOL_SIZE = 2 * 1024 * 1024;
+-constexpr size_t PRELUDE_COMMIT_SIZE = 16 * 1024 * 1024;
++constexpr size_t PRELUDE_COMMIT_SIZE = 4 * 1024 * 1024;
+ 
+ class CustomXbyakAllocator : public Xbyak::Allocator {
+ public:
+diff --git a/src/dynarmic/backend/x64/emit_x64.h b/src/dynarmic/backend/x64/emit_x64.h
+index 5a46f04e..f0699376 100644
+--- a/src/dynarmic/backend/x64/emit_x64.h
++++ b/src/dynarmic/backend/x64/emit_x64.h
+@@ -84,6 +84,8 @@ public:
+     /// Looks up an emitted host block in the cache.
+     std::optional<BlockDescriptor> GetBasicBlock(IR::LocationDescriptor descriptor) const;
+ 
++    const auto& AllBlocks() const { return block_descriptors; }
++
+     /// Empties the entire cache.
+     virtual void ClearCache();
+ 
+diff --git a/src/dynarmic/interface/A64/a64.h b/src/dynarmic/interface/A64/a64.h
+index a150da84..86f4762f 100644
+--- a/src/dynarmic/interface/A64/a64.h
++++ b/src/dynarmic/interface/A64/a64.h
+@@ -95,6 +95,18 @@ public:
+     /// Modify all floating point and SIMD registers.
+     void SetVectors(const std::array<Vector, 32>& value);
+ 
++    /// Direct access to x0..x30 and to v0..v31 (two words each).
++    std::uint64_t* RegisterData();
++    std::uint64_t* VectorData();
++
++    /// All translated blocks: guest address, host code, size of that. For profilers.
++    struct TranslatedBlock {
++        std::uint64_t guest;
++        const void* host;
++        std::size_t size;
++    };
++    std::vector<TranslatedBlock> TranslatedBlocks() const;
++
+     /// View FPCR.
+     std::uint32_t GetFpcr() const;
+     /// Modify FPCR.
