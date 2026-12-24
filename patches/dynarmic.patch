@@ -1916,6 +1916,75 @@ index c99980d6..552cf55b 100644
  template<typename UserConfig>
  void EmitExclusiveTestAndClear(BlockOfCode& code, const UserConfig& conf, Xbyak::Reg64 vaddr, Xbyak::Reg64 pointer, Xbyak::Reg64 tmp) {
      if (conf.HasOptimization(OptimizationFlag::Unsafe_IgnoreGlobalMonitor)) {
+diff --git a/src/dynarmic/backend/x64/emit_x64_vector_floating_point.cpp b/src/dynarmic/backend/x64/emit_x64_vector_floating_point.cpp
+index b8aa3eb6..c5c6973a 100644
+--- a/src/dynarmic/backend/x64/emit_x64_vector_floating_point.cpp
++++ b/src/dynarmic/backend/x64/emit_x64_vector_floating_point.cpp
+@@ -1565,11 +1565,62 @@ static void EmitRecipEstimate(BlockOfCode& code, EmitContext& ctx, IR::Inst* ins
+         }
+     }
+ 
+-    EmitTwoOpFallback(code, ctx, inst, [](VectorArray<FPT>& result, const VectorArray<FPT>& operand, FP::FPCR fpcr, FP::FPSR& fpsr) {
++    const auto fallback_fn = [](VectorArray<FPT>& result, const VectorArray<FPT>& operand, FP::FPCR fpcr, FP::FPSR& fpsr) {
+         for (size_t i = 0; i < result.size(); i++) {
+             result[i] = FP::FPRecipEstimate<FPT>(operand[i], fpcr, fpsr);
+         }
+-    });
++    };
++
++    if constexpr (fsize == 32) {
++        if (code.HasHostFeature(HostFeature::AVX)) {
++            auto args = ctx.reg_alloc.GetArgumentInfo(inst);
++            const bool fpcr_controlled = args[1].GetImmediateU1();
++
++            const Xbyak::Xmm operand = ctx.reg_alloc.UseXmm(args[0]);
++            const Xbyak::Xmm result = ctx.reg_alloc.ScratchXmm();
++            const Xbyak::Xmm zero = ctx.reg_alloc.ScratchXmm();
++
++            SharedLabel bad_values = GenSharedLabel(), end = GenSharedLabel();
++
++            // Exponents from 1 to 252 have a normal result. Zeros are common: the unused half of a short vector.
++            code.vpaddd(result, operand, operand);
++            code.vpxor(xmm0, xmm0, xmm0);
++            code.vpcmpeqd(zero, result, xmm0);
++            code.vpaddd(result, result, GetVectorOf<fsize, 0x7F000000>(code));
++            code.vpcmpgtd(result, result, GetVectorOf<fsize, 0x7BFFFFFF>(code));
++            code.vpandn(result, zero, result);
++            code.vptest(result, result);
++            code.jnz(*bad_values, code.T_NEAR);
++
++            // One divided by the middle of the 2^-8 wide step, rounded to 8 bits.
++            code.vpand(result, operand, GetVectorOf<fsize, 0xFFFF8000>(code));
++            code.vpor(result, result, GetVectorOf<fsize, 0x00004000>(code));
++            code.vmovaps(xmm0, GetVectorOf<fsize, FP::FPValue<FPT, false, 0, 1>()>(code));
++            code.vblendvps(result, result, xmm0, zero);
++            code.vdivps(result, xmm0, result);
++            code.vpaddd(result, result, GetVectorOf<fsize, 0x00004000>(code));
++            code.vpand(result, result, GetVectorOf<fsize, 0xFFFF8000>(code));
++
++            code.vpor(xmm0, operand, GetVectorOf<fsize, 0x7F800000>(code));
++            code.vblendvps(result, result, xmm0, zero);
++            code.L(*end);
++
++            ctx.deferred_emits.emplace_back([=, &code, &ctx] {
++                code.L(*bad_values);
++                code.sub(rsp, 8);
++                ABI_PushCallerSaveRegistersAndAdjustStackExcept(code, HostLocXmmIdx(result.getIdx()));
++                EmitTwoOpFallbackWithoutRegAlloc(code, ctx, result, operand, fallback_fn, fpcr_controlled);
++                ABI_PopCallerSaveRegistersAndAdjustStackExcept(code, HostLocXmmIdx(result.getIdx()));
++                code.add(rsp, 8);
++                code.jmp(*end, code.T_NEAR);
++            });
++
++            ctx.reg_alloc.DefineValue(inst, result);
++            return;
++        }
++    }
++
++    EmitTwoOpFallback(code, ctx, inst, fallback_fn);
+ }
+ 
+ void EmitX64::EmitFPVectorRecipEstimate16(EmitContext& ctx, IR::Inst* inst) {
 diff --git a/src/dynarmic/backend/x64/reg_alloc.cpp b/src/dynarmic/backend/x64/reg_alloc.cpp
 index 61a3a6cd..4db53521 100644
 --- a/src/dynarmic/backend/x64/reg_alloc.cpp

@@ -16,6 +16,7 @@
 #include "control.h"
 #include "faster.h"
 #include "gl.h"
+#include "gl_queue.h"
 #include "guest.h"
 #include "host.h"
 #include "jni.h"
@@ -73,6 +74,7 @@ void quit_process(int code) {
     Preferences::flush_all();
     audio_finish_record();
     save_translations();
+    gl_finish();  // nobody stops in the middle of the driver
     ExitProcess((UINT)code);
 }
 
@@ -327,6 +329,7 @@ int main(int argc, char** argv) {
     write_file(data_dir + L"\\proc\\self\\cmdline", std::string("com.exvius.offline.test") + '\0');
     install_crash_handler();
     timeBeginPeriod(1);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);  // before what other programs do in the background
 
     open_saves();
     if (width) settings.width = width, settings.height = height, settings.x = settings.y = kNoPlace;
@@ -354,6 +357,7 @@ int main(int argc, char** argv) {
     start_game();
     logf("game started in %.2f s", seconds() - t);
 
+    if (!check_shortcuts) gl_start_thread(window);
     if (!script.empty()) control_script(script);
     double last = seconds(), shown = 0, previous = last, work = 0;
     int frames = 0;
@@ -384,7 +388,10 @@ int main(int argc, char** argv) {
         double now = seconds();
         work = now - begin;
         if (work > 0.1) logf("a frame took %d ms%s", (int)(work * 1000), loading ? " while loading" : "");
-        if (!loading || now - shown > 1.0 / settings.frame_limit) SDL_GL_SwapWindow(window), now = shown = seconds();
+        bool show = !loading || now - shown > 1.0 / settings.frame_limit;
+        gl_end_frame(show);
+        now = seconds();
+        if (show) shown = now;
         if (now - last > 10) {
             logf("%.1f frames per second", frames / (now - last));
             frames = 0;

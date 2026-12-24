@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Turns a save into a rich one for tests: rank, money and strong units with limit bursts, brave shift and over drive.
-make_save.py FILES_FOLDER   changes exvius/state/campaign.json below it. Only for test saves; the old file stays as campaign.json.plain."""
+make_save.py FILES_FOLDER [heavy]   changes exvius/state/campaign.json below it. Only for test saves; the old file stays as campaign.json.plain.
+heavy: the first party gets two Starlight Elena and two Aloha Lasswell, for tools/heavy.py."""
 import json, os, shutil, sys
 
 files = sys.argv[1]
@@ -36,5 +37,8 @@ save["counts"]["unit"] = len(save["roster"])
 for i, deck in enumerate(save["party"]["decks"]):
     five = [strong[(i * 5 + k) % len(strong)] for k in range(5)]
     deck["members"] = [{"member_type": 1 if k == 0 else 0, "disp_order": k, "instance_id": u} for k, u in enumerate(five)]
+if sys.argv[2:] == ["heavy"]:
+    for member, unit in zip(save["party"]["decks"][0]["members"], ("401009907", "401009907", "401005307", "401005307")):
+        next(u for u in save["roster"] if u["instance_id"] == member["instance_id"]).update(master_id=unit, level=120)
 json.dump(save, open(path, "w"), ensure_ascii=False, separators=(",", ":"))
 print(len(strong), "units,", len(save["roster"]), "in all")

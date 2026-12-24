@@ -7,7 +7,8 @@ text to numbers ffb5f7c6d514d705
 matrices 005f923e39afb925
 movement curves 5479c763d090ebfb
 particles bee946c7487933aa
-zlib f6804713e3582d4c
-hashes and AES d4d8f61349d3f9cc
+reciprocal estimates b019ec810b2c251a
+zlib e30c20f3351d897a
+hashes and AES 3bfc82ea8193d6e0
 PNG ad1ecfa5221d7bf7
 JPEG 03fa586f6e033f6e

@@ -171,6 +171,14 @@ extern "C" const char* formulas() {
         add(context + 0x90, 36), add(context + 0xe0, 28);
     }
     line("particles");
+    for (u32 i = 0; i < 1 << 18; i += 4) {  // every exponent, sign, and upper nine bits of the mantissa
+        alignas(16) u32 x[4], full[4], half[4];
+        for (u32 k = 0; k < 4; k++) x[k] = (i + k) << 14 | (next() & 0x3fff);
+        if (i % 512 == 0) x[0] &= 0xff800000;  // zeros and infinities
+        asm("ldr q0, %2\nfrecpe v1.4s, v0.4s\nstr q1, %0\nfrecpe v1.2s, v0.2s\nstr q1, %1" : "=m"(full), "=m"(half) : "m"(x) : "v0", "v1");
+        add(full, sizeof full), add(half, sizeof half);
+    }
+    line("reciprocal estimates");
 
     static u8 text[60000], packed[70000], again[60000];
     for (u64 i = 0; i < sizeof text; i++) text[i] = (u8)(i % 1000 < 700 ? "The quick brown fox "[i % 20] : next());

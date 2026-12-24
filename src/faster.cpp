@@ -778,6 +778,8 @@ const std::vector<Faster>& faster_functions() {
         {"@3f14764 copy_values", bind("copy_values", copy_values), 0xf9000bfba9ba7bfd},
         {"@3f148c4 copy_members", bind("copy_members", copy_members), 0xf9000bfba9ba7bfd},
         {"@3f13b94 destroy_value", bind("destroy_value", destroy_server_value), 0xa9024ff4a9bd7bfd},
+        {"criCpkTocInfo_GetFileInfoLinearSearch", find_file_in_archive()},
+        {"criCpkTocInfo_GetFileInfoBinarySearch", find_file_in_archive()},  // the same, for sorted ones
         {"_ZN20SpDungeonCondMstList16getMstWithAreaIdEi", bind("getMstWithAreaId", +[](u64 list, i32 id) { return find_event(list, id, true); })},
         {"_ZN20SpDungeonCondMstList19getMstWithMissionIdEi", bind("getMstWithMissionId", +[](u64 list, i32 id) { return find_event(list, id, false); })},
     };
@@ -813,6 +815,11 @@ u64 original(const Faster& f) {
     return at < game.end && *(u64*)at == f.starts_with ? at : 0;
 }
 
+// The names in the panels of a battle begin one pixel left of the end of the portrait, which is drawn over them.
+// A portrait that fills its whole picture hides the first letter. So the names go a little to the right.
+static u64 make_name;  // the original: MissionBattleManager::createUnitNameLabelList
+static void make_name_beside_portrait(u64 manager, u64 unit, int panel, float x, float y) { guest_call(make_name, manager, unit, panel, x + 3, y); }
+
 void use_faster_functions() {
     for (auto& f : faster_functions())
         if (u64 at = original(f)) memcpy((void*)at, (void*)f.address, 8);  // two instructions: call the import, return
@@ -820,5 +827,8 @@ void use_faster_functions() {
     read_table = game_symbol("_ZN10LoginScene20procStateMstLoadWaitEv");
     redirect(read_table, bind("procStateMstLoadWait", read_tables, Runs::outside));
     redirect(begin_events(), count_event_tables());
+    make_name = game_symbol("_ZN20MissionBattleManager23createUnitNameLabelListEP10PlayerUnitiff");
+    redirect(make_name, bind("createUnitNameLabelList", make_name_beside_portrait, Runs::outside));
+    watch_archives();
     use_fast_png();
 }

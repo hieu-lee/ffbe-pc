@@ -75,8 +75,13 @@ std::string memory_report() {
     return r;
 }
 
+static std::atomic<bool> running;
+static std::vector<u64> samples;
+static std::vector<std::pair<size_t, double>> frame_ends;  // the first sample after it, and its work
+
 static std::vector<float> work_times, frame_times;
 void note_frame(double work, double whole) {
+    if (running) frame_ends.push_back({samples.size(), work});
     if (work_times.size() == 1 << 17) return;
     work_times.push_back((float)work * 1000);
     frame_times.push_back((float)whole * 1000);
@@ -122,9 +127,7 @@ static std::string exported(u64 module, u64 address) {
     return b;
 }
 
-static std::atomic<bool> running;
 static std::thread sampler;
-static std::vector<u64> samples;
 static std::vector<std::vector<u64>> callers;  // return addresses in game code for each sample
 static std::vector<u64> origins;  // where our program called Windows
 static Cpu* target;
@@ -134,6 +137,7 @@ void profile_start() {
     HANDLE thread;
     DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &thread, 0, FALSE, DUPLICATE_SAME_ACCESS);
     target = &cpu();
+    frame_ends.clear();
     samples.clear();
     samples.reserve(1 << 20);
     callers.clear();
@@ -160,7 +164,7 @@ void profile_start() {
             // In a function of Windows: the newest address of our program on the stack is most likely who called it.
             u64 from = 0;
             if (ok && (c.Rip < exe || c.Rip >= exe_end) && c.Rip - (u64)target->jit->CodeStart() >= target->jit->CodeSize())
-                for (u64* s = (u64*)c.Rsp; !from && s < (u64*)c.Rsp + 128; s++)
+                for (u64* s = (u64*)c.Rsp; !from && s < (u64*)c.Rsp + 4096; s++)
                     if (*s >= exe && *s < exe_end) from = *s;
             ResumeThread(thread);
             if (!ok) continue;
@@ -188,9 +192,13 @@ void profile_stop(const std::wstring& report, const std::string& under) {
         return name;
     };
     if (!under.empty()) {
-        size_t kept = 0;
+        size_t kept = 0, frame = 0;
+        double slow = atof(under.c_str()) / 1000;
         for (size_t i = 0; i < samples.size(); i++) {
-            if (std::none_of(callers[i].begin(), callers[i].end(), [&](u64 a) { return function(a - 4).find(under) != std::string::npos; })) continue;
+            while (frame < frame_ends.size() && frame_ends[frame].first <= i) frame++;
+            bool wanted = slow > 0 ? frame < frame_ends.size() && frame_ends[frame].second >= slow
+                                   : std::any_of(callers[i].begin(), callers[i].end(), [&](u64 a) { return function(a - 4).find(under) != std::string::npos; });
+            if (!wanted) continue;
             samples[kept] = samples[i], origins[kept] = origins[i], std::swap(callers[kept], callers[i]);
             kept++;
         }

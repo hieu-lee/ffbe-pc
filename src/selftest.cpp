@@ -162,6 +162,48 @@ static void compare_faster_functions() {
     }
     check(wrong.empty() && trees > 400, ("values of the server " + wrong).c_str());
 
+    // The table of an archive: seven columns, of which only folder and name are in the rows.
+    std::string names(1, 0);
+    std::vector<u32> cells;
+    std::vector<std::string> paths = {"", "/", "a", "A/", "/a/b.png"};
+    static const char* const parts[] = {"a", "B", "image/Unit", "\\x", "b.png", "B.PNG", "/a", "Effect_1", "a.b"};
+    for (int i = 0; i < 300; i++) {
+        std::string folder = pick(4) ? parts[pick(9)] + std::string(pick(2) ? "/" : "") + parts[pick(9)] : "", name = parts[pick(9)] + std::to_string(pick(60));
+        for (auto* x : {&folder, &name}) {
+            cells.push_back(x == &name || pick(20) ? __builtin_bswap32((u32)names.size()) : 0);  // some have no folder at all
+            if (!cells.back()) folder.clear();
+            names += *x + '\0';
+        }
+        cells.insert(cells.end(), {pick(1000), pick(1000)});
+        paths.push_back((pick(2) ? "/" : "") + folder + (folder.empty() ? "" : pick(3) ? "/" : "\\") + name);
+        paths.push_back(paths.back() + (pick(2) ? "x" : ""));
+        if (pick(2)) for (char& c : paths.back()) c = (char)(pick(2) ? toupper(c) : tolower(c));
+    }
+    alignas(8) u8 columns[7][0x30] = {}, table[0x68] = {};
+    columns[0][0x11] = columns[1][0x11] = 1;
+    columns[1][0x12] = 4;
+    *(const char**)(table + 0x38) = names.data();
+    *(const u32**)(table + 0x48) = cells.data();
+    *(u16*)(table + 0x58) = 7;
+    *(u16*)(table + 0x5a) = 16;
+    *(u32*)(table + 0x5c) = (u32)cells.size() / 4;
+    *(void**)(table + 0x60) = columns;
+    struct { void* table; int count; } archive = {table, (int)cells.size() / 4};
+    auto [search, fast_search] = of("LinearSearch");
+    wrong.clear();
+    int hits = 0;
+    for (int round = 0; round < 2; round++) {  // then another archive in the same memory
+        for (auto& path : paths) {
+            u64 infos[2][8] = {};
+            u32 a = (u32)guest_call(search, &archive, infos[0], path.c_str()), b = (u32)guest_call(fast_search, &archive, infos[1], path.c_str());
+            hits += (int)a;
+            if (a != b || memcmp(infos[0], infos[1], sizeof infos[0])) wrong += "\n" + path;
+        }
+        for (size_t i = 4; i < 400; i += 4) std::swap(cells[i], cells[i + 796]), std::swap(cells[i + 1], cells[i + 797]);
+        forget_archive(table);
+    }
+    check(wrong.empty() && hits > 300, ("files of an archive, found " + std::to_string(hits) + wrong).c_str());
+
     auto [locator, fast_locator] = of("transform_locator");
     bad = 0;
     for (int i = 0; i < 20000; i++) {

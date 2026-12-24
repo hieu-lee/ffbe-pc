@@ -23,5 +23,8 @@ std::string server_json_text(const void* value);  // the other kind, of the buil
 
 void redirect(uint64_t from, uint64_t to);  // every pointer to a function of the game now goes to another one
 extern void (*const update_locator_of_particle)(void*);  // particles.cpp
+uint64_t find_file_in_archive();             // archive.cpp
+void forget_archive(const void* table);      // its memory holds another one now
+void watch_archives();                       // calls that whenever the game reads one
 void use_fast_png();                         // png.cpp
 void use_faster_functions();  // before the game runs and before load_translations

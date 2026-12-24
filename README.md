@@ -12,12 +12,13 @@ and by the program itself, and must not be published.
 |---|---|
 | `src/cpu.cpp`, `src/guest.h` | JIT per thread, calls in both directions, import stubs (`svc #n; ret`) |
 | `src/translations.cpp` | keeps the translated code for the next start (`data\translations*.bin`) |
-| `src/faster.cpp`, `png.cpp`, `particles.cpp` | native versions of a few functions of the game that cost the most time |
+| `src/faster.cpp`, `archive.cpp`, `png.cpp`, `particles.cpp` | native versions of a few functions of the game that cost the most time |
 | `src/elf.cpp` | loads and links `libgame.so`, symbol names |
 | `src/libc.cpp`, `stdio.cpp`, `threads.cpp` | bionic: memory, text, numbers, time, files, threads, futex, raw system calls |
 | `src/math/`, `phonemath` in CMake | the math functions of the phone's C library, so that results match |
 | `src/jni.cpp`, `java.cpp`, `local.cpp`, `prefs.cpp` | JNI table, Java classes of the app, local server and files, SharedPreferences |
-| `src/android.cpp`, `gl.cpp`, `gl_state.cpp`, `audio.cpp`, `text.cpp` | assets and log, OpenGL ES, sound mixer, text pictures with Android's layout |
+| `src/gl.cpp`, `gl_state.cpp`, `gl_programs.cpp`, `gl_queue.cpp`, `gl_driver.h` | OpenGL ES: runs in a thread of its own, state and shader programs that the game asks for are kept |
+| `src/android.cpp`, `audio.cpp`, `text.cpp` | assets and log, sound mixer, text pictures with Android's layout |
 | `src/saves.cpp`, `zip.cpp` | save slots, export and import, backups |
 | `src/web.cpp` | web pages of the game in Microsoft Edge WebView2, outside links, bug report |
 | `src/host.cpp`, `packs.cpp`, `settings.cpp`, `main.cpp` | paths, crash log, download of the data, settings, window and frame loop |
@@ -33,13 +34,15 @@ and by the program itself, and must not be published.
     tools/tour.py                                        # opens the main pages and takes pictures
     tools/start_time.py --hidden                         # starts and measures the time to the title and to Home
     tools/story.py 30                                    # plays story quests for 30 minutes
+    tools/events.py 60                                   # plays bosses of the Dimensional Vortex, each once
     tools/measure.py --hidden                            # frame times, processor and memory of the usual scenes
+    tools/heavy.py                                       # frame times of a chain of 100 hits by four units
     tools/play.sh 'wait title' 'tap 360 1100' screen 'shot a.png'
 
 The program runs from `C:\Users\<user>\AppData\Local\ffbe-pc-dev`. With `--index FILE` (the scripts pass it) missing data files are
 fetched when the game first asks for them; FILE lists them all and is made when it does not exist. Android paths (`/data/data/com.exvius.offline.test/...`) map to `data\` beside the program,
 or to the folder given with `--data`. The log is `data\log.txt`; `--verbose` logs every file, `--trace TEXT` every import after a message with TEXT,
-`--check` compares our knowledge of the OpenGL state and our PNG reader with the originals, `--time gl` measures the imports whose names begin so (shown by the command `frames`),
+`--check` compares our knowledge of the OpenGL state, our PNG reader and the index of archives with the originals, `--time gl` measures the imports whose names begin so (shown by the command `frames`),
 `--profile FROM TO` samples the game thread (`tools/profile.py` shows the result), `tools/disassemble.py 0xADDRESS|NAME` disassembles the library.
 
 `tools/package.sh DEST` makes the folder for players.
@@ -50,12 +53,14 @@ or to the folder given with `--data`. The log is `data\log.txt`; `--verbose` log
 - It reads its package name from `/proc/self/cmdline`; without it the save goes to a wrong path.
 - Translated code contains addresses. So the program, the library and the code cache each ask for a fixed place, the program has no
   relocations, and the key of the kept code covers everything it depends on. When a place is taken, the game just translates again.
-- The OpenGL driver works in a thread of its own. Any question to it, a mapped buffer, or waiting for the screen in `SwapBuffers`
-  stops the game thread until the graphics chip is done. `gl_state.cpp` answers the questions, `pace()` in `main.cpp` does the waiting.
+- OpenGL runs in a thread of its own (`gl_queue.cpp`). A question to the driver stops the game until that thread has done everything,
+  so what the game asks often is answered from what we know (`gl_state.cpp`, `gl_programs.cpp`). In commands for that thread use only `real::` functions
+  and copies of the data: the memory of the game may be used for something else by then. `--check` runs everything in the game thread.
+- The driver never waits for the screen; `pace()` in `main.cpp` does. Compiling a shader program takes some 20 ms, so the driver's result is kept in `data\shaders.bin`.
 - `tests/formulas.txt` holds what formulas, picture readers, hashes and matrix functions of `libgame.so` give without this port:
   `tests/original.sh` runs them in QEMU, with the same math library. The self-test compares the port with it.
 - A native version of a game function must give the same bits. `tests/run.sh` compares them with the originals on made-up input,
-  `--check` does so with every picture and every OpenGL question while playing.
+  `--check` does so with every picture, every OpenGL question and every file of an archive while playing.
 - WebView2 calls back on the main thread, which is the game thread. Requests of a page go to a background thread and return with `post_to_game`;
   waiting for the browser on the main thread would stop both. The command `page shot FILE` takes its picture, because `shot` holds only what OpenGL drew.
 - Programs started from WSL run in Windows session 0 without a graphics driver, so `tools/dev.sh` starts the game through a scheduled task.

@@ -10,7 +10,7 @@ uint64_t unix_nanoseconds();
 
 extern uint64_t stack_guard;
 extern int log_level;  // of Android messages: 2 verbose .. 6 error
-extern bool check_shortcuts;      // debugging: compare our knowledge of OpenGL and our PNG reader with the originals
+extern bool check_shortcuts;      // debugging: compare our knowledge of OpenGL, our PNG reader and the index of archives with the originals
 extern bool trace_imports;        // debugging: log every import call
 extern std::string timed_imports; // the same: measure the time of all imports whose names begin so
 std::string import_time_report();

@@ -36,7 +36,7 @@ target_compile_definitions(mimalloc PRIVATE MI_STATIC_LIB _WIN32_WINNT=0x0A00 MI
 target_compile_options(mimalloc PRIVATE -O2 -w)
 
 add_executable(exvius src/main.cpp src/host.cpp src/packs.cpp src/cpu.cpp src/elf.cpp src/libc.cpp src/stdio.cpp src/threads.cpp src/android.cpp
-  src/jni.cpp src/java.cpp src/local.cpp src/prefs.cpp src/saves.cpp src/settings.cpp src/web.cpp src/zip.cpp src/text.cpp src/gl.cpp src/gl_state.cpp src/audio.cpp src/control.cpp src/profile.cpp src/heap.cpp src/translations.cpp src/faster.cpp src/png.cpp src/particles.cpp src/selftest.cpp src/exvius.rc)
+  src/jni.cpp src/java.cpp src/local.cpp src/prefs.cpp src/saves.cpp src/settings.cpp src/web.cpp src/zip.cpp src/text.cpp src/gl.cpp src/gl_queue.cpp src/gl_state.cpp src/gl_programs.cpp src/audio.cpp src/control.cpp src/profile.cpp src/heap.cpp src/translations.cpp src/faster.cpp src/archive.cpp src/png.cpp src/particles.cpp src/selftest.cpp src/exvius.rc)
 set(D ${DEPS}/dynarmic CACHE PATH "")
 set(DB ${DEPS}/dyn-win CACHE PATH "")
 set(SDL ${DEPS}/SDL2-2.32.10/x86_64-w64-mingw32)
