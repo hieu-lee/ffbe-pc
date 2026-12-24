@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The heaviest fight of PERF.md, on a boss that survives it: two units cast three times Bolting Strike (27 hits
-each), two cast three times Absolute Mirror of Equity (24 hits each), all at the same time. The chain reaches about
-100. Needs a running game at Home with a save of tests/make_save.py FILES_FOLDER heavy.
+"""The heaviest fight of PERF.md, on a boss that survives it: two units cast three times Gemini Blade (chain
+family Bolting Strike, 27 hits each), two cast three times Summer - Radiant Sun (Absolute Mirror of Equity, 24 hits
+each), all at the same time. The chain reaches about 100. Needs a running game at Home with a save of
+tests/make_save.py FILES_FOLDER heavy.
 heavy.py [MS]   casts twice (the first time loads the effects) and shows the frame times of both.
 With MS, profile.txt has only the frames of the second time that took longer."""
 import sys

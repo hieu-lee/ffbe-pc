@@ -1,0 +1,55 @@
+# Speed
+
+Measured with the release build on a small laptop: Intel Core i7-8665U (2019, 15 W), its built-in UHD Graphics 620,
+16 GB of memory, Windows 11, 60 Hz screen, game data v0.2.13. The game draws 720 x 1280.
+
+"Work" is what the game thread needs for a frame. For 60 frames per second it must stay below 16.7 ms.
+"Frame" is the time between two frames, which follows the screen: 16.7 ms and up to 0.6 ms more or less.
+
+| Scene | Work: average, 95 %, 99 % within | Worst | Frame: 99 % within | Processor, of one core | Memory in RAM |
+|---|---|---|---|---|---|
+| Home | 3.0, 4.8, 5.3 ms | 7 ms | 17.2 ms | 38 % | 0.2 to 1.2 GB |
+| scrolling through the units | 2.3, 3.5, 4.2 ms | 5 ms | 17.2 ms | 33 % | 1.1 GB |
+| story battle of three waves on AUTO | 10.4, 16.5, 28.5 ms | 117 ms | 29.7 ms | 97 % | 2.0 GB |
+| chain of 100 hits, effects loaded | 8.6, 11.1, 13.2 ms | 14 ms | 17.3 ms | 96 % | 2.0 GB |
+
+The first two and the story battle: `tools/measure.py --hidden`. The chain: `tools/heavy.py`, with a save of
+`tests/make_save.py FILES_FOLDER heavy`: two units cast Gemini Blade three times (chain family Bolting Strike) and two
+Summer - Radiant Sun three times (Absolute Mirror of Equity), all at the same time. Of the story battle, the slow frames are the start of each wave and the first time of each effect.
+
+| Start (`tools/start_time.py`) | to the title | from the tap there to Home |
+|---|---|---|
+| first start of a new version, all code is translated anew | 10.3 s | 11.6 s |
+| later | 6.8 to 7.0 s | 11.0 to 14.2 s |
+
+## What made it faster
+
+The chain of 100 hits, same scene and PC, second start of each version, first and second cast (numbers differ by some ms from run to run):
+
+| | average | 95 % within | 99 % within | worst |
+|---|---|---|---|---|
+| before (`79f43c5`) | 13.0, 13.6 ms | 24.7, 25.3 ms | 42.7, 32.6 ms | 45.8, 38.8 ms |
+| now | 8.6, 8.6 ms | 11.4, 11.1 ms | 20.4, 13.2 ms | 28.6, 14.4 ms |
+
+- Shader programs: the game makes the same few again for each effect, 23 ms each. Now the driver's result is kept.
+- Files in archives: a search through the whole table for each picture and sound. Now an index.
+- OpenGL: some 4000 calls for each frame, and the driver woke its own thread for many of them. Now a queue and a thread.
+- `FRECPE`, which the particles use for divisions, was a call for each number. Now it is written as code.
+- Both threads run before the background work of other programs.
+- Earlier: from the title to Home took 24 s. The tables of the game are read without a frame between them, and its JSON, PNG,
+  number and particle functions have native versions.
+
+## Two hours without a break
+
+7391 s in one run with event bosses one after the other, more than 40 different battles: no crash, normal end. Private memory after
+26, 76 and 123 minutes: 2830, 2911 and 2792 MB. The last 29 minutes on one page: 99 % of the frames within 17.2 ms.
+
+## The largest costs that are left
+
+1. The start of a mission: 1 to 3 s of loading while the picture stands still. The server in the library makes its answer from the whole
+   save, and the battle reads all units at once, both in one frame of the game. To spread that would mean to change the game's logic.
+2. Memory: 1 GB and more are the tables of the game, 250,000 small objects that it keeps for its whole life.
+3. Particles and sprites of a battle in translated code, some 4 ms of a frame, spread over a hundred functions. No single one takes more
+   than 0.6 ms, so native versions would bring little for the risk.
+
+Not measured: the same scenes in an Android emulator, and other graphics chips.

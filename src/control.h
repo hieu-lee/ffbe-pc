@@ -14,3 +14,4 @@ void type_text(const std::string& text);  // into the text field that is open; a
 void title_is_ready();  // its save menu has been built
 void renew_title();
 void send_touch(const char* method, float x, float y);  // in pixels of the game's screen
+void press_unit(int unit);  // 1 to 6: taps its panel, in a battle

@@ -16,6 +16,7 @@ for part in fmt/LICENSE.rst mcl/LICENSE robin-map/LICENSE xbyak/COPYRIGHT zycore
     license "${part%%/*}" "dynarmic/externals/$part"
 done
 license boost sys/usr/share/doc/libboost1.90-dev/copyright
+license mingw-w64 sys/usr/share/doc/mingw-w64-common/copyright
 license SDL2 SDL2-2.32.10/LICENSE.txt
 license FreeType freetype-VER-2-13-3/docs/FTL.TXT
 license mimalloc mimalloc-2.2.4/LICENSE
@@ -31,6 +32,7 @@ Start Exvius.exe. The first start downloads the game data once (17.4 GB). You ca
 After that the game needs no internet.
 
 Mouse      tap and swipe
+1 to 6     tap the six units of a battle, for chains: 1 2 above, 3 4 in the middle, 5 6 below
 Escape     back button of the phone
 F1         settings: full screen, sound, frame limit, data folder
 F11        full screen
@@ -39,5 +41,8 @@ Ctrl+V     paste into a text field
 Saves are in data\files\exvius\state, older versions in data\backups. "Manage save" on the title screen
 exports and imports saves; the files are the same as those of the Android version.
 If something goes wrong, the file data\log.txt says what happened.
+
+The licenses of the libraries in the program are in the folder licenses. This software is based in part on the
+work of the FreeType Team.
 T
 du -sh "$dest"

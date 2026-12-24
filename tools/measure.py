@@ -25,15 +25,15 @@ play("sleep 5")
 scene("Home", "sleep 20")
 
 go("192,1208")
-s = Screen()
-unit_list = s.find("View Units") or s.find("Manage Units")
-if unit_list:
-    go(unit_list[5])
+go("List")
 scene("units, scrolling", *["drag 360 1000 360 500 0.3", "sleep 0.7", "drag 360 1000 360 500 0.3", "sleep 0.7", "drag 360 500 360 1000 0.3", "sleep 0.7"] * 7)
 play("shot measure-units.png")
 go("78,1208")
 
-go("360,860")
+if go("360,860").scene == "GateScene":  # Home shows the vortex in the middle, the map is on its left
+    go("62,45")
+    go("65,890")
+    go("360,860")
 play("sleep 2")
 for _ in range(6):
     s = settle()

@@ -139,6 +139,7 @@ static void open_window() {
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
     SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "0");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_EVENTS)) die("SDL cannot start: %s", SDL_GetError());
+    SDL_StopTextInput();  // SDL begins with it; here it is on only while the game has a text field open
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
@@ -268,6 +269,11 @@ static void events() {
             }
             if (e.key.keysym.sym == SDLK_F11 || (e.key.keysym.sym == SDLK_RETURN && e.key.keysym.mod & KMOD_ALT)) { set_fullscreen(!settings.fullscreen); break; }
             if (e.key.keysym.sym == SDLK_F1) { show_settings(); break; }
+            if (!e.key.repeat && !down && !SDL_IsTextInputActive()) {  // the mouse is the same finger
+                int unit = e.key.keysym.scancode - SDL_SCANCODE_1 + 1, pad = e.key.keysym.scancode - SDL_SCANCODE_KP_1 + 1;
+                if (unit >= 1 && unit <= 6) press_unit(unit);
+                if (pad >= 1 && pad <= 6) press_unit(pad);
+            }
             if (e.key.keysym.sym == SDLK_ESCAPE && !e.key.repeat) call_native("com/square_enix/android_googleplay/FFBEWW/LapisJNI", "backButtonCallback");
             break;
         }

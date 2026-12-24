@@ -5,8 +5,23 @@ The code of the game is translated by [dynarmic](https://github.com/Vita3K/dynar
 everything around it is written here: the C library of the phone, JNI and the Java classes, assets, OpenGL ES, OpenSL ES, text.
 The game server is part of the library, so nothing uses the network.
 
-This repository holds only the source of the port. The APK and the game data are downloaded by `tools/bootstrap.sh`
-and by the program itself, and must not be published.
+## Play
+
+1. Download the zip of the [latest release](../../releases/latest) and unpack it into a folder of its own.
+2. Start `Exvius.exe`. The first start downloads the game data once, 17.4 GB; it can be stopped and goes on later.
+3. After that the game needs no internet.
+
+It needs Windows 10 or 11 (64 bit), a graphics chip with OpenGL ES 2 or OpenGL, and about 20 GB of free space. Windows may warn about
+an unknown publisher, because the program is not signed. Saves are in `data\files\exvius\state`, older versions in `data\backups`;
+"Manage saves" on the title screen exports and imports the same files as the Android version.
+The keys 1 to 6 tap the six units of a battle (1 2 above, 3 4 in the middle, 5 6 below), also several at once, for chains.
+F1 opens the settings, F11 is full screen, Escape is the back button of the phone. [PERF.md](PERF.md) has the speed on a small laptop.
+
+This is a hobby project of fans. It has nothing to do with Square Enix, gumi or Alim, and it contains nothing of the game: neither the
+repository nor the release holds the APK or its data. Both are downloaded from the
+[Exvius Offline](https://github.com/Elvlin/exvius-offline) project, by the program itself and by `tools/bootstrap.sh`.
+
+## How it is built
 
 | File | Job |
 |---|---|

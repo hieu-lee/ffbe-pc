@@ -818,7 +818,13 @@ u64 original(const Faster& f) {
 // The names in the panels of a battle begin one pixel left of the end of the portrait, which is drawn over them.
 // A portrait that fills its whole picture hides the first letter. So the names go a little to the right.
 static u64 make_name;  // the original: MissionBattleManager::createUnitNameLabelList
-static void make_name_beside_portrait(u64 manager, u64 unit, int panel, float x, float y) { guest_call(make_name, manager, unit, panel, x + 3, y); }
+static void make_name_beside_portrait(u64 manager, u64 unit, int layer, float x, float y) {
+    // For each new wave the game makes the name again where the old one is; that is moved already.
+    static std::vector<std::pair<float, float>> moved;
+    auto old = std::find_if(moved.begin(), moved.end(), [&](auto& at) { return std::abs(at.first - x) < 1 && std::abs(at.second - y) < 1; });
+    if (old == moved.end()) old = moved.insert(old, {x + 3, y});
+    guest_call(make_name, manager, unit, layer, old->first, y);
+}
 
 void use_faster_functions() {
     for (auto& f : faster_functions())

@@ -185,6 +185,14 @@ void send_touch(const char* method, float x, float y) {
     } else call_native(renderer, method, 0, x, y, 0.0f);  // the last one is a delay in seconds
 }
 
+// The game follows one finger only. So a key touches and lets go at once, and keys pressed together all count.
+void press_unit(int unit) {
+    if (!scene_name().ends_with("BattleScene")) return;
+    float x = unit % 2 ? 180.0f : 540.0f, y = 815.0f + 130.0f * (float)((unit - 1) / 2);
+    send_touch("nativeTouchesBegin", x, y);
+    send_touch("nativeTouchesEnd", x, y);
+}
+
 void type_text(const std::string& text) {
     LocalFrame frame;
     call_native("org/cocos2dx/lib/Cocos2dxRenderer", "nativeInsertText", new_string(text));
@@ -262,6 +270,10 @@ static Result run(const std::vector<std::string>& w) {
     if (c == "pictures") { reply += describe_items(Reader(true).items); return kDone; }
     if (c == "shot" && w.size() > 1) return save_png(w[1].find(':') == w[1].npos ? program_dir + L"\\" + wide(w[1]) : wide(w[1])) ? kDone : kFailed;
     if (c == "type" && w.size() > 1) { type_text(w[1]); return kDone; }
+    if (c == "units" && w.size() > 1) {  // the keys 1 to 6, pressed together
+        for (char unit : w[1]) press_unit(unit - '0');
+        return kDone;
+    }
     if (c == "enter") { type_text("\n"); return kDone; }
     if (c == "pick" && w.size() > 1) { saves_pick(wide(w[1])); return kDone; }
     if (c == "back") { call_native("com/square_enix/android_googleplay/FFBEWW/LapisJNI", "backButtonCallback"); return kDone; }

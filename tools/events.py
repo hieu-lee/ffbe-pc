@@ -17,8 +17,12 @@ def to_the_list():
             s = go("62,45")  # Back
         elif s.scene in ("GateMissionScene", "DungeonScene", "AreaScene"):
             s = go("659,230")  # Home
+        elif s.scene in ("WorldScene", "MissionChallengeScene", "SupportSelectScene", "ReadyForMissionScene", "ParadeAreaScene"):
+            s = go("72,213")  # Back
         elif s.scene == "ConfirmScene":
             s = go("502,713")  # Yes
+        elif s.scene == "BattleGameOverScene":
+            s = go("360,1000")
         elif s.scene.startswith("Result") or "Battle" in s.scene:  # of an earlier run
             battle()
             s = settle()
@@ -67,11 +71,16 @@ while time.time() < end:
         continue
     play("frames", "tap 360 1085", "sleep 4")
     number += 1
-    seen = battle(8)
+    seen = battle(4)
     print(f"{time.strftime('%H:%M:%S')} {number} {name} - {quests[0][5]}: {' '.join(seen)}")
     print("   " + "\n   ".join(play("frames").splitlines()[:3]), flush=True)
     play(f"shot event{number}.png")
-    if seen[-1] in ("LOST", "TIME"):
+    if seen[-1] == "TIME" and Screen().scene == "MapScene":  # an exploration: leave it
+        for step in ("661,1210", "406,55", "502,720"):
+            go(step)
+    elif seen[-1] == "BattleGameOverScene":
+        go("360,1000")
+    elif seen[-1] in ("LOST", "TIME"):
         s = Screen()
         button = s.find("Give Up")
         if not button:
