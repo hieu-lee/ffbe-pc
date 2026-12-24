@@ -16,6 +16,8 @@ an unknown publisher, because the program is not signed. Saves are in `data\file
 "Manage saves" on the title screen exports and imports the same files as the Android version.
 The keys 1 to 6 tap the six units of a battle (1 2 above, 3 4 in the middle, 5 6 below), also several at once, for chains.
 F1 opens the settings, F11 is full screen, Escape is the back button of the phone. [PERF.md](PERF.md) has the speed on a small laptop.
+[ffbe-cli](https://github.com/hieu-lee/ffbe-cli) lets a program play: it reads the screen as text and sends touches (`take_touch` in
+`src/main.cpp`).
 
 This is a hobby project of fans. It has nothing to do with Square Enix, gumi or Alim, and it contains nothing of the game: neither the
 repository nor the release holds the APK or its data. Both are downloaded from the

@@ -1,2 +1,15 @@
 1 24 "exvius.manifest"
 1 ICON "exvius.ico"
+
+// ask_text in settings.cpp. The numbers are the styles of windows.h, which the resource compiler of the build cannot read:
+// a centred frame with a title and a close button; 1 is OK, 2 Cancel.
+TEXT DIALOGEX 0, 0, 200, 60
+STYLE 0x80C80880
+CAPTION "Exvius"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "", 100, 8, 6, 184, 10
+    EDITTEXT 101, 8, 18, 184, 13, 0x80
+    DEFPUSHBUTTON "OK", 1, 88, 39, 50, 14
+    PUSHBUTTON "Cancel", 2, 142, 39, 50, 14
+END

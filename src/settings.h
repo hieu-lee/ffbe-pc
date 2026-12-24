@@ -1,6 +1,7 @@
 // What the player can choose: window, sound, frame limit, place of the data. Kept in settings.json
 // beside the program.
 #pragma once
+#include <functional>
 #include <string>
 
 inline constexpr int kNoPlace = -1000000;  // the window has no remembered place
@@ -20,3 +21,6 @@ void save_settings();
 void show_settings();  // a small window; changes work at once
 
 bool prepare_data();   // first start: asks where the data go and downloads them. False: the player gave up
+// Asks the player for a line of text and hands on what it is then, on another thread; the same as before when cancelled.
+void ask_text(const std::string& title, const std::string& text, int longest, std::function<void(std::string)> done);
+bool cancel_question();  // closes that window; false when there is none

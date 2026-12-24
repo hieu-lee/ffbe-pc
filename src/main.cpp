@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include <SDL.h>
+#include <SDL_system.h>
 #include <SDL_syswm.h>
 #include <dwmapi.h>
 
@@ -251,6 +252,17 @@ static void sleep_game(bool sleep) {
     audio_pause(sleep);
 }
 
+// Touches of another program (ffbe-cli): the message "ExviusTouch" with 0 down, 1 move or 2 up and the place, x in the
+// low and y in the high word, in pixels of the game's screen. The mouse and the focus stay with the player. A
+// window that takes them has a property of that name.
+static const wchar_t kTouch[] = L"ExviusTouch";
+static const UINT touch_message = RegisterWindowMessageW(kTouch);
+static void SDLCALL take_touch(void*, void*, unsigned message, Uint64 what, Sint64 place) {
+    static const char* const methods[] = {"nativeTouchesBegin", "nativeTouchesMove", "nativeTouchesEnd"};
+    if (message != touch_message || what > 2 || (asleep && !what)) return;  // but a finger that is down can always go up
+    post_to_game([=] { send_touch(methods[what], (float)LOWORD(place), (float)HIWORD(place)); });
+}
+
 static void paste_text() {
     char* s = SDL_GetClipboardText();
     std::string line = s ? s : "";
@@ -296,7 +308,7 @@ static void events() {
                 if (unit >= 1 && unit <= 6) press_unit(unit);
                 if (pad >= 1 && pad <= 6) press_unit(pad);
             }
-            if (e.key.keysym.sym == SDLK_ESCAPE && !e.key.repeat) call_native("com/square_enix/android_googleplay/FFBEWW/LapisJNI", "backButtonCallback");
+            if (e.key.keysym.sym == SDLK_ESCAPE && !e.key.repeat && !cancel_question()) call_native("com/square_enix/android_googleplay/FFBEWW/LapisJNI", "backButtonCallback");
             break;
         }
     }
@@ -362,6 +374,8 @@ int main(int argc, char** argv) {
     open_saves();
     if (width) settings.width = width, settings.height = height, settings.x = settings.y = kNoPlace;
     open_window();
+    SDL_SetWindowsMessageHook(take_touch, nullptr);
+    SetPropW(main_window(), kTouch, (HANDLE)1);
     init_libc();
     init_stdio();
     init_threads();

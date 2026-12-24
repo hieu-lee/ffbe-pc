@@ -17,6 +17,7 @@
 #include "packs.h"
 #include "prefs.h"
 #include "saves.h"
+#include "settings.h"
 #include "text.h"
 #include "web.h"
 
@@ -391,6 +392,16 @@ static void init_device() {
     for (const char* n : {"setKeepScreenOn", "vibrate", "enableAccelerometer", "disableAccelerometer", "setAccelerometerInterval", "enableCompass"}) java(HELPER, n, nothing);
     for (const char* n : {"fastLoading", "getTemperature", "setFPS", "setLowPowerMode", "setResolutionPercent"}) java(HELPER, n, minus_one);
     java(HELPER, "showDialog", [](Call& c) -> u64 { show_message(c.s(0), c.s(1)); return 0; });
+    // The game takes no touches until it has the answer.
+    java(HELPER, "showEditTextDialog", [](Call& c) -> u64 {
+        ask_text(c.s(0), c.s(1), c.i(5), [](std::string text) {
+            post_to_game([text] {
+                LocalFrame frame;
+                call_native(HELPER, "nativeSetEditTextDialogResult", new_bytes(text.data(), text.size()));
+            });
+        });
+        return 0;
+    });
     java("org/cocos2dx/lib/Cocos2dxRenderer", "setAnimationInterval", [](Call& c) -> u64 { set_frame_interval(c.f(0)); return 0; });
     java("org/cocos2dx/lib/Cocos2dxGLSurfaceView", "openIMEKeyboard", [](Call&) -> u64 { set_text_entry(true); return 0; });
     java("org/cocos2dx/lib/Cocos2dxGLSurfaceView", "closeIMEKeyboard", [](Call&) -> u64 { set_text_entry(false); return 0; });

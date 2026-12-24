@@ -134,6 +134,48 @@ void show_settings() {
     std::thread([parent = main_window()] { run_settings(parent); running = false; }).detach();
 }
 
+// ---- a line of text for the game
+
+struct Question { std::wstring title, text; int longest; };
+static std::atomic<HWND> open_question;
+
+static INT_PTR CALLBACK question_window(HWND w, UINT message, WPARAM a, LPARAM b) {
+    enum { kTitle = 100, kText };
+    if (message == WM_INITDIALOG) {
+        auto& q = *(Question*)b;
+        SetWindowLongPtrW(w, DWLP_USER, b);
+        SetDlgItemTextW(w, kTitle, q.title.c_str());
+        SetDlgItemTextW(w, kText, q.text.c_str());
+        if (q.longest > 0) SendDlgItemMessageW(w, kText, EM_LIMITTEXT, (WPARAM)q.longest, 0);
+        open_question = w;
+        return TRUE;  // the text field gets the keyboard
+    }
+    if (message != WM_COMMAND || (LOWORD(a) != IDOK && LOWORD(a) != IDCANCEL)) return FALSE;
+    open_question = nullptr;
+    if (LOWORD(a) == IDOK) {
+        auto& q = *(Question*)GetWindowLongPtrW(w, DWLP_USER);
+        q.text.resize((size_t)GetWindowTextLengthW(GetDlgItem(w, kText)) + 1);
+        q.text.resize(GetDlgItemTextW(w, kText, q.text.data(), (int)q.text.size()));
+    }
+    EndDialog(w, 0);
+    return TRUE;
+}
+
+// On its own thread, so that the game goes on drawing.
+void ask_text(const std::string& title, const std::string& text, int longest, std::function<void(std::string)> done) {
+    if (headless) return done(text);
+    std::thread([=, parent = main_window()] {
+        Question q{wide(title), wide(text), longest};
+        DialogBoxParamW(GetModuleHandleW(nullptr), L"TEXT", parent, question_window, (LPARAM)&q);
+        done(narrow(q.text));
+    }).detach();
+}
+
+bool cancel_question() {
+    HWND w = open_question;
+    return w && PostMessageW(w, WM_COMMAND, IDCANCEL, 0);
+}
+
 // ---- first start
 
 static bool choose_folder(std::wstring& folder) {
