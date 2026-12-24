@@ -71,6 +71,10 @@ static void note_window();
 void quit_process(int code) {
     logf("exit %d", code);
     if (window && !headless) note_window(), save_settings();
+    if (window) {  // Windows keeps it until the memory is given back, which takes seconds; see lock_data_folder
+        SDL_HideWindow(window);
+        SDL_SetWindowTitle(window, "");
+    }
     Preferences::flush_all();
     audio_finish_record();
     save_translations();
@@ -103,15 +107,33 @@ struct HWND__* main_window() {
     return SDL_GetWindowWMInfo(window, &info) ? info.info.win.window : nullptr;
 }
 
+// The window of another copy of this program. Its folder in the Explorer has the same title.
+static HWND other_window() {
+    wchar_t ours[MAX_PATH], theirs[MAX_PATH];
+    GetModuleFileNameW(nullptr, ours, MAX_PATH);
+    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, nullptr, L"Exvius"));) {
+        DWORD id = 0, length = MAX_PATH;
+        GetWindowThreadProcessId(w, &id);
+        HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id);
+        if (!p) continue;
+        bool same = QueryFullProcessImageNameW(p, 0, theirs, &length) && !_wcsicmp(ours, theirs);
+        CloseHandle(p);
+        if (same) return w;
+    }
+    return nullptr;
+}
+
 // Two games on one save would destroy it.
 void lock_data_folder() {
     std::wstring name = L"Local\\exvius-";
     for (wchar_t c : data_dir) name += c == L'\\' || c == L':' ? L'_' : (wchar_t)towlower(c);
     static std::set<std::wstring> held;
     if (!held.insert(name).second) return;  // the player chose the same folder again
-    CreateMutexW(nullptr, TRUE, name.c_str());
+    HANDLE mutex = CreateMutexW(nullptr, TRUE, name.c_str());
     if (GetLastError() != ERROR_ALREADY_EXISTS) return;
-    if (HWND other = FindWindowW(nullptr, L"Exvius")) SetForegroundWindow(other);
+    if (HWND other = other_window()) SetForegroundWindow(other);
+    // Without a window of that name it is ending, see quit_process.
+    else if (WaitForSingleObject(mutex, 20000) != WAIT_TIMEOUT) return;
     ExitProcess(0);
 }
 

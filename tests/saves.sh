@@ -38,7 +38,7 @@ play 'tap 175 57' 'sleep 1' 'tap "Rain" 1' 'sleep 3' > /dev/null || true
 play "$title" 'sleep 1' > /dev/null
 expect "switching back to slot 1" "$(index | cut -c1)" 1
 menu "Delete save"
-play 'tap "Rain" 1' 'wait text "Permanently delete"' 'tap 503 761' 'sleep 3' > /dev/null || true
+play 'tap "Rain" 1' 'wait text "Permanently delete"' 'sleep 1' 'tap 503 761' 'sleep 3' > /dev/null || true
 play "$title" 'sleep 1' quit > /dev/null
 sleep 3
 expect "slot 2 is gone" "$(index)" "1 [(1, '$first')]"
@@ -49,7 +49,7 @@ before=$(shared)
 play start --hidden
 play "$title" "pick \"$(wslpath -w "$zip")\"" > /dev/null
 menu "Import save"
-play 'tap "Rain" 1' 'wait text "A recovery copy"' 'tap 503 761' 'sleep 3' > /dev/null || true
+play 'tap "Rain" 1' 'wait text "A recovery copy"' 'sleep 1' 'tap 503 761' 'sleep 3' > /dev/null || true
 play "$title" 'sleep 1' quit > /dev/null
 sleep 3
 expect "the import replaced slot 1" "$(index)" "1 [(1, 'Rain')]"
