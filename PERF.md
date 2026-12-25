@@ -64,6 +64,24 @@ The times change by some 0.2 s with what else the PC does.
 - The game opened its tables again for each row, 3000 times for one visit to Home. Now the files stay open.
 - Pages slide and fade three times as fast. The game waits for that before it begins with the next page.
 
+## On a phone
+
+Sunshine v2026.914 with H.264 of the Intel chip (`encoder = quicksync`, `qsv_preset = veryfast`, `hevc_mode = 1`), 1920 x 1080, 60 frames
+per second, 15 Mbit/s, received by a test client on the same PC, so without the Wi-Fi. A second copy of the game ran all the time.
+
+| | new frames received per second | Sunshine: from the picture to the packets, 50 and 99 % within | sent |
+|---|---|---|---|
+| menus | 60.0 | 6.9, 8.0 ms | 5 to 6 Mbit/s |
+| battle, nobody acts | 59.6 | 7.0, 10.5 ms | 9 Mbit/s |
+| chain of 100 hits | 59.0 | 6.9, 10.5 ms | 9 Mbit/s |
+
+While a phone is connected, Sunshine takes 10 to 25 % of one core, 8 to 10 % of the graphics chip and a quarter of its video unit.
+
+- The screen changes to 1280 x 720, as many points as the game draws. That alone brought the chain from 42 to between 54 and 56 frames per second.
+- The game gives its frames to Windows at the right moment, see `pace()`. Before, some 18 % of the pictures of a battle were late on the
+  phone, now 0 to 1 %. It helps on the screen of the PC too: in a battle in full screen 10 to 30 % late before, 0 to 0.6 % now
+  (six times 8 s each, in turn).
+
 ## Two hours without a break
 
 7391 s in one run with event bosses one after the other, more than 40 different battles: no crash, normal end. Private memory after

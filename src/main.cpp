@@ -24,6 +24,7 @@
 #include "jni.h"
 #include "libc.h"
 #include "packs.h"
+#include "phone.h"
 #include "prefs.h"
 #include "profile.h"
 #include "saves.h"
@@ -69,6 +70,8 @@ void show_message(const std::string& title, const std::string& text) {
 void set_clipboard(const std::string& s) { SDL_SetClipboardText(s.c_str()); }
 
 static void note_window();
+static constexpr double kNever = -1000;
+static struct { bool wanted, on, maximised; std::wstring screen; double asked = kNever, seen = kNever; SDL_Rect place; } phone;  // see phone_frame
 
 void quit_process(int code) {
     logf("exit %d", code);
@@ -95,6 +98,7 @@ void restart_program() {
     if (!headless) note_window(), save_settings();  // the new program reads them at once
     std::wstring line = GetCommandLineW();
     line = line.substr(0, line.find(L" --after ")) + L" --after " + std::to_wstring(GetCurrentProcessId());
+    if (phone.wanted && line.find(L" --phone") == line.npos) line += L" --phone " + phone.screen;
     STARTUPINFOW start{};
     start.cb = sizeof start;
     PROCESS_INFORMATION p;
@@ -125,6 +129,10 @@ static HWND other_window() {
     return nullptr;
 }
 
+// "ExviusPhone" is another start with --phone, with the number of the screen: \\.\DISPLAY2 is 2.
+static const std::wstring kScreen = L"\\\\.\\DISPLAY";
+static const UINT phone_message = RegisterWindowMessageW(L"ExviusPhone");
+
 // Two games on one save would destroy it.
 void lock_data_folder() {
     std::wstring name = L"Local\\exvius-";
@@ -133,7 +141,10 @@ void lock_data_folder() {
     if (!held.insert(name).second) return;  // the player chose the same folder again
     HANDLE mutex = CreateMutexW(nullptr, TRUE, name.c_str());
     if (GetLastError() != ERROR_ALREADY_EXISTS) return;
-    if (HWND other = other_window()) SetForegroundWindow(other);
+    if (HWND other = other_window()) {
+        if (phone.wanted) PostMessageW(other, phone_message, 0, wcstol(phone.screen.c_str() + kScreen.size(), nullptr, 10));
+        SetForegroundWindow(other);
+    }
     // Without a window of that name it is ending, see quit_process.
     else if (WaitForSingleObject(mutex, 20000) != WAIT_TIMEOUT) return;
     ExitProcess(0);
@@ -141,22 +152,78 @@ void lock_data_folder() {
 
 // Remembers place and size of the window.
 static void note_window() {
-    if (headless || settings.fullscreen || SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_MAXIMIZED)) return;
+    if (headless || phone.on || settings.fullscreen || SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_MAXIMIZED)) return;
     SDL_GetWindowSize(window, &settings.width, &settings.height);
     SDL_GetWindowPosition(window, &settings.x, &settings.y);
 }
 
 // A window without a frame. It is one line higher than the screen: a window of exactly its size would show
 // the pictures past the desktop, and the driver of Intel then takes up to a second for each.
+static void cover_screen(SDL_Rect r) {
+    SDL_SetWindowBordered(window, SDL_FALSE);
+    SDL_SetWindowPosition(window, r.x, r.y);  // first, because a screen of another scale changes the size
+    SDL_SetWindowSize(window, r.w, r.h + 1);
+    SDL_SetWindowPosition(window, r.x, r.y);
+}
+
+static void show_window() {
+    if (settings.fullscreen) {
+        SDL_Rect screen{}, small{settings.x, settings.y, settings.width, settings.height};
+        SDL_GetDisplayBounds(std::max(0, SDL_GetRectDisplayIndex(&small)), &screen);
+        return cover_screen(screen);
+    }
+    SDL_SetWindowBordered(window, SDL_TRUE);
+    SDL_SetWindowPosition(window, settings.x, settings.y);
+    SDL_SetWindowSize(window, settings.width, settings.height);
+    SDL_SetWindowPosition(window, settings.x, settings.y);
+}
+
 void set_fullscreen(bool on) {
+    if (phone.on) return;
     SDL_RestoreWindow(window);  // a maximised window has no place of its own to come back to
     note_window();
     settings.fullscreen = on;
-    SDL_Rect r{settings.x, settings.y, settings.width, settings.height};
-    if (on) SDL_GetDisplayBounds(std::max(0, SDL_GetWindowDisplayIndex(window)), &r), r.h++;
-    SDL_SetWindowBordered(window, on ? SDL_FALSE : SDL_TRUE);
-    SDL_SetWindowSize(window, r.w, r.h);
-    SDL_SetWindowPosition(window, r.x, r.y);
+    show_window();
+}
+
+static void window_size();
+static void set_phone(bool on) {
+    logf("phone %s", on ? "connected" : "gone");
+    if (on) phone.maximised = false;
+    for (int i = 0; i < 2; i++) {  // a minimised window can be a maximised one after the first time
+        if (on && SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED) phone.maximised = true;
+        SDL_RestoreWindow(window);
+    }
+    note_window();
+    phone.on = on;
+    if (on) cover_screen(phone.place = use_phone_mode(phone.screen));
+    else {
+        use_own_mode(phone.screen);
+        SDL_PumpEvents();  // SDL hears of the change
+        show_window();
+        if (phone.maximised) SDL_MaximizeWindow(window);
+    }
+    SDL_SetWindowAlwaysOnTop(window, on ? SDL_TRUE : SDL_FALSE);
+    SDL_ShowCursor(on ? SDL_DISABLE : SDL_ENABLE);
+    window_size();
+}
+
+// Sunshine runs `Exvius.exe --phone` when a phone opens the game. After that the picture is turned whenever a phone
+// is connected, and the window is as before when none is.
+static void want_phone(const std::wstring& screen) { phone.wanted = true, phone.screen = screen, phone.asked = seconds(); }
+static void phone_frame() {
+    static double next;
+    double now = seconds();
+    if (!phone.wanted || now < next) return;
+    next = now + 0.5;
+    if (phone_connected()) phone.seen = now;
+    bool on = now - phone.asked < 15 || now - phone.seen < 3;  // it takes a moment until the picture is sent
+    if (on != phone.on) return set_phone(on);
+    // Windows also moves and shrinks windows, some time after the mode of a screen has changed.
+    int x, y, w, h;
+    SDL_GetWindowPosition(window, &x, &y);
+    SDL_GetWindowSize(window, &w, &h);
+    if (on && (x != phone.place.x || y != phone.place.y || w != phone.place.w || h != phone.place.h + 1)) cover_screen(phone.place);
 }
 
 static void open_window() {
@@ -199,8 +266,9 @@ static void open_window() {
     logf("OpenGL %s, %s", get(0x1f02), get(0x1f01));
 }
 
-// Waits until the next frame is due: just after the screen has shown one, when the game is as fast as
-// the screen or a whole part of that.
+// Waits until the next frame is due. When the game is as fast as the screen or a whole part of that, its frames shall
+// come to Windows just before the screen begins with a new picture. Windows collects them some 10 ms later: around
+// that moment, two frames would often come for one picture and none for the next.
 static void pace() {
     static double due = seconds();
     double interval = std::max(frame_interval, 1.0 / settings.frame_limit), now = seconds();
@@ -213,7 +281,7 @@ static void pace() {
         QueryPerformanceCounter(&count);
         double period = (double)t.qpcRefreshPeriod / (double)second.QuadPart, rounds = interval / period;
         double shown = now - (double)(i64)(count.QuadPart - t.qpcVBlank) / (double)second.QuadPart;
-        if (std::abs(rounds - std::round(rounds)) < 0.02 && rounds > 0.9) due -= std::remainder(due - shown - 0.001, period) * 0.1;
+        if (std::abs(rounds - std::round(rounds)) < 0.02 && rounds > 0.9) due -= std::remainder(gl_shown() - shown + 0.001, period) * 0.05;
     }
     if (due - now > 0.0002) sleep_ns((i64)((due - now) * 1e9));
 }
@@ -222,7 +290,7 @@ static void window_size() {
     int w, h;
     SDL_GL_GetDrawableSize(window, &w, &h);
     if (headless) w = screen_width, h = screen_height;
-    if (w && h) gl_set_window(w, h);
+    if (w && h) gl_set_window(w, h, phone.on && w > h);
 }
 
 static void start_game() {
@@ -241,7 +309,8 @@ static void start_game() {
 }
 
 static void touch(const char* method, int x, int y) {
-    send_touch(method, (float)(x - view.x) * (float)screen_width / (float)view.width, (float)(y - view.y) * (float)screen_height / (float)view.height);
+    SDL_FPoint p = gl_place(x, y);
+    send_touch(method, p.x, p.y);
 }
 
 // A minimised window is what the background is on the phone: no frames, no sound.
@@ -260,6 +329,7 @@ static const wchar_t kTouch[] = L"ExviusTouch";
 static const UINT touch_message = RegisterWindowMessageW(kTouch);
 static void SDLCALL take_touch(void*, void*, unsigned message, Uint64 what, Sint64 place) {
     static const char* const methods[] = {"nativeTouchesBegin", "nativeTouchesMove", "nativeTouchesEnd"};
+    if (message == phone_message) want_phone(kScreen + std::to_wstring(place));
     if (message != touch_message || what > 2 || (asleep && !what)) return;  // but a finger that is down can always go up
     post_to_game([=] { send_touch(methods[what], (float)LOWORD(place), (float)HIWORD(place)); });
 }
@@ -271,8 +341,15 @@ static void paste_text() {
     type_text(line.substr(0, line.find_first_of("\r\n")));
 }
 
+// Moonlight makes a mouse of the finger. After 0.65 s it lets the left button go and presses the right one, but for the
+// game the finger is still down. So with a phone the end of a touch waits for one frame.
+static struct { int button, ends_in, x, y; } finger;  // button 0: none is down; ends_in: calls of events()
+static void end_touch() {
+    finger.button = finger.ends_in = 0;
+    touch("nativeTouchesEnd", finger.x, finger.y);
+}
+
 static void events() {
-    static bool down;
     SDL_Event e;
     int scale_w, draw_w, h;
     SDL_GetWindowSize(window, &scale_w, &h);
@@ -287,14 +364,33 @@ static void events() {
             if (e.window.event == SDL_WINDOWEVENT_RESTORED) sleep_game(false);
             break;
         case SDL_MOUSEBUTTONDOWN:
-            if (e.button.button == SDL_BUTTON_LEFT) down = true, touch("nativeTouchesBegin", pixel(e.button.x), pixel(e.button.y));
+            if (e.button.button == SDL_BUTTON_RIGHT && phone.on && finger.button) finger.button = SDL_BUTTON_RIGHT, finger.ends_in = 0;
+            if (e.button.button != SDL_BUTTON_LEFT) break;
+            if (finger.button) end_touch();
+            finger = {SDL_BUTTON_LEFT, 0, pixel(e.button.x), pixel(e.button.y)};
+            touch("nativeTouchesBegin", finger.x, finger.y);
             break;
         case SDL_MOUSEBUTTONUP:
-            if (e.button.button == SDL_BUTTON_LEFT && down) down = false, touch("nativeTouchesEnd", pixel(e.button.x), pixel(e.button.y));
+            if (e.button.button != finger.button) break;
+            finger.x = pixel(e.button.x), finger.y = pixel(e.button.y);
+            if (phone.on && finger.button == SDL_BUTTON_LEFT) finger.ends_in = 2;
+            else end_touch();
             break;
         case SDL_MOUSEMOTION:
-            if (down) touch("nativeTouchesMove", pixel(e.motion.x), pixel(e.motion.y));
+            if (!finger.button || finger.ends_in) break;
+            finger.x = pixel(e.motion.x), finger.y = pixel(e.motion.y);
+            touch("nativeTouchesMove", finger.x, finger.y);
             break;
+        // For the first finger SDL has just pressed the mouse button at this place. The game follows only one, so another one
+        // ends that touch and is a short tap, for chains.
+        case SDL_FINGERDOWN: {
+            int x = (int)(e.tfinger.x * (float)draw_w), y = (int)(e.tfinger.y * (float)h);
+            if (finger.button && std::abs(finger.x - x) < 2 && std::abs(finger.y - y) < 2) break;
+            if (finger.button) end_touch();
+            touch("nativeTouchesBegin", x, y);
+            touch("nativeTouchesEnd", x, y);
+            break;
+        }
         case SDL_TEXTINPUT: type_text(e.text.text); break;
         case SDL_KEYDOWN:
             if (SDL_IsTextInputActive()) {
@@ -304,7 +400,7 @@ static void events() {
             }
             if (e.key.keysym.sym == SDLK_F11 || (e.key.keysym.sym == SDLK_RETURN && e.key.keysym.mod & KMOD_ALT)) { set_fullscreen(!settings.fullscreen); break; }
             if (e.key.keysym.sym == SDLK_F1) { show_settings(); break; }
-            if (!e.key.repeat && !down && !SDL_IsTextInputActive()) {  // the mouse is the same finger
+            if (!e.key.repeat && !finger.button && !SDL_IsTextInputActive()) {  // the mouse is the same finger
                 int unit = e.key.keysym.scancode - SDL_SCANCODE_1 + 1, pad = e.key.keysym.scancode - SDL_SCANCODE_KP_1 + 1;
                 if (unit >= 1 && unit <= 6) press_unit(unit);
                 if (pad >= 1 && pad <= 6) press_unit(pad);
@@ -313,6 +409,7 @@ static void events() {
             break;
         }
     }
+    if (finger.ends_in && !--finger.ends_in) end_touch();
 }
 
 int main(int argc, char** argv) {
@@ -324,6 +421,7 @@ int main(int argc, char** argv) {
     data_dir = settings.data.empty() ? program_dir + L"\\data" : settings.data;
     std::wstring shot, script, selftest, index;
     double run_for = 0, profile_from = -1, profile_to = -1;
+    bool restarted = false;
     int width = 0, height = 0;
     std::vector<std::string> args(argv + 1, argv + argc);
     if (!args.empty() && args[0].starts_with("@")) {  // one argument for each line of a file
@@ -341,8 +439,9 @@ int main(int argc, char** argv) {
         else if (a == "--index") index = wide(next());
         else if (a == "--shot") shot = wide(next());
         else if (a == "--seconds") run_for = atof(next().c_str());
+        else if (a == "--phone") want_phone(find_phone_screen(i + 1 < args.size() && args[i + 1][0] != '-' ? wide(next()) : L""));
         else if (a == "--window") sscanf(next().c_str(), "%dx%d", &width, &height);
-        else if (a == "--after") wait_for_process((DWORD)atoi(next().c_str()));
+        else if (a == "--after") wait_for_process((DWORD)atoi(next().c_str())), restarted = true;
         else if (a == "--verbose") log_level = 2;
         else if (a == "--selftest") selftest = wide(next());
         else if (a == "--volume") settings.volume = atoi(next().c_str());
@@ -354,6 +453,7 @@ int main(int argc, char** argv) {
         else if (a == "--check") check_shortcuts = true;
         else if (a == "--time") timed_imports = next();
     }
+    if (restarted) phone.asked = kNever;  // by the player, who may be at the PC again
     make_parents(data_dir + L"\\");
     lock_data_folder();
     open_log(data_dir + L"\\log.txt");
@@ -410,6 +510,7 @@ int main(int argc, char** argv) {
         if (profile_from == 0 && profile_to > 0 && seconds() > profile_to) profile_to = 0, profile_stop(data_dir + L"\\profile.txt");
         events();
         web_frame();
+        phone_frame();
         if (asleep) {
             SDL_WaitEventTimeout(nullptr, 100);
             continue;
@@ -433,6 +534,7 @@ int main(int argc, char** argv) {
         work = now - begin;
         if (work > 0.1) logf("a frame took %d ms%s", (int)(work * 1000), loading ? " while loading" : "");
         bool show = !loading || now - shown > 1.0 / settings.frame_limit;
+        if (show) gl_turn();
         gl_end_frame(show);
         now = seconds();
         if (show) shown = now;

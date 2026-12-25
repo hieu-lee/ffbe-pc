@@ -6,10 +6,17 @@
 #include <SDL.h>
 
 // The game draws a screen of a fixed size. The window shows it scaled, with bars when the shape differs.
-struct View { int x, y, width, height; };
+// Turned, its top is at the left side of the window: for a phone that shows wide pictures only, held upright.
+struct View {
+    int x, y, width, height;  // where the game draws: in the window, or in a picture of its own when that is turned
+    bool turned;
+};
 extern View view;
-void gl_set_window(int width, int height);
+void gl_set_window(int width, int height, bool turned = false);
 void gl_begin_frame();
+void gl_turn();  // the end of a frame: puts the picture into the window when it is turned
+SDL_FPoint gl_place(int x, int y);  // the point of the game's screen at a pixel of the window, counted from the top
+SDL_FPoint gl_window_place(float x, float y);  // the other way round
 
 void init_gl_state();                      // gl_state.cpp: the functions that change, use or ask for state
 bool gl_integer(uint32_t name, int* out);  // what glGetIntegerv gives, when that is known

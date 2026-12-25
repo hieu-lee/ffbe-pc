@@ -165,10 +165,11 @@ static HWND parent_window() {
     return w;
 }
 
+// For a phone the page stands where it does in the turned picture, but its text is not turned.
 static RECT page_rectangle() {
-    auto x = [](float v) { return view.x + (LONG)(std::clamp(v, 0.0f, (float)screen_width) * (float)view.width / (float)screen_width); };
-    auto y = [](float v) { return view.y + (LONG)(std::clamp(v, 0.0f, (float)screen_height) * (float)view.height / (float)screen_height); };
-    return {x(page.x), y(page.y), x(page.x + page.width), y(page.y + page.height)};
+    auto place = [](float x, float y) { return gl_window_place(std::clamp(x, 0.0f, (float)screen_width), std::clamp(y, 0.0f, (float)screen_height)); };
+    SDL_FPoint a = place(page.x, page.y), b = place(page.x + page.width, page.y + page.height);
+    return {(LONG)std::min(a.x, b.x), (LONG)std::min(a.y, b.y), (LONG)std::max(a.x, b.x), (LONG)std::max(a.y, b.y)};
 }
 
 static void place_page() {
@@ -177,7 +178,9 @@ static void place_page() {
     if (style & WS_CLIPCHILDREN) SetWindowLongPtrW(main_window(), GWL_STYLE, style & ~(LONG_PTR)WS_CLIPCHILDREN);
     browser.controller->put_Bounds(page_rectangle());
     // The phone has 320 dpi: two pixels of its screen for one of the page.
-    if (auto c = AS(ICoreWebView2Controller3, browser.controller.Get())) c->put_RasterizationScale(2.0 * view.width / screen_width);
+    SDL_FPoint left = gl_window_place(0, 0), right = gl_window_place((float)screen_width, 0);
+    double width = std::abs(right.x - left.x) + std::abs(right.y - left.y);  // when it is turned, this goes up
+    if (auto c = AS(ICoreWebView2Controller3, browser.controller.Get())) c->put_RasterizationScale(2.0 * width / screen_width);
     browser.controller->put_IsVisible(page.shown && !IsIconic(main_window()));
 }
 

@@ -38,6 +38,7 @@ size_t large;    // bytes of this frame in memory of their own
 u64 last_frame;  // where it ended, in chunks
 
 SDL_Window* window;
+std::atomic<double> shown;
 
 void run(Chunk* c) {
     for (size_t at = 0; at < c->used;) {
@@ -117,8 +118,10 @@ void gl_finish() {
     large = 0;
 }
 
+double gl_shown() { return shown; }
+
 void gl_end_frame(bool show) {
-    if (show) gl_do([] { SDL_GL_SwapWindow(window); });
+    if (show) gl_do([] { SDL_GL_SwapWindow(window), shown = seconds(); });
     if (!gl_queue::threaded) return;
     submit();
     wait_for(last_frame);

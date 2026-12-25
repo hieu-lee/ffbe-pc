@@ -39,6 +39,8 @@ F1         settings: full screen, sound, frame limit, data folder
 F11        full screen
 Ctrl+V     paste into a text field
 
+To play on a phone, see "Play on a phone" at https://github.com/hieu-lee/ffbe-pc
+
 Saves are in data\files\exvius\state, older versions in data\backups. "Manage save" on the title screen
 exports and imports saves; the files are the same as those of the Android version.
 If something goes wrong, the file data\log.txt says what happened.

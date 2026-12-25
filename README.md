@@ -19,6 +19,22 @@ F1 opens the settings, F11 is full screen, Escape is the back button of the phon
 [ffbe-cli](https://github.com/hieu-lee/ffbe-cli) lets a program play: it reads the screen as text and sends touches (`take_touch` in
 `src/main.cpp`).
 
+## Play on a phone
+
+The PC runs the game and sends its picture; the phone sends the touches back. On the PC install
+[Sunshine](https://github.com/LizardByte/Sunshine/releases), on the phone the app Moonlight.
+
+1. In Sunshine's `config\apps.json` add an app without a command of its own, so that the game goes on when the phone leaves:
+   `{"name": "Exvius", "detached": ["\"C:\\Games\\Exvius\\Exvius.exe\" --phone"]}`. It opens the game or takes the one that runs.
+2. In Moonlight choose 1080p, 60 FPS and the touch mode "Touchscreen", then open Exvius and hold the phone upright.
+
+Moonlight shows only wide pictures. So while a phone is connected, the game covers the main screen of the PC with its picture turned to the
+left, in the mode 1280 x 720 (all that a picture of the game has; Sunshine sends the size that the phone asks for). The window comes back
+when the phone is gone. Until the game ends, it does the same for everything else that Sunshine sends. For another screen, give a part of
+its hardware name in the Device Manager (`--phone HPN36AC`) and choose the same one in Sunshine (`output_name`). Long presses work; with an
+app that sends real touches, a second finger starts a second unit at once (Windows keeps three and more for its own gestures). Web pages and
+the window that asks for text are not turned. On Intel graphics, H.264 (`hevc_mode = 1`) costs the least. [PERF.md](PERF.md) has numbers.
+
 This is a hobby project of fans. It has nothing to do with Square Enix, gumi or Alim, and it contains nothing of the game: neither the
 repository nor the release holds the APK or its data. Both are downloaded from the
 [Exvius Offline](https://github.com/Elvlin/exvius-offline) project, by the program itself and by `tools/bootstrap.sh`.
@@ -39,6 +55,7 @@ repository nor the release holds the APK or its data. Both are downloaded from t
 | `src/saves.cpp`, `zip.cpp` | save slots, export and import, backups |
 | `src/web.cpp` | web pages of the game in Microsoft Edge WebView2, outside links, bug report |
 | `src/host.cpp`, `packs.cpp`, `settings.cpp`, `main.cpp` | paths, crash log, download of the data, settings, window and frame loop |
+| `src/phone.cpp` | finds out whether a phone shows the game, and on which screen |
 | `src/control.cpp`, `selftest.cpp`, `profile.cpp` | test tools |
 
 ## Build and run (WSL2 Ubuntu, no root needed)

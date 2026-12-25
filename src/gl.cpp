@@ -13,7 +13,9 @@
 #include <stb_image_write.h>
 
 View view;
-static GLuint offscreen;  // stands for the window when that is hidden
+static GLuint offscreen;  // stands for the window when that is hidden or shows the picture turned
+static GLuint own_screen, own_picture;  // a framebuffer of the size of the game's screen, and its texture
+static int window_width, window_height;
 static int framebuffer, viewport[4], scissor[4];
 static float background[4];  // glClearColor of the game
 
@@ -25,12 +27,16 @@ static void place(const int r[4], void (*f)(int, int, int, int)) {
     f(view.x + x(r[0]), view.y + y(r[1]), x(r[0] + r[2]) - x(r[0]), y(r[1] + r[3]) - y(r[1]));
 }
 
-void gl_set_window(int width, int height) {
+void gl_set_window(int width, int height, bool turned) {
+    window_width = width, window_height = height;
+    if (turned) std::swap(width, height);
     int w = width, h = (int)((int64_t)width * screen_height / screen_width);
     if (h > height) h = height, w = (int)((int64_t)height * screen_width / screen_height);
-    view = {(width - w) / 2, (height - h) / 2, w, h};
-    logf("window %d x %d, picture %d x %d", width, height, w, h);
+    logf("window %d x %d, picture %d x %d%s", window_width, window_height, w, h, turned ? ", turned" : "");
+    view = turned ? View{0, 0, screen_width, screen_height, true} : View{(width - w) / 2, (height - h) / 2, w, h, false};
+    offscreen = headless || turned ? own_screen : 0;
     if (!framebuffer) {
+        driver::glBindFramebuffer(GL_FRAMEBUFFER, offscreen);
         place(viewport, driver::glViewport);
         place(scissor, driver::glScissor);
     }
@@ -45,6 +51,93 @@ void gl_begin_frame() {
     driver::glClear(GL_COLOR_BUFFER_BIT);
     driver::glClearColor(background[0], background[1], background[2], background[3]);
     if (cut) driver::glEnable(GL_SCISSOR_TEST);
+}
+
+// The picture in the window when it is turned, from the left and top: the game's height goes to the right.
+static SDL_Rect turned_picture() {
+    int w = window_width, h = (int)((int64_t)w * screen_width / screen_height);
+    if (h > window_height) h = window_height, w = (int)((int64_t)h * screen_height / screen_width);
+    return {(window_width - w) / 2, (window_height - h) / 2, w, h};
+}
+
+SDL_FPoint gl_place(int x, int y) {
+    if (!view.turned) return {(float)(x - view.x) * (float)screen_width / (float)view.width, (float)(y - view.y) * (float)screen_height / (float)view.height};
+    SDL_Rect r = turned_picture();
+    return {(float)(r.y + r.h - y) * (float)screen_width / (float)r.h, (float)(x - r.x) * (float)screen_height / (float)r.w};
+}
+
+SDL_FPoint gl_window_place(float x, float y) {
+    if (!view.turned) return {(float)view.x + x * (float)view.width / (float)screen_width, (float)view.y + y * (float)view.height / (float)screen_height};
+    SDL_Rect r = turned_picture();
+    return {(float)r.x + y * (float)r.w / (float)screen_height, (float)(r.y + r.h) - x * (float)r.h / (float)screen_width};
+}
+
+static GLuint turning_program() {
+    auto part = [](u32 kind, const char* text) {
+        GLuint s = real::glCreateShader(kind);
+        real::glShaderSource(s, 1, &text, nullptr);
+        real::glCompileShader(s);
+        return s;
+    };
+    GLuint p = real::glCreateProgram();
+    real::glAttachShader(p, part(GL_VERTEX_SHADER, "attribute vec2 at; varying highp vec2 from; void main() { gl_Position = vec4(at, 0.0, 1.0); from = vec2(0.5 + 0.5 * at.y, 0.5 - 0.5 * at.x); }"));
+    real::glAttachShader(p, part(GL_FRAGMENT_SHADER, "varying highp vec2 from; uniform sampler2D picture; void main() { gl_FragColor = vec4(texture2D(picture, from).rgb, 1.0); }"));
+    real::glBindAttribLocation(p, 0, "at");
+    real::glLinkProgram(p);
+    int ok = 0;
+    real::glGetProgramiv(p, GL_LINK_STATUS, &ok);
+    if (!ok) die("The program that turns the picture does not link");
+    return p;
+}
+
+void gl_turn() {
+    if (!view.turned) return;
+    struct { int program, array, buffer, unit, texture; bool on[5]; float background[4]; } game;
+    static constexpr u32 kSwitches[] = {GL_SCISSOR_TEST, GL_BLEND, GL_DEPTH_TEST, GL_STENCIL_TEST, GL_CULL_FACE};
+    gl_integer(GL_CURRENT_PROGRAM, &game.program);
+    gl_integer(0x85B5 /* GL_VERTEX_ARRAY_BINDING_OES */, &game.array);
+    gl_integer(GL_ARRAY_BUFFER_BINDING, &game.buffer);
+    gl_integer(GL_ACTIVE_TEXTURE, &game.unit);
+    gl_integer(GL_TEXTURE_BINDING_2D, &game.texture);
+    for (int i = 0; i < 5; i++) game.on[i] = gl_enabled(kSwitches[i]);
+    memcpy(game.background, background, sizeof background);
+    SDL_Rect r = turned_picture();
+    gl_do([=, bottom = window_height - r.y - r.h, back = framebuffer ? (GLuint)framebuffer : offscreen] {
+        static GLuint program, array, buffer;
+        static int picture;
+        real::glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        for (int i = 0; i < 5; i++)
+            if (game.on[i]) real::glDisable(kSwitches[i]);
+        if (!program) {
+            static const float corners[] = {-1, -1, 1, -1, -1, 1, 1, 1};
+            program = turning_program();
+            picture = real::glGetUniformLocation(program, "picture");
+            real::glGenVertexArraysOES(1, &array);
+            real::glGenBuffers(1, &buffer);
+            real::glBindVertexArrayOES(array);
+            real::glBindBuffer(GL_ARRAY_BUFFER, buffer);
+            real::glBufferData(GL_ARRAY_BUFFER, sizeof corners, corners, GL_STATIC_DRAW);
+            real::glVertexAttribPointer(0, 2, GL_FLOAT, 0, 0, nullptr);
+            real::glEnableVertexAttribArray(0);
+            real::glBindBuffer(GL_ARRAY_BUFFER, (GLuint)game.buffer);
+        }
+        real::glClearColor(0, 0, 0, 1);
+        real::glClear(GL_COLOR_BUFFER_BIT);
+        real::glClearColor(game.background[0], game.background[1], game.background[2], game.background[3]);
+        real::glViewport(r.x, bottom, r.w, r.h);
+        real::glUseProgram(program);
+        real::glUniform1i(picture, game.unit - GL_TEXTURE0);  // the unit that the game left in use
+        real::glBindVertexArrayOES(array);
+        real::glBindTexture(GL_TEXTURE_2D, own_picture);
+        real::glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        real::glBindTexture(GL_TEXTURE_2D, (GLuint)game.texture);
+        real::glBindVertexArrayOES((GLuint)game.array);
+        real::glUseProgram((GLuint)game.program);
+        for (int i = 0; i < 5; i++)
+            if (game.on[i]) real::glEnable(kSwitches[i]);
+        real::glBindFramebuffer(GL_FRAMEBUFFER, back);
+    });
+    place(viewport, driver::glViewport);
 }
 
 bool gl_capture(std::vector<uint8_t>& rgb, int& width, int& height) {
@@ -71,24 +164,27 @@ bool save_png(const std::wstring& path) {
     return stbi_write_png(narrow(path).c_str(), w, h, 3, rgb.data(), w * 3) != 0;
 }
 
-// Hidden windows have no pixels of their own, so the picture goes to a framebuffer object.
-static void make_offscreen() {
-    GLuint texture, depth;
-    real::glGenTextures(1, &texture);
-    real::glBindTexture(GL_TEXTURE_2D, texture);
+// Hidden windows have no pixels of their own, so the picture goes to a framebuffer object. A turned one, too.
+static void make_own_screen() {
+    GLuint depth;
+    real::glGenTextures(1, &own_picture);
+    real::glBindTexture(GL_TEXTURE_2D, own_picture);
     real::glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, screen_width, screen_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     real::glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    real::glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    real::glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     real::glGenRenderbuffers(1, &depth);
     real::glBindRenderbuffer(GL_RENDERBUFFER, depth);
     real::glRenderbufferStorage(GL_RENDERBUFFER, 0x88F0 /* DEPTH24_STENCIL8 */, screen_width, screen_height);
-    real::glGenFramebuffers(1, &offscreen);
-    real::glBindFramebuffer(GL_FRAMEBUFFER, offscreen);
-    real::glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    real::glGenFramebuffers(1, &own_screen);
+    real::glBindFramebuffer(GL_FRAMEBUFFER, own_screen);
+    real::glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, own_picture, 0);
     real::glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth);
     real::glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, depth);
     u32 status = real::glCheckFramebufferStatus(GL_FRAMEBUFFER);
-    if (status != GL_FRAMEBUFFER_COMPLETE) die("The hidden screen cannot be made (%x)", status);
+    if (status != GL_FRAMEBUFFER_COMPLETE) die("The picture beside the window cannot be made (%x)", status);
     real::glBindTexture(GL_TEXTURE_2D, 0);  // as gl_state.cpp believes
+    real::glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
 // New names, some of them in advance.
@@ -248,7 +344,7 @@ void init_gl() {
     bind(#name, driver::name);
     GL_FUNCTIONS(X)
 #undef X
-    if (headless) make_offscreen();
+    make_own_screen();
     init_uniforms();
     init_framebuffers();
     init_buffers();

@@ -42,7 +42,7 @@ target_compile_definitions(mimalloc PRIVATE MI_STATIC_LIB _WIN32_WINNT=0x0A00 MI
 target_compile_options(mimalloc PRIVATE -O2 -w)
 
 add_executable(exvius src/main.cpp src/host.cpp src/packs.cpp src/cpu.cpp src/elf.cpp src/libc.cpp src/stdio.cpp src/threads.cpp src/android.cpp
-  src/jni.cpp src/java.cpp src/local.cpp src/prefs.cpp src/saves.cpp src/settings.cpp src/web.cpp src/zip.cpp src/text.cpp src/gl.cpp src/gl_queue.cpp src/gl_state.cpp src/gl_programs.cpp src/audio.cpp src/control.cpp src/profile.cpp src/heap.cpp src/translations.cpp src/faster.cpp src/archive.cpp src/lists.cpp src/png.cpp src/particles.cpp src/frost.cpp src/selftest.cpp src/exvius.rc)
+  src/jni.cpp src/java.cpp src/local.cpp src/prefs.cpp src/saves.cpp src/settings.cpp src/web.cpp src/phone.cpp src/zip.cpp src/text.cpp src/gl.cpp src/gl_queue.cpp src/gl_state.cpp src/gl_programs.cpp src/audio.cpp src/control.cpp src/profile.cpp src/heap.cpp src/translations.cpp src/faster.cpp src/archive.cpp src/lists.cpp src/png.cpp src/particles.cpp src/frost.cpp src/selftest.cpp src/exvius.rc)
 set(D ${DEPS}/dynarmic CACHE PATH "")
 set(DB ${DEPS}/dyn-win CACHE PATH "")
 set(SDL ${DEPS}/SDL2-2.32.10/x86_64-w64-mingw32)
@@ -53,6 +53,6 @@ target_compile_definitions(exvius PRIVATE __USE_MINGW_ANSI_STDIO=1 UNICODE _UNIC
 target_compile_options(exvius PRIVATE -O2 -mcx16 -Wall -Wextra -Wno-cast-function-type -Wno-missing-field-initializers)
 target_link_libraries(exvius PRIVATE phonemath freetype z deflate mimalloc ${DB}/src/dynarmic/libdynarmic.a ${DB}/externals/mcl/src/libmcl.a ${DB}/externals/fmt/libfmt.a
   ${DB}/externals/zydis/libZydis.a ${DB}/externals/zydis/zycore/libZycore.a ${SDL}/lib/libSDL2.a
-  -mwindows -static bcrypt psapi winhttp synchronization winmm imm32 ole32 oleaut32 version setupapi gdi32 user32 advapi32 shell32 uuid comctl32 comdlg32 dwmapi)
+  -mwindows -static bcrypt psapi winhttp ws2_32 iphlpapi synchronization winmm imm32 ole32 oleaut32 version setupapi gdi32 user32 advapi32 shell32 uuid comctl32 comdlg32 dwmapi)
 # Always at the same address, for the translated code of the last run (translations.cpp), and low, for short instructions.
 target_link_options(exvius PRIVATE -Wl,--image-base,0x10000000 -Wl,--disable-dynamicbase -Wl,--disable-high-entropy-va -Wl,--disable-reloc-section)
