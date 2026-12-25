@@ -343,7 +343,7 @@ static void start_browser() {
         page_failed(b);
     };
     double start = seconds();
-    HRESULT e = create(nullptr, (data_dir + L"\\webview").c_str(), &options, HANDLER(CreateCoreWebView2EnvironmentCompleted, [=](HRESULT e, ICoreWebView2Environment* environment) {
+    HRESULT e = create(nullptr, plain_path(data_dir + L"\\webview").c_str(), &options, HANDLER(CreateCoreWebView2EnvironmentCompleted, [=](HRESULT e, ICoreWebView2Environment* environment) {
         if (FAILED(e)) { failed("Microsoft Edge WebView2 does not start", e); return; }
         browser.environment = environment;
         e = environment->CreateCoreWebView2Controller(parent_window(), HANDLER(CreateCoreWebView2ControllerCompleted, [=](HRESULT e, ICoreWebView2Controller* controller) {
@@ -434,7 +434,7 @@ static u64 open_url(Call& c) {
 
 // The original sends the log and the save by mail. Here the player gets the log and decides.
 static u64 bug_report(Call& c) {
-    std::wstring log = data_dir + L"\\log.txt";
+    std::wstring log = plain_path(data_dir + L"\\log.txt");
     std::string text = "This program sends nothing over the network. The log of this session is the file\n\n" + narrow(log) +
                        "\n\nAttach it when you report a problem yourself. The next start of the game overwrites it.\n\nOK shows the file in its folder.";
     logf("bug report: %s", c.args.empty() ? "opened" : c.s(0).c_str());

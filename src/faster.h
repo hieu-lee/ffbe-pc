@@ -7,12 +7,14 @@
 #include <vector>
 
 struct Faster {
-    const char* symbol;         // or @ and the place in the library
+    const char* symbol;         // or @ and the place in version 0.2.13; there other versions have it somewhere else
     uint64_t address;           // of the native version, for guest_call
-    uint64_t starts_with = 0;   // for a place: the first two instructions there
+    uint64_t code;              // hash of the original: a version that has changed it keeps its own
+    size_t size = 0;            // for a place: of the original in bytes, and its first two instructions
+    uint64_t starts_with = 0;
     bool avx2 = false;          // only for processors that have it
 };
-uint64_t original(const Faster& f);  // its address, or 0
+uint64_t original(const Faster& f);  // its address, or 0 when the game has another one
 const std::vector<Faster>& faster_functions();
 
 bool plain_float(std::string_view text, float& x);  // false: the original has to do it

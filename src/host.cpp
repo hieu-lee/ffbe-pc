@@ -43,6 +43,16 @@ std::wstring data_dir, program_dir;
 const std::string kGuestHome = "/data/data/com.exvius.offline.test";
 const std::string kGuestFiles = kGuestHome + "/files";
 
+std::wstring plain_path(const std::wstring& p) {
+    return p.starts_with(L"\\\\?\\UNC\\") ? L"\\\\" + p.substr(8) : p.starts_with(L"\\\\?\\") ? p.substr(4) : p;
+}
+std::wstring long_path(const std::wstring& path) {
+    std::wstring p = plain_path(path), full(GetFullPathNameW(p.c_str(), 0, nullptr, nullptr), 0);
+    full.resize(GetFullPathNameW(p.c_str(), (DWORD)full.size(), full.data(), nullptr));
+    while (full.ends_with(L"\\")) full.pop_back();
+    return full.starts_with(L"\\\\") ? L"\\\\?\\UNC\\" + full.substr(2) : L"\\\\?\\" + full;
+}
+
 std::wstring host_path(const std::string& guest) {
     static const std::string user = "/data/user/0/com.exvius.offline.test", fonts = "/system/fonts";
     auto below = [&](const std::string& root) { return guest.compare(0, root.size(), root) == 0 && (guest.size() == root.size() || guest[root.size()] == '/'); };
@@ -126,6 +136,35 @@ bool write_file_atomic(const std::wstring& path, const std::string& data) {
 
 void make_parents(const std::wstring& path) {
     for (size_t i = path.find(L'\\', 3); i != path.npos; i = path.find(L'\\', i + 1)) CreateDirectoryW(path.substr(0, i).c_str(), nullptr);
+}
+
+void remove_tree(const std::wstring& w) {
+    WIN32_FIND_DATAW d;
+    HANDLE h = FindFirstFileW((w + L"\\*").c_str(), &d);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (!wcscmp(d.cFileName, L".") || !wcscmp(d.cFileName, L"..")) continue;
+            std::wstring f = w + L"\\" + d.cFileName;
+            if (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(f);
+            else DeleteFileW(f.c_str());
+        } while (FindNextFileW(h, &d));
+        FindClose(h);
+    }
+    RemoveDirectoryW(w.c_str());
+}
+
+void copy_tree(const std::wstring& from, const std::wstring& to) {
+    WIN32_FIND_DATAW d;
+    HANDLE h = FindFirstFileW((from + L"\\*").c_str(), &d);
+    if (h == INVALID_HANDLE_VALUE) return;
+    make_parents(to + L"\\");
+    do {
+        if (!wcscmp(d.cFileName, L".") || !wcscmp(d.cFileName, L"..")) continue;
+        std::wstring a = from + L"\\" + d.cFileName, b = to + L"\\" + d.cFileName;
+        if (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) copy_tree(a, b);
+        else CopyFileW(a.c_str(), b.c_str(), FALSE);
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
 }
 
 void fatal_message(const std::string& text) {

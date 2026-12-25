@@ -119,7 +119,7 @@ void run_constructors(const Module& m) {
 
 u64 game_symbol(const char* name) { return symbol(game, name); }
 
-u64 symbol(const Module& m, const char* name) {
+static const Sym* find_symbol(const Module& m, const char* name) {
     u32 h = 5381;
     for (const char* p = name; *p; p++) h = h * 33 + (u8)*p;
     u32 buckets = m.gnu_hash[0], first = m.gnu_hash[1], bloom = m.gnu_hash[2];
@@ -127,8 +127,54 @@ u64 symbol(const Module& m, const char* name) {
     const u32* chain = bucket + buckets;
     for (u32 i = bucket[h % buckets]; i >= first && i; i++) {
         u32 c = chain[i - first];
-        if ((c | 1) == (h | 1) && !strcmp(m.strings + m.symbols[i].name, name)) return m.base + m.symbols[i].value;
+        if ((c | 1) == (h | 1) && !strcmp(m.strings + m.symbols[i].name, name)) return &m.symbols[i];
         if (c & 1) break;
+    }
+    return nullptr;
+}
+u64 symbol(const Module& m, const char* name) {
+    const Sym* s = find_symbol(m, name);
+    return s ? m.base + s->value : 0;
+}
+
+// Each version of the Exvius Offline project is the last official library with its own part behind it; calls and symbols
+// lead from the one into the other. So what we know of the inside of the official part holds for all of them.
+void check_game() {
+    static constexpr u64 kFrom = 0x30e0728, kTo = 0x361ff58, kHash = 0x04b3ab9ed8e7177d;  // constants and the table of functions
+    if (game.end - game.base < kTo || hash((void*)(game.base + kFrom), kTo - kFrom, 0) != kHash) die("This is another game library than the one that this program knows.");
+}
+
+u64 known_function(const char* name, u64 code) {
+    const Sym* s = find_symbol(game, name);
+    if (s && hash((void*)(game.base + s->value), s->size, 0) == code) return game.base + s->value;
+    logf("this version of the game has another %s", name);
+    return 0;
+}
+
+// The code without what depends on its place and on that of others: targets of calls, addresses of data.
+static u64 hash_of_moved_code(const u32* code, size_t n) {
+    std::vector<u32> words(code, code + n);
+    size_t page[32] = {};  // where a register got the address of a page, from 1
+    for (size_t i = 0; i < n; i++) {
+        u32& w = words[i];
+        size_t from = page[w >> 5 & 31];
+        if ((w & 0x7c000000) == 0x14000000) {  // b, bl
+            i64 to = (i64)i + ((i32)(w << 6) >> 6);
+            if (to < 0 || to >= (i64)n) w &= 0xfc000000;
+        } else if ((w & 0x1f000000) == 0x10000000) page[w & 31] = i + 1, w &= 0x9f00001f;  // adr, adrp
+        else if (from && i + 1 - from < 16 && ((w & 0xffc00000) == 0x91000000 || (w & 0x3b000000) == 0x39000000)) w &= ~(0xfffu << 10);  // add, ldr, str
+    }
+    return hash(words.data(), n * 4, 0);
+}
+
+u64 moved_function(u64 last_place, u64 starts_with, size_t size, u64 code) {
+    auto is = [&](u64 at) { return *(u64*)at == starts_with && hash_of_moved_code((u32*)at, size / 4) == code; };
+    if (game.base + last_place + size <= game.end && is(game.base + last_place)) return game.base + last_place;
+    for (int i = 0; i < game.phnum; i++) {
+        const Phdr& p = ((Phdr*)game.phdr)[i];
+        if (p.type != 1 || !(p.flags & 1)) continue;
+        for (u64 at = game.base + p.vaddr, end = at + p.filesz; at + size <= end; at += 4)
+            if (is(at)) return at;
     }
     return 0;
 }

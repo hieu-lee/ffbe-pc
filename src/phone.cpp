@@ -26,6 +26,11 @@ std::wstring find_phone_screen(const std::wstring& monitor) {
     return found;
 }
 
+SDL_Rect place_of_screen(const std::wstring& screen) {
+    DEVMODEW now = current_mode(screen.c_str());
+    return {(int)now.dmPosition.x, (int)now.dmPosition.y, (int)now.dmPelsWidth, (int)now.dmPelsHeight};
+}
+
 SDL_Rect use_phone_mode(const std::wstring& screen) {
     DEVMODEW now = current_mode(screen.c_str()), mode{};
     mode.dmSize = sizeof mode;
@@ -35,8 +40,7 @@ SDL_Rect use_phone_mode(const std::wstring& screen) {
         if (now.dmPelsWidth > 1280) ChangeDisplaySettingsExW(screen.c_str(), &mode, nullptr, CDS_FULLSCREEN, nullptr);
         break;
     }
-    now = current_mode(screen.c_str());
-    return {(int)now.dmPosition.x, (int)now.dmPosition.y, (int)now.dmPelsWidth, (int)now.dmPelsHeight};
+    return place_of_screen(screen);
 }
 
 void use_own_mode(const std::wstring& screen) { ChangeDisplaySettingsExW(screen.c_str(), nullptr, nullptr, 0, nullptr); }

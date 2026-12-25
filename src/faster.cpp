@@ -712,32 +712,32 @@ std::string server_json_text(const void* value) {
 
 const std::vector<Faster>& faster_functions() {
     static const std::vector<Faster> all = with_list_functions({
-        {"_ZN11CommonUtils8StrToIntERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind("StrToInt", number_of<i32>)},
-        {"_ZN11CommonUtils8StrToIntEPKc", bind("StrToInt", int_of_text)},
-        {"_ZN11CommonUtils13StrToLongLongERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind("StrToLongLong", number_of<i64>)},
-        {"_ZN11CommonUtils8toNumberIiEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<i32>)},
-        {"_ZN11CommonUtils8toNumberIsEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<i16>)},
-        {"_ZN11CommonUtils8toNumberItEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<u16>)},
-        {"_ZN11CommonUtils8toNumberIjEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<u32>)},
-        {"_ZN11CommonUtils8toNumberIlEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<i64>)},
-        {"_ZN11CommonUtils8toNumberIxEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<i64>)},
-        {"_ZN11CommonUtils8toNumberIyEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<u64>)},
-        {"_ZN11BattleUtils12compDmgFrameENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES6_", bind("compDmgFrame", frame_before)},
-        {"_ZN8picojson5parseIPKcEET_RNS_5valueERKS3_S7_PNSt6__ndk112basic_stringIcNS8_11char_traitsIcEENS8_9allocatorIcEEEE", bind("parse JSON", parse_json)},
-        {"_ZN8picojson5parseINSt6__ndk111__wrap_iterIPKcEEEET_RNS_5valueERKS6_SA_PNS1_12basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE", bind("parse JSON", parse_json)},
-        {"_ZN8picojson5valueD2Ev", bind("~value", destroy_value)},
-        {"_ZNK8picojson5value6to_strEv", bind_raw("to_str", value_text)},
-        {"_ZN12ResponseData5parseERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind_raw("ResponseData::parse", parse_response, Runs::outside)},
-        {"_ZN2ml2bm6module17transform_locator6update7DefaultERNS1_13UpdateContextE", bind("transform_locator", update_locator_of_particle)},
-        {"@403addc read_string", bind("read_string", read_server_string), 0xa9402808d10103ff},
-        {"@403c7a0 write_string", bind("write_string", write_server_string), 0xa9054ff4a9ba7bfd},
-        {"@403c588 member_of", bind("member_of", member_of), 0xb9400008d102c3ff},
-        {"@3f14764 copy_values", bind("copy_values", copy_values), 0xf9000bfba9ba7bfd},
-        {"@3f148c4 copy_members", bind("copy_members", copy_members), 0xf9000bfba9ba7bfd},
-        {"@3f13b94 destroy_value", bind("destroy_value", destroy_server_value), 0xa9024ff4a9bd7bfd},
-        {"@403546c paint_frost", bind("paint_frost", paint_frost), 0x2f00e401d10443ff, true},
-        {"criCpkTocInfo_GetFileInfoLinearSearch", find_file_in_archive()},
-        {"criCpkTocInfo_GetFileInfoBinarySearch", find_file_in_archive()},  // the same, for sorted ones
+        {"_ZN11CommonUtils8StrToIntERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind("StrToInt", number_of<i32>), 0x68fcacc2739c53b3},
+        {"_ZN11CommonUtils8StrToIntEPKc", bind("StrToInt", int_of_text), 0xb5ebf4aaf3de1fec},
+        {"_ZN11CommonUtils13StrToLongLongERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind("StrToLongLong", number_of<i64>), 0x094e60abb173c74f},
+        {"_ZN11CommonUtils8toNumberIiEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<i32>), 0xd65a740c6977bb67},
+        {"_ZN11CommonUtils8toNumberIsEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<i16>), 0x4be9ce46d79dfcf2},
+        {"_ZN11CommonUtils8toNumberItEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<u16>), 0x82e194c40b75b14f},
+        {"_ZN11CommonUtils8toNumberIjEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<u32>), 0x4148a16646efedb8},
+        {"_ZN11CommonUtils8toNumberIlEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<i64>), 0xa118fb82ffd688ca},
+        {"_ZN11CommonUtils8toNumberIxEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<i64>), 0xe16a34d6e720479c},
+        {"_ZN11CommonUtils8toNumberIyEET_RKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", bind("toNumber", number_of<u64>), 0x26e788a38cb008a8},
+        {"_ZN11BattleUtils12compDmgFrameENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES6_", bind("compDmgFrame", frame_before), 0xae14dd57be945654},
+        {"_ZN8picojson5parseIPKcEET_RNS_5valueERKS3_S7_PNSt6__ndk112basic_stringIcNS8_11char_traitsIcEENS8_9allocatorIcEEEE", bind("parse JSON", parse_json), 0x167a6995a140e48b},
+        {"_ZN8picojson5parseINSt6__ndk111__wrap_iterIPKcEEEET_RNS_5valueERKS6_SA_PNS1_12basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE", bind("parse JSON", parse_json), 0xac1351cd8f6cd221},
+        {"_ZN8picojson5valueD2Ev", bind("~value", destroy_value), 0xfb991dabc417d759},
+        {"_ZNK8picojson5value6to_strEv", bind_raw("to_str", value_text), 0xc7e5d0d3d7120306},
+        {"_ZN12ResponseData5parseERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind_raw("ResponseData::parse", parse_response, Runs::outside), 0xfba8d3af3778f033},
+        {"_ZN2ml2bm6module17transform_locator6update7DefaultERNS1_13UpdateContextE", bind("transform_locator", update_locator_of_particle), 0x20cb9ce3fd1ac0db},
+        {"@403addc read_string", bind("read_string", read_server_string), 0x2221a070154acf45, 776, 0xa9402808d10103ff},
+        {"@403c7a0 write_string", bind("write_string", write_server_string), 0xdd6eb6e92978a205, 892, 0xa9054ff4a9ba7bfd},
+        {"@403c588 member_of", bind("member_of", member_of), 0x978a65c5e8271d5f, 536, 0xb9400008d102c3ff},
+        {"@3f14764 copy_values", bind("copy_values", copy_values), 0x2207213e7bfec511, 352, 0xf9000bfba9ba7bfd},
+        {"@3f148c4 copy_members", bind("copy_members", copy_members), 0xcc3680b0f686f162, 584, 0xf9000bfba9ba7bfd},
+        {"@3f13b94 destroy_value", bind("destroy_value", destroy_server_value), 0x9d1eb1a83c761978, 168, 0xa9024ff4a9bd7bfd},
+        {"@403546c paint_frost", bind("paint_frost", paint_frost), 0xec324c24903ef8d4, 1712, 0x2f00e401d10443ff, true},
+        {"criCpkTocInfo_GetFileInfoLinearSearch", find_file_in_archive(), 0xd18adb291385efaa},
+        {"criCpkTocInfo_GetFileInfoBinarySearch", find_file_in_archive(), 0xca92ef7b653fdd03},  // the same, for sorted ones
     });
     return all;
 }
@@ -771,7 +771,9 @@ template <int which> static float float_of(const void* s) {
 }
 
 // All pointers to a function of the game now go to another one: those of calls between its files and those in data.
+// Without a function to begin with, because this version has changed it, nothing happens.
 void redirect(u64 from, u64 to) {
+    if (!from) return;
     bool found = false;
     for (int i = 0; i < game.phnum; i++) {
         struct Segment { u32 type, flags; u64 offset, address, physical, file_size, size, align; };
@@ -784,9 +786,8 @@ void redirect(u64 from, u64 to) {
 }
 
 u64 original(const Faster& f) {
-    if (f.symbol[0] != '@') return game_symbol(f.symbol);
-    u64 at = game.base + strtoull(f.symbol + 1, nullptr, 16);
-    return at < game.end && *(u64*)at == f.starts_with ? at : 0;
+    if (f.symbol[0] != '@') return known_function(f.symbol, f.code);
+    return moved_function(strtoull(f.symbol + 1, nullptr, 16), f.starts_with, f.size, f.code);
 }
 
 // The names in the panels of a battle begin one pixel left of the end of the portrait, which is drawn over them.
@@ -824,12 +825,12 @@ void use_faster_functions() {
     for (auto& f : faster_functions())
         if (f.avx2 && !__builtin_cpu_supports("avx2")) continue;
         else if (u64 at = original(f)) memcpy((void*)at, (void*)f.address, 8);  // two instructions: call the import, return
-        else logf("the game has no %s", f.symbol);
-    read_table = game_symbol("_ZN10LoginScene20procStateMstLoadWaitEv");
+        else logf("the game does without our %s", f.symbol);
+    read_table = known_function("_ZN10LoginScene20procStateMstLoadWaitEv", 0xee87a16b3a5293cb);
     redirect(read_table, bind("procStateMstLoadWait", read_tables, Runs::outside));
     watch_lists();
-    text_to_float[0] = game_symbol("_ZN11CommonUtils10StrToFloatERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE");
-    text_to_float[1] = game_symbol("_ZN11CommonUtils10StrToFloatEPKc");
+    text_to_float[0] = known_function("_ZN11CommonUtils10StrToFloatERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0xf7555d8ce82eeeeb);
+    text_to_float[1] = known_function("_ZN11CommonUtils10StrToFloatEPKc", 0x4f3b3113896cd7de);
     redirect(text_to_float[0], bind("StrToFloat", float_of<0>, Runs::outside));
     redirect(text_to_float[1], bind("StrToFloat", float_of<1>, Runs::outside));
     make_name = game_symbol("_ZN20MissionBattleManager23createUnitNameLabelListEP10PlayerUnitiff");

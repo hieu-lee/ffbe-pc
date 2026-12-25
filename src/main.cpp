@@ -31,6 +31,7 @@
 #include "selftest.h"
 #include "settings.h"
 #include "translations.h"
+#include "update.h"
 #include "web.h"
 
 int screen_width = 720, screen_height = 1280;
@@ -94,10 +95,10 @@ static void wait_for_process(DWORD id) {
     CloseHandle(p);
 }
 
-void restart_program() {
+void restart_program(const std::wstring& more) {
     if (!headless) note_window(), save_settings();  // the new program reads them at once
     std::wstring line = GetCommandLineW();
-    line = line.substr(0, line.find(L" --after ")) + L" --after " + std::to_wstring(GetCurrentProcessId());
+    line = line.substr(0, line.find(L" --after ")) + L" --after " + std::to_wstring(GetCurrentProcessId()) + more;
     if (phone.wanted && line.find(L" --phone") == line.npos) line += L" --phone " + phone.screen;
     STARTUPINFOW start{};
     start.cb = sizeof start;
@@ -105,6 +106,14 @@ void restart_program() {
     if (!CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &start, &p)) die("The game cannot start again. Please start it by hand.");
     logf("restart");
     request_quit();
+}
+
+void put_on_phone(struct HWND__* dialog) {
+    if (!phone.wanted) return;
+    SDL_Rect to = place_of_screen(phone.screen);
+    RECT r;
+    GetWindowRect(dialog, &r);
+    SetWindowPos(dialog, nullptr, to.x + (to.w - r.right + r.left) / 2, to.y + (to.h - r.bottom + r.top) / 2, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
 }
 
 struct HWND__* main_window() {
@@ -136,7 +145,7 @@ static const UINT phone_message = RegisterWindowMessageW(L"ExviusPhone");
 // Two games on one save would destroy it.
 void lock_data_folder() {
     std::wstring name = L"Local\\exvius-";
-    for (wchar_t c : data_dir) name += c == L'\\' || c == L':' ? L'_' : (wchar_t)towlower(c);
+    for (wchar_t c : plain_path(data_dir)) name += c == L'\\' || c == L':' ? L'_' : (wchar_t)towlower(c);
     static std::set<std::wstring> held;
     if (!held.insert(name).second) return;  // the player chose the same folder again
     HANDLE mutex = CreateMutexW(nullptr, TRUE, name.c_str());
@@ -227,6 +236,14 @@ static void phone_frame() {
     if (on && (x != phone.place.x || y != phone.place.y || w != phone.place.w || h != phone.place.h + 1)) cover_screen(phone.place);
 }
 
+// ffbe-cli and a second start look for the window by its name. It has none while the program may start again.
+static bool named;
+static void name_window() {
+    if (named || (update_open() && !title_seen())) return;
+    SDL_SetWindowTitle(window, "Exvius");
+    named = true;
+}
+
 static void open_window() {
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
     SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "0");
@@ -250,11 +267,11 @@ static void open_window() {
     for (int i = 0; i < SDL_GetNumVideoDisplays(); i++) visible |= SDL_GetDisplayBounds(i, &screen) == 0 && x != kNoPlace && SDL_PointInRect(&corner, &screen);
     if (!visible) x = y = (int)SDL_WINDOWPOS_CENTERED;  // the monitor of last time is gone
     u32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (headless ? SDL_WINDOW_HIDDEN : 0);
-    window = SDL_CreateWindow("Exvius", x, y, width, height, flags);
+    window = SDL_CreateWindow("", x, y, width, height, flags);
     if (!window) {
         logf("no OpenGL ES profile: %s", SDL_GetError());
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, 0);
-        window = SDL_CreateWindow("Exvius", x, y, width, height, flags);
+        window = SDL_CreateWindow("", x, y, width, height, flags);
     }
     if (!window) die("Cannot open the window: %s", SDL_GetError());
     if (!SDL_GL_CreateContext(window)) die("This PC has no OpenGL ES 2 driver: %s", SDL_GetError());
@@ -411,7 +428,7 @@ static void events() {
     }
 }
 
-int main(int argc, char** argv) {
+int main() {
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     program_dir = exe;
@@ -420,9 +437,12 @@ int main(int argc, char** argv) {
     data_dir = settings.data.empty() ? program_dir + L"\\data" : settings.data;
     std::wstring shot, script, selftest, index;
     double run_for = 0, profile_from = -1, profile_to = -1;
-    bool restarted = false;
+    bool restarted = false, trial = false, updating = false, look = true;
     int width = 0, height = 0;
-    std::vector<std::string> args(argv + 1, argv + argc);
+    int count;
+    wchar_t** words = CommandLineToArgvW(GetCommandLineW(), &count);  // those of main cannot have every letter
+    std::vector<std::string> args;
+    for (int i = 1; i < count; i++) args.push_back(narrow(words[i]));
     if (!args.empty() && args[0].starts_with("@")) {  // one argument for each line of a file
         std::string text;
         read_file(wide(args[0].substr(1)), text);
@@ -441,6 +461,10 @@ int main(int argc, char** argv) {
         else if (a == "--proxy") {
             if (!packs_set_proxy(next())) die("--proxy needs the address of an HTTP proxy, for example http://user:password@host:8080");
         }
+        else if (a == "--no-update") look = false;
+        else if (a == "--update") updating = true;
+        else if (a == "--trial") trial = true;
+        else if (a == "--latest") packs_latest = next();
         else if (a == "--no-picture") gl_no_picture = true;
         else if (a == "--phone") want_phone(find_phone_screen(i + 1 < args.size() && args[i + 1][0] != '-' ? wide(next()) : L""));
         else if (a == "--window") sscanf(next().c_str(), "%dx%d", &width, &height);
@@ -457,15 +481,18 @@ int main(int argc, char** argv) {
         else if (a == "--time") timed_imports = next();
     }
     if (restarted) phone.asked = kNever;  // by the player, who may be at the PC again
+    data_dir = long_path(data_dir);
     make_parents(data_dir + L"\\");
     lock_data_folder();
     open_log(data_dir + L"\\log.txt");
-    // With an index of the packs (development) missing files are loaded while playing.
-    if (index.empty()) {
+    if (trial) {  // of a new version by update.cpp: this folder is data\update\trial, with a copy of the saves
+        std::wstring update = data_dir.substr(0, data_dir.rfind(L'\\')), game = update.substr(0, update.rfind(L'\\'));
+        packs_use_folders(update + L"\\packs.json", {update + L"\\files\\", game + L"\\files\\"});
+    } else if (!index.empty()) {  // development: missing files are loaded while playing
+        if (std::string error = packs_use_index(index); !error.empty()) die("%s", error.c_str());
+    } else {
         if (!prepare_data()) return 1;
-    } else if (!packs_load_index(index)) {
-        std::string error = packs_make_index(index, false);
-        if (!error.empty() || !packs_load_index(index)) die("%s", error.c_str());
+        updating ? update_game() : look_for_update(look);
     }
     make_parents(data_dir + L"\\files\\");
     make_parents(data_dir + L"\\shared_prefs\\");
@@ -479,6 +506,7 @@ int main(int argc, char** argv) {
     open_saves();
     if (width) settings.width = width, settings.height = height, settings.x = settings.y = kNoPlace;
     open_window();
+    if (!trial) name_window();
     SDL_SetWindowsMessageHook(take_touch, nullptr);
     SetPropW(main_window(), kTouch, (HANDLE)1);
     init_libc();
@@ -495,6 +523,7 @@ int main(int argc, char** argv) {
     load_game(narrow(data_dir) + "\\libgame.so");
     logf("library loaded in %.2f s", seconds() - t);
     t = seconds();
+    check_game();
     if (selftest.empty()) use_faster_functions();  // the test compares them with the originals
     load_translations();
     run_constructors(game);
@@ -511,6 +540,11 @@ int main(int argc, char** argv) {
     while (!quitting) {
         if (profile_from > 0 && seconds() > profile_from) profile_from = 0, profile_start();
         if (profile_from == 0 && profile_to > 0 && seconds() > profile_to) profile_to = 0, profile_stop(data_dir + L"\\profile.txt");
+        if (!trial) name_window();
+        if (update_found() && !named) {
+            restart_program(L" --update");
+            break;
+        }
         bool loading = game_is_loading();  // then no frame waits, and not all are shown
         if (!loading && !asleep) pace();
         events();  // after the wait, so that a frame shows what the player did just before it

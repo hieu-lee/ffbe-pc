@@ -168,8 +168,9 @@ std::string screen_text() { return describe_items(Reader(false).items); }
 // The dialogs of the save menu delete the labels of the menu below them, and the game would use
 // those again the next time (it crashes there on a phone too). So a used menu gets a new title screen,
 // and taps wait until that has built its menu.
-static bool title_ready;
-void title_is_ready() { title_ready = true; }
+static bool title_ready, title_was_ready;
+void title_is_ready() { title_ready = title_was_ready = true; }
+bool title_seen() { return title_was_ready; }
 void renew_title() {
     if (scene_name() != "TitleScene") return;
     title_ready = false;
@@ -255,6 +256,11 @@ static Result run(const std::vector<std::string>& w) {
         return kAgain;
     }
     if (c == "wait" && w.size() > 1 && w[1] == "title") return title_ready && scene_name() == "TitleScene" ? kDone : elapsed < number(2, 90) ? kAgain : kFailed;
+    if (c == "wait" && w.size() > 1 && w[1] == "play") {  // a page where the player can do something, behind the title
+        std::string scene = scene_name();
+        bool there = !scene.empty() && !game_is_loading() && scene != "TitleScene" && scene != "BaseScene" && scene != "StepScene";
+        return there ? kDone : elapsed < number(2, 90) ? kAgain : kFailed;
+    }
     if (c == "wait" && w.size() > 2) {
         bool ok;
         if (w[1] == "scene") ok = scene_name() == w[2];
@@ -269,7 +275,10 @@ static Result run(const std::vector<std::string>& w) {
     if (c == "screen") { reply += screen_text(); return kDone; }
     if (c == "pictures") { reply += describe_items(Reader(true).items); return kDone; }
     if (c == "shot" && w.size() > 1 && !gl_has_picture()) return kAgain;
-    if (c == "shot" && w.size() > 1) return save_png(w[1].find(':') == w[1].npos ? program_dir + L"\\" + wide(w[1]) : wide(w[1])) ? kDone : kFailed;
+    if (c == "shot" && w.size() > 1) {
+        bool whole = w[1].find(':') != w[1].npos || w[1].starts_with("\\\\");  // with a drive or a server
+        return save_png(whole ? wide(w[1]) : program_dir + L"\\" + wide(w[1])) ? kDone : kFailed;
+    }
     if (c == "type" && w.size() > 1) { type_text(w[1]); return kDone; }
     if (c == "units" && w.size() > 1) {  // the keys 1 to 6, pressed together
         for (char unit : w[1]) press_unit(unit - '0');
@@ -368,7 +377,7 @@ void control_frame() {
                 started = 0;
                 if (!scripted || broken) break;
                 broken = true;
-                waiting.push_back("shot failed.png");
+                waiting.push_back("shot \"" + narrow(data_dir) + "\\failed.png\"");
                 continue;
             }
         }

@@ -7,6 +7,7 @@
 
 // The screen with this name (\\.\DISPLAY1) or whose monitor has this text in its name ("HPN36AC"), else the main one.
 std::wstring find_phone_screen(const std::wstring& monitor);
+SDL_Rect place_of_screen(const std::wstring& screen);
 bool phone_connected();  // Sunshine sends a picture to somebody
 
 // A picture of the game has 1280 x 720 points. With that mode of the screen each program on the way to the phone has to move

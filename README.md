@@ -1,15 +1,20 @@
 # FFBE offline client as a Windows program
 
-Runs the ARM64 library of the "Exvius Offline" client (v0.2.13) in a normal Windows process: no Android, no emulator.
+Runs the ARM64 library of the "Exvius Offline" client (v0.2.13 and later) in a normal Windows process: no Android, no emulator.
 The code of the game is translated by [dynarmic](https://github.com/Vita3K/dynarmic) (JIT, guest address = host address);
 everything around it is written here: the C library of the phone, JNI and the Java classes, assets, OpenGL ES, OpenSL ES, text.
-The game server is part of the library, so nothing uses the network.
+The game server is part of the library, so the network is used only for downloads.
 
 ## Play
 
 1. Download the zip of the [latest release](../../releases/latest) and unpack it into a folder of its own.
 2. Start `Exvius.exe`. The first start downloads the game data once, 17.4 GB; it can be stopped and goes on later.
 3. After that the game needs no internet.
+
+When the PC is online, the game looks for a new version of Exvius Offline at each start and installs it by itself, program and data: only what
+has changed is downloaded. Without internet, or without a new version, it just starts. A new program is tried first, hidden and with a copy of the
+saves; one that does not work here is not installed, and the game says so. "Play now, update later" stops the download, and the next start goes on with
+it. F1 has a switch for all this.
 
 It needs Windows 10 or 11 (64 bit), a graphics chip with OpenGL ES 2 or OpenGL 4.1, and about 20 GB of free space. Windows may warn about
 an unknown publisher, because the program is not signed. Saves are in `data\files\exvius\state`, older versions in `data\backups`;
@@ -68,6 +73,7 @@ repository nor the release holds the APK or its data. Both are downloaded from t
 | `src/saves.cpp`, `zip.cpp` | save slots, export and import, backups |
 | `src/web.cpp` | web pages of the game in Microsoft Edge WebView2, outside links, bug report |
 | `src/host.cpp`, `packs.cpp`, `settings.cpp`, `main.cpp` | paths, crash log, download of the data, settings, window and frame loop |
+| `src/update.cpp` | finds, loads, tries and installs new versions |
 | `src/phone.cpp` | finds out whether a phone shows the game, and on which screen |
 | `src/control.cpp`, `selftest.cpp`, `profile.cpp` | test tools |
 
@@ -76,6 +82,7 @@ repository nor the release holds the APK or its data. Both are downloaded from t
     tools/bootstrap.sh                                   # tools and sources into deps/
     tests/run.sh                                         # checks below the game
     tests/saves.sh                                       # save slots, on the title screen
+    tests/update.sh                                      # updates, with small made-up packs
     DETACH=1 tools/dev.sh --volume 50                     # build, start with a window
     tools/play.sh start --hidden                         # start for remote control
     tools/tour.py                                        # opens the main pages and takes pictures
@@ -92,11 +99,18 @@ or to the folder given with `--data`. The log is `data\log.txt`; `--verbose` log
 `--check` compares our knowledge of the OpenGL state, our PNG reader, the index of archives and the kept bonuses of units with the originals, `--time gl` measures the imports whose names begin so (shown by the command `frames`),
 `--profile FROM TO` samples the game thread (`tools/profile.py` shows the result), `tools/disassemble.py 0xADDRESS|NAME` disassembles the library.
 
+`--latest FILE` takes another `latest.json` for the installation and updates, for example an older one of the Exvius Offline project; `--no-update`
+does not look for a new version.
+
 `tools/package.sh DEST` makes the folder for players.
 
 ## Things that are easy to get wrong
 
 - The part of `libgame.so` that the offline project added calls the kernel directly (`svc #0`: fsync, gettid, getrandom, socket).
+- All versions of Exvius Offline are the last official library, byte for byte at the same places, with a part of their own behind it; symbols and
+  calls lead from the one into the other. So addresses in the official part (below `0x3f10000`) and the symbols can be trusted (`check_game`), and nothing else. A native
+  version replaces a function only when the code of that has the known hash (`known_function`); in the added part the function is searched
+  by its code without addresses (`moved_function`).
 - It reads its package name from `/proc/self/cmdline`; without it the save goes to a wrong path.
 - Translated code contains addresses. So the program, the library and the code cache each ask for a fixed place, the program has no
   relocations, and the key of the kept code covers everything it depends on. When a place is taken, the game just translates again.

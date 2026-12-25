@@ -158,12 +158,12 @@ template <int> void watch(const char* begin) {
 
 std::vector<Faster> with_list_functions(std::vector<Faster> all) {
     all.insert(all.end(), {
-        {"_ZN20SpDungeonCondMstList16getMstWithAreaIdEi", bind("getMstWithAreaId", first_event<0x28>)},
-        {"_ZN20SpDungeonCondMstList19getMstWithMissionIdEi", bind("getMstWithMissionId", first_event<0x30>)},
-        {"_ZN20SpDungeonCondMstList23getMstListWithDungeonIdEi", bind("getMstListWithDungeonId", events_of_dungeon, Runs::outside)},
-        {"_ZN23SeasonEventGroupMstList24getListWithSeasonEventIdEi", bind("getListWithSeasonEventId", groups_of_event, Runs::outside)},
-        {"_ZN11UnitMstList17getSeriesUnitListEi", bind("getSeriesUnitList", units_of_series, Runs::outside)},
-        {"_ZN11UnitMstList21getNeoVisionShiftUnitEii", bind("getNeoVisionShiftUnit", shifted_unit, Runs::outside)},
+        {"_ZN20SpDungeonCondMstList16getMstWithAreaIdEi", bind("getMstWithAreaId", first_event<0x28>), 0x3d9e54d808aeb857},
+        {"_ZN20SpDungeonCondMstList19getMstWithMissionIdEi", bind("getMstWithMissionId", first_event<0x30>), 0x80352c13c264f857},
+        {"_ZN20SpDungeonCondMstList23getMstListWithDungeonIdEi", bind("getMstListWithDungeonId", events_of_dungeon, Runs::outside), 0x2f30aa5ca606e54b},
+        {"_ZN23SeasonEventGroupMstList24getListWithSeasonEventIdEi", bind("getListWithSeasonEventId", groups_of_event, Runs::outside), 0xce651409587ba120},
+        {"_ZN11UnitMstList17getSeriesUnitListEi", bind("getSeriesUnitList", units_of_series, Runs::outside), 0xc49a7ffb09d08f52},
+        {"_ZN11UnitMstList21getNeoVisionShiftUnitEii", bind("getNeoVisionShiftUnit", shifted_unit, Runs::outside), 0xcab648bf5b7d862e},
     });
     return all;
 }
@@ -174,6 +174,6 @@ void watch_lists() {
     watch<2>("_ZN34SeasonEventGroupAbilityMstResponse13onReadStartedEv");
     watch<3>("_ZN30SeasonEventScheduleMstResponse13onReadStartedEv");
     watch<4>("_ZN15UnitMstResponse13onReadStartedEv");
-    look_up_effect = game_symbol("_ZN15SeasonEventUtil14isSpEffectUnitEiiRiS0_S0_b");
+    look_up_effect = known_function("_ZN15SeasonEventUtil14isSpEffectUnitEiiRiS0_S0_b", 0x8341ed0f6c69dc96);
     redirect(look_up_effect, bind("isSpEffectUnit", effect_of_unit, Runs::outside));
 }

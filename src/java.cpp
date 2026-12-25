@@ -225,21 +225,6 @@ static void init_preferences() {
 
 // ---- files
 
-static void remove_tree(const std::wstring& w) {
-    WIN32_FIND_DATAW d;
-    HANDLE h = FindFirstFileW((w + L"\\*").c_str(), &d);
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            if (!wcscmp(d.cFileName, L".") || !wcscmp(d.cFileName, L"..")) continue;
-            std::wstring f = w + L"\\" + d.cFileName;
-            if (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(f);
-            else DeleteFileW(f.c_str());
-        } while (FindNextFileW(h, &d));
-        FindClose(h);
-    }
-    RemoveDirectoryW(w.c_str());
-}
-
 // Only below the app's own files. The game data itself is never removed.
 static bool remove_guest_tree(const std::string& guest) {
     std::wstring w = host_path(guest);
@@ -384,7 +369,7 @@ static void init_device() {
     java(HELPER, "getSDKVersion", [](Call&) -> u64 { return 30; });
     java(HELPER, "getDeviceModel", [](Call&) { return (u64)new_string("PC"); });
     java(HELPER, "getCurrentLanguage", [](Call&) { return (u64)new_string("en"); });
-    java(HELPER, "getVersion", [](Call&) { return (u64)new_string("0.2.13"); });
+    java(HELPER, "getVersion", [](Call&) { return (u64)new_string(installed.program.version); });
     java(HELPER, "getDPI", [](Call&) -> u64 { return 320; });
     java(HELPER, "getActivity", [](Call&) { return (u64)new_object("android/app/Activity"); });
     java(HELPER, "getAssetManager", [](Call&) { return (u64)new_object("android/content/res/AssetManager"); });
@@ -411,7 +396,7 @@ static void init_device() {
     const char* jni = LAPIS "LapisJNI";
     java(jni, "getABI", [](Call&) { return (u64)new_string("ARM64-V8A"); });
     java(jni, "getAppID", [](Call&) { return (u64)new_string("com.exvius.offline.test"); });
-    java(jni, "getAppVersion", [](Call&) { return (u64)new_string("0.2.13"); });
+    java(jni, "getAppVersion", [](Call&) { return (u64)new_string(installed.program.version); });
     java(jni, "getDeviceModel", [](Call&) { return (u64)new_string("PC_android11"); });
     java(jni, "getDeviceManufacturer", [](Call&) { return (u64)new_string("PC"); });
     java(jni, "getDeviceVersion", [](Call&) { return (u64)new_string("11"); });
@@ -534,7 +519,7 @@ static void init_raid() {
         java(cls, "raidRefreshResult", [](Call&) { return (u64)new_string("failed"); });
         java(cls, "raidClaimState", [](Call&) { return (u64)new_string("unavailable"); });
         java(cls, "raidDeviceMetadata", [](Call&) {
-            return (u64)new_string("{\"package\":\"com.exvius.offline.test\",\"version\":\"0.2.13\",\"version_code\":9147,\"manufacturer\":\"PC\",\"model\":\"PC\",\"android\":\"11\",\"sdk\":30,\"created_utc_ms\":" +
+            return (u64)new_string("{\"package\":\"com.exvius.offline.test\",\"version\":\"" + installed.program.version + "\",\"version_code\":" + std::to_string(installed.program.code) + ",\"manufacturer\":\"PC\",\"model\":\"PC\",\"android\":\"11\",\"sdk\":30,\"created_utc_ms\":" +
                                    std::to_string(unix_nanoseconds() / 1000000) + "}");
         });
         java(cls, "raidBattleReplay", [](Call& c) {

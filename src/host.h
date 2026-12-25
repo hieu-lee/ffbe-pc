@@ -26,7 +26,9 @@ std::string narrow(const std::wstring& utf16);
 // Every path the game uses is a path of the phone. This gives the Windows path, or an empty
 // string when nothing of ours is there.
 std::wstring host_path(const std::string& guest);
-extern std::wstring data_dir;    // holds files/ and shared_prefs/ of the app
+extern std::wstring data_dir;    // holds files/ and shared_prefs/ of the app. A long_path, because the game has names of 200 letters
+std::wstring long_path(const std::wstring& path);   // the form that Windows takes with more than 260 letters
+std::wstring plain_path(const std::wstring& path);  // the usual one, to show and for other programs
 extern std::wstring program_dir; // holds the .exe and fonts/
 extern const std::string kGuestHome;   // /data/data/<package>
 extern const std::string kGuestFiles;  // kGuestHome + "/files"
@@ -38,6 +40,8 @@ bool read_file(const std::wstring& path, std::string& out);
 bool write_file(const std::wstring& path, const std::string& data);         // plain
 bool write_file_atomic(const std::wstring& path, const std::string& data);  // temporary file, flush, rename
 void make_parents(const std::wstring& path);
+void remove_tree(const std::wstring& path);
+void copy_tree(const std::wstring& from, const std::wstring& to);
 void close_data_files();  // stdio.cpp: before a file that the game may keep open is replaced or removed
 
 // Called before a file is replaced by a finished new version. Saves are flushed and the old

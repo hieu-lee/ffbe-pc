@@ -264,6 +264,6 @@ static void init_with_png(Cpu& c) {
 }
 
 void use_fast_png() {
-    original_reader = game_symbol("_ZN7cocos2d5Image15initWithPngDataEPKhl");
+    original_reader = known_function("_ZN7cocos2d5Image15initWithPngDataEPKhl", 0xab80a7a46a0b5127);
     redirect(original_reader, bind_raw("initWithPngData", init_with_png, Runs::outside));
 }

@@ -19,11 +19,12 @@
 
 using nlohmann::json;
 
-static const char kLatest[] = "https://raw.githubusercontent.com/Elvlin/exvius-offline/main/data/latest.json";
-// This port knows the inside of exactly this version of the game.
-static const char kApp[] = "https://github.com/Elvlin/exvius-offline/releases/download/v0.2.13/exvius-offline-v0.2.13.apk";
-static const char kAppSha256[] = "ecbe659322217f355ceb9417ba373626e68cdc31f894d670830f15a181ad8a09";
-static constexpr int kAppVersionCode = 9147;
+std::string packs_latest = "https://raw.githubusercontent.com/Elvlin/exvius-offline/main/data/latest.json";
+// The version that this port was tested with. The first start installs it when the data allow that; what is newer
+// comes as an update, which is tried before it is used (update.cpp).
+static const GameProgram kTested = {"0.2.13", "https://github.com/Elvlin/exvius-offline/releases/download/v0.2.13/exvius-offline-v0.2.13.apk",
+                                    "ecbe659322217f355ceb9417ba373626e68cdc31f894d670830f15a181ad8a09", 9147};
+Installed installed = {0, kTested};
 
 static struct { std::wstring address, user, password, header; } proxy;
 
@@ -67,7 +68,11 @@ static void help_wine(HINTERNET request) {
 }
 
 // GET of a file, or of the bytes [from, to] of it. `part` gets the data as it arrives and may stop the transfer.
-static bool http_get(const std::string& url, u64 from, u64 to, const std::function<bool(const char*, size_t)>& part) {
+static bool http_get(const std::string& url, u64 from, u64 to, const std::function<bool(const char*, size_t)>& part, bool quick = false) {
+    if (!url.starts_with("https://")) {  // a file, for tests
+        std::string all;
+        return read_file(wide(url), all) && to < std::max<u64>(1, all.size()) && part(all.data() + from, to ? to - from + 1 : all.size());
+    }
     static HINTERNET session = open_session();
     std::wstring w = wide(url);
     URL_COMPONENTS u{};
@@ -79,6 +84,7 @@ static bool http_get(const std::string& url, u64 from, u64 to, const std::functi
     HINTERNET r = WinHttpOpenRequest(c, L"GET", path.c_str(), nullptr, nullptr, nullptr, WINHTTP_FLAG_SECURE);
     if (to) WinHttpAddRequestHeaders(r, (L"Range: bytes=" + std::to_wstring(from) + L"-" + std::to_wstring(to)).c_str(), (DWORD)-1, WINHTTP_ADDREQ_FLAG_ADD);
     help_wine(r);
+    if (quick) WinHttpSetTimeouts(r, 4000, 4000, 4000, 4000);
     DWORD status = 0, n = sizeof status;
     bool ok;
     for (int passwords = 0;; passwords++) {
@@ -111,17 +117,13 @@ static bool pause(int attempt, const std::atomic<bool>& cancel) {
     return !cancel;
 }
 
-static bool http_get(const std::string& url, u64 from, u64 to, std::string& out, const std::atomic<bool>& cancel = kNeverCancelled) {
+static bool http_get(const std::string& url, u64 from, u64 to, std::string& out, const std::atomic<bool>& cancel) {
     for (int attempt = 0; attempt < 4 && pause(attempt, cancel); attempt++) {
         out.clear();
         if (http_get(url, from, to, [&](const char* p, size_t n) { out.append(p, n); return !cancel.load(); })) return true;
     }
     return false;
 }
-
-struct Entry { int pack, method; u64 offset, packed, size; u32 crc; std::string name; };
-static std::vector<std::string> urls;
-static std::unordered_map<std::string, Entry> entries;  // by path below files/, in lower case
 
 static std::string lower(std::string s) {
     for (char& c : s)
@@ -136,34 +138,61 @@ static std::string destination(const std::string& name) {
     if (name == "metadata/registry.json") return "exvius/data/registry.json";
     return {};
 }
-
-bool packs_load_index(const std::wstring& path) {
-    std::string text;
-    if (!read_file(path, text)) return false;
-    json j = json::parse(text, nullptr, false);
-    if (!j.is_object() || !j.contains("files")) return false;
-    urls = j["urls"].get<std::vector<std::string>>();
-    entries.clear();
-    for (auto& [name, e] : j["files"].items())
-        if (std::string to = destination(name); !to.empty()) entries[lower(to)] = {e[0], e[1], e[2], e[3], e[4], e[5], name};
-    return true;
+std::wstring packs_place(const PackFile& f) {
+    std::wstring p = wide(destination(f.name));
+    std::replace(p.begin(), p.end(), L'/', L'\\');
+    return p;
 }
 
-std::string packs_make_index(const std::wstring& path, const std::atomic<bool>& cancel) {
-    static const std::string offline = "The list of files cannot be downloaded. Is this PC online?";
+// ---- the list of files
+
+static json as_json(const GameProgram& p) { return {{"version", p.version}, {"versionCode", p.code}, {"url", p.url}, {"sha256", p.sha256}}; }
+static GameProgram program_from(const json& j) { return {j.at("version"), j.at("url"), j.at("sha256"), j.at("versionCode")}; }
+
+bool packs_read_index(const std::wstring& path, PackIndex& index) {
     std::string text;
-    if (!http_get(kLatest, 0, 0, text, cancel)) return offline;
-    json latest = json::parse(text, nullptr, false);
-    if (!latest.is_object()) return offline;
-    if (latest.value("minAppVersionCode", 0) > kAppVersionCode) return "The published game data need a newer version of the game than this program can run.";
-    json& packs = latest["packs"];
-    std::vector<json> lists(packs.size());
+    if (!read_file(path, text)) return false;
+    try {
+        json j = json::parse(text);
+        index = {j.at("urls").get<std::vector<std::string>>(), {}, j.value("revision", i64(0)), j.contains("app") ? program_from(j["app"]) : kTested};
+        for (auto& [name, e] : j.at("files").items())
+            if (std::string to = destination(name); !to.empty()) index.files[lower(to)] = {e.at(0), e.at(1), e.at(2), e.at(3), e.at(4), e.at(5), name};
+        return true;
+    } catch (json::exception&) { return false; }
+}
+
+bool packs_write_index(const std::wstring& path, const PackIndex& index) {
+    json files = json::object();
+    for (auto& [place, f] : index.files) files[f.name] = {f.pack, f.method, f.offset, f.packed, f.size, f.crc};
+    return write_file_atomic(path, json{{"urls", index.urls}, {"files", files}, {"revision", index.revision}, {"app", as_json(index.program)}}.dump());
+}
+
+bool packs_look(Published& latest, const std::atomic<bool>& cancel, bool quick) {
+    std::string text;
+    if (quick ? !http_get(packs_latest, 0, 0, [&](const char* p, size_t n) { text.append(p, n); return !cancel; }, true) : !http_get(packs_latest, 0, 0, text, cancel)) return false;
+    try {
+        json j = json::parse(text);
+        latest = {text, j.at("revision"), j.value("minAppVersionCode", 0), program_from(j.at("app"))};
+        for (const json& p : j.at("packs")) p.at("url").get<std::string>(), p.at("size").get<u64>();
+        return true;
+    } catch (json::exception& e) {
+        logf("latest.json: %s", e.what());
+        return false;
+    }
+}
+
+bool packs_make_index(const Published& latest, PackIndex& index, const std::atomic<bool>& cancel) {
+    struct Pack { std::string url; u64 size; };
+    std::vector<Pack> packs;
+    const json j = json::parse(latest.text);
+    for (const json& p : j.at("packs")) packs.push_back({p.at("url"), p.at("size")});
+    std::vector<std::vector<PackFile>> lists(packs.size());
     std::atomic<size_t> next{0};
     std::atomic<bool> failed{false};
     auto read = [&] {
         for (size_t i; (i = next++) < packs.size() && !failed;) {
-            std::string url = packs[i]["url"], tail, directory;
-            u64 size = packs[i]["size"], count, at, length;
+            std::string url = packs[i].url, tail, directory;
+            u64 size = packs[i].size, count, at, length;
             if (!http_get(url, size > 65557 ? size - 65557 : 0, size - 1, tail, cancel)) { failed = true; return; }
             size_t e = tail.rfind(std::string("PK\5\6", 4)), e64 = tail.rfind(std::string("PK\6\6", 4));
             if (e == tail.npos) { failed = true; return; }
@@ -171,7 +200,6 @@ std::string packs_make_index(const std::wstring& path, const std::atomic<bool>& 
             if (e64 != tail.npos) count = *(u64*)&tail[e64 + 32], length = *(u64*)&tail[e64 + 40], at = *(u64*)&tail[e64 + 48];
             if (!http_get(url, at, at + length - 1, directory, cancel)) { failed = true; return; }
             const char* p = directory.data();
-            json& list = lists[i] = json::array();
             for (; count--;) {
                 u64 packed = *(u32*)(p + 20), plain = *(u32*)(p + 24), offset = *(u32*)(p + 42);
                 u16 name = *(u16*)(p + 28), extra = *(u16*)(p + 30), comment = *(u16*)(p + 32);
@@ -182,7 +210,7 @@ std::string packs_make_index(const std::wstring& path, const std::atomic<bool>& 
                         if (*v == 0xffffffff) *v = *(u64*)q, q += 8;
                 }
                 std::string n(p + 46, name);
-                if (!n.ends_with("/")) list.push_back({n, {i, *(u16*)(p + 10), offset, packed, plain, *(u32*)(p + 16)}});
+                if (!n.ends_with("/")) lists[i].push_back({(int)i, *(u16*)(p + 10), offset, packed, plain, *(u32*)(p + 16), n});
                 p += 46 + name + extra + comment;
             }
         }
@@ -190,18 +218,18 @@ std::string packs_make_index(const std::wstring& path, const std::atomic<bool>& 
     std::vector<std::thread> threads;
     for (int i = 0; i < 6; i++) threads.emplace_back(read);
     for (auto& t : threads) t.join();
-    if (failed) return offline;
-    json files = json::object(), addresses = json::array();
+    if (failed || cancel) return false;
+    index = {{}, {}, latest.revision, latest.program};
     for (size_t i = 0; i < packs.size(); i++) {
-        addresses.push_back(packs[i]["url"]);
-        for (json& e : lists[i]) files[e[0].get<std::string>()] = e[1];  // a later pack replaces files of an earlier one
+        index.urls.push_back(packs[i].url);
+        for (PackFile& f : lists[i])  // a later pack replaces files of an earlier one
+            if (std::string to = destination(f.name); !to.empty()) index.files[lower(to)] = f;
     }
-    json index = {{"urls", addresses}, {"files", files}, {"revision", latest["revision"]}};
-    return write_file_atomic(path, index.dump()) ? "" : "The data folder cannot be written.";
+    return !index.files.empty();
 }
 
 // Unpacks and checks one file. `raw` starts with its local header.
-static bool store(const Entry& e, std::string_view raw, const std::wstring& to) {
+static bool store(const PackFile& e, std::string_view raw, const std::wstring& to) {
     if (raw.size() < 30) return false;
     size_t data = 30 + *(u16*)&raw[26] + *(u16*)&raw[28];
     if (raw.size() < data + e.packed) return false;
@@ -215,89 +243,103 @@ static bool store(const Entry& e, std::string_view raw, const std::wstring& to) 
 }
 
 // The local header repeats the name and may have another extra field than the directory.
-static u64 end_of(const Entry& e) { return e.offset + 30 + e.name.size() + 64 + e.packed; }
+static u64 end_of(const PackFile& e) { return e.offset + 30 + e.name.size() + 64 + e.packed; }
+
+// ---- files that are missing
+
+static PackIndex known;                    // the files that packs_fetch may give
+static std::vector<std::wstring> folders;  // that have them; none: from the web
+
+static constexpr char kOffline[] = "The list of files cannot be downloaded. Is this PC online?";
+
+std::string packs_use_index(const std::wstring& path) {
+    Published latest;
+    if (!packs_read_index(path, known) && (!packs_look(latest, kNeverCancelled, false) || !packs_make_index(latest, known, kNeverCancelled))) return kOffline;
+    if (!file_exists(path) && !packs_write_index(path, known)) return "The list of files cannot be written.";
+    installed = {known.revision, known.program};
+    return {};
+}
+
+void packs_use_folders(const std::wstring& index, std::vector<std::wstring> from) {
+    if (!packs_read_index(index, known)) die("%s cannot be read", narrow(index).c_str());
+    folders = std::move(from);
+    installed = {known.revision, known.program};
+}
+
+void packs_before_writing(const std::wstring& path) {
+    if (folders.empty()) return;
+    std::string data;
+    if (read_file(path, data)) write_file_atomic(path, data);  // a file of its own
+}
 
 bool packs_fetch(const char* guest) {
-    if (entries.empty() || strncmp(guest, kGuestFiles.c_str(), kGuestFiles.size())) return false;
+    if (known.files.empty() || strncmp(guest, kGuestFiles.c_str(), kGuestFiles.size())) return false;
     std::string rest = guest + kGuestFiles.size(), name;
     for (char c : rest) if (c != '/' || (!name.empty() && name.back() != '/')) name += c;
-    auto i = entries.find(lower(name));
-    if (i == entries.end()) return false;
+    auto i = known.files.find(lower(name));
+    if (i == known.files.end()) return false;
     static std::mutex lock;
     std::lock_guard l(lock);
     std::wstring to = host_path(guest);
     if (file_exists(to)) return true;
+    const PackFile& e = i->second;
+    for (const std::wstring& folder : folders) {
+        std::wstring from = folder + packs_place(e);
+        if (!file_exists(from)) continue;
+        make_parents(to);
+        return CreateHardLinkW(to.c_str(), from.c_str(), nullptr) || CopyFileW(from.c_str(), to.c_str(), TRUE);  // exFAT has no links
+    }
+    if (!folders.empty()) return false;
     double t = seconds();
-    const Entry& e = i->second;
     std::string raw;
-    bool ok = http_get(urls[e.pack], e.offset, end_of(e), raw) && store(e, raw, to);
+    bool ok = http_get(known.urls[(size_t)e.pack], e.offset, end_of(e), raw, kNeverCancelled) && store(e, raw, to);
     logf("%s %s (%d KB, %.1f s)", ok ? "fetched" : "CANNOT FETCH", e.name.c_str(), (int)(e.size / 1024), seconds() - t);
     return ok;
 }
 
-// ---- first start
+// ---- downloads
 
-static std::wstring complete_mark() { return data_dir + L"\\installed.txt"; }
-static std::wstring library_file() { return data_dir + L"\\libgame.so"; }
-
-bool packs_installed() { return file_exists(complete_mark()) && file_exists(library_file()); }
-
-static bool intact(const Entry& e, const std::wstring& path) {
+static bool intact(const PackFile& e, const std::wstring& path) {
     WIN32_FILE_ATTRIBUTE_DATA d;
     if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &d) || ((u64)d.nFileSizeHigh << 32 | d.nFileSizeLow) != e.size) return false;
     std::string body;
     return read_file(path, body) && crc32(0, (Bytef*)body.data(), (uInt)body.size()) == e.crc;
 }
 
-static bool install_library(Installation& state) {
-    if (file_exists(library_file())) return true;
+bool packs_download_program(Installation& state, const GameProgram& program, const std::wstring& library) {
+    if (file_exists(library)) return true;
     state.say("Downloading the game program");
     std::string apk;
-    if (!http_get(kApp, 0, 0, apk, state.cancel)) {
+    if (!http_get(program.url, 0, 0, apk, state.cancel)) {
         if (!state.cancel) state.error = "The game program cannot be downloaded.";
         return false;
     }
     auto directory = zip_directory(apk);
     auto lib = directory.find("lib/arm64-v8a/libgame.so");
     std::string so;
-    if (sha256(apk) != kAppSha256 || lib == directory.end() ||
-        !(lib->second.method ? inflate_raw(zip_packed(apk, lib->second), so, lib->second.size) : (so = zip_packed(apk, lib->second), true)) || !write_file_atomic(library_file(), so)) {
+    if (sha256(apk) != program.sha256 || lib == directory.end() ||
+        !(lib->second.method ? inflate_raw(zip_packed(apk, lib->second), so, lib->second.size) : (so = zip_packed(apk, lib->second), true)) || !write_file_atomic(library, so)) {
         state.error = "The game program is damaged.";
         return false;
     }
     return true;
 }
 
-bool packs_install(Installation& state) {
-    std::wstring index = data_dir + L"\\packs.json";
-    make_parents(index);
-    if (!packs_load_index(index)) {
-        state.say("Reading the list of files");
-        std::string error = packs_make_index(index, state.cancel);
-        if (!error.empty() || !packs_load_index(index)) {
-            if (!state.cancel) state.error = error;
-            return false;
-        }
-    }
-    if (!install_library(state)) return false;
-
+bool packs_download(Installation& state, const PackIndex& index, std::vector<const PackFile*> order, const std::wstring& folder, const std::wstring& journal) {
     // Files that lie next to each other in a pack come in one request.
-    struct Batch { std::vector<const Entry*> files; u64 from, to; };
-    std::vector<const Entry*> order;
-    for (auto& [path, e] : entries) order.push_back(&e), state.total += e.size;
+    struct Batch { std::vector<const PackFile*> files; u64 from, to; };
+    for (auto* e : order) state.total += e->size;
     std::sort(order.begin(), order.end(), [](auto* a, auto* b) { return std::pair(a->pack, a->offset) < std::pair(b->pack, b->offset); });
-    std::wstring files = data_dir + L"\\files\\";
-    auto place = [&](const Entry& e) { std::wstring p = files + wide(destination(e.name)); std::replace(p.begin(), p.end(), L'/', L'\\'); return p; };
+    auto place = [&](const PackFile& e) { return folder + packs_place(e); };
 
     // What an earlier try has finished and checked.
-    std::wstring journal = data_dir + L"\\installing.txt";
     std::set<std::string> known;
     std::string text;
     if (read_file(journal, text))
         for (const std::string& line : lines_of(text)) known.insert(line);
     FILE* log = _wfopen(journal.c_str(), L"ab");
     std::mutex log_lock;
-    auto finished = [&](const Entry& e) {
+    auto finished = [&](const PackFile& e) {
         std::lock_guard l(log_lock);
         if (log) fprintf(log, "%s\n", e.name.c_str()), fflush(log);
         state.done += e.size;
@@ -306,7 +348,7 @@ bool packs_install(Installation& state) {
     state.say("Checking files");
     std::vector<Batch> batches;
     u64 missing = 0;
-    for (const Entry* e : order) {
+    for (const PackFile* e : order) {
         if (state.cancel) break;
         if (known.contains(e->name) && file_exists(place(*e))) { state.done += e->size; continue; }
         if (intact(*e, place(*e))) { finished(*e); continue; }
@@ -319,7 +361,7 @@ bool packs_install(Installation& state) {
     ULARGE_INTEGER free{};
     GetDiskFreeSpaceExW(data_dir.c_str(), &free, nullptr, nullptr);
     if (!state.cancel && free.QuadPart < missing + (1ull << 30)) {
-        state.error = "There is not enough space: " + std::to_string((missing >> 30) + 2) + " GB are needed in " + narrow(data_dir) + ".";
+        state.error = "There is not enough space: " + std::to_string((missing >> 30) + 2) + " GB are needed in " + narrow(plain_path(data_dir)) + ".";
         state.cancel = true;
     }
 
@@ -330,10 +372,10 @@ bool packs_install(Installation& state) {
         for (size_t i; !state.cancel && (i = next++) < batches.size();) {
             const Batch& b = batches[i];
             state.say(b.files[0]->name);
-            std::vector<const Entry*> left = b.files;
+            std::vector<const PackFile*> left = b.files;
             for (int attempt = 0; attempt < 5 && !left.empty() && pause(attempt, state.cancel); attempt++) {
                 std::string raw;
-                http_get(urls[b.files[0]->pack], b.from, b.to, [&](const char* p, size_t n) {
+                http_get(index.urls[(size_t)b.files[0]->pack], b.from, b.to, [&](const char* p, size_t n) {
                     raw.append(p, n);
                     state.loaded += n;
                     while (!left.empty() && raw.size() + b.from >= end_of(*left[0])) {
@@ -356,7 +398,51 @@ bool packs_install(Installation& state) {
     for (auto& t : threads) t.join();
     if (log) fclose(log);
     if (state.cancel) return false;
-    if (!write_file_atomic(complete_mark(), std::to_string(entries.size()) + " files\n")) return false;
     DeleteFileW(journal.c_str());
     return true;
+}
+
+// ---- the installed game
+
+static std::wstring index_file() { return data_dir + L"\\packs.json"; }
+static std::wstring library_file() { return data_dir + L"\\libgame.so"; }
+static std::wstring complete_mark() { return data_dir + L"\\installed.txt"; }  // what is installed, when that is complete
+
+bool packs_note_installed() {
+    PackIndex index;
+    if (!packs_read_index(index_file(), index)) return false;
+    installed = {index.revision, index.program};
+    return write_file_atomic(complete_mark(), json{{"revision", index.revision}, {"app", as_json(index.program)}}.dump());
+}
+
+bool packs_installed() {
+    std::string text;
+    if (!file_exists(library_file()) || !read_file(complete_mark(), text)) return false;
+    try {
+        json j = json::parse(text);
+        installed = {j.at("revision"), program_from(j.at("app"))};
+        return true;
+    } catch (json::exception&) { return packs_note_installed(); }  // it held only the number of files before
+}
+
+bool packs_install(Installation& state) {
+    make_parents(index_file());
+    PackIndex index;
+    if (!packs_read_index(index_file(), index)) {
+        state.say("Reading the list of files");
+        Published latest;
+        if (!packs_look(latest, state.cancel, false) || !packs_make_index(latest, index, state.cancel)) {
+            if (!state.cancel) state.error = kOffline;
+            return false;
+        }
+        if (latest.oldest_program <= kTested.code) index.program = kTested;
+        if (!packs_write_index(index_file(), index)) {
+            state.error = "The data folder cannot be written.";
+            return false;
+        }
+    }
+    std::vector<const PackFile*> files;
+    for (auto& [path, f] : index.files) files.push_back(&f);
+    return packs_download_program(state, index.program, library_file()) &&
+           packs_download(state, index, files, data_dir + L"\\files\\", data_dir + L"\\installing.txt") && packs_note_installed();
 }

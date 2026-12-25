@@ -11,8 +11,9 @@ void request_quit();
 [[noreturn]] void quit_with_error();  // a test failed
 void set_clipboard(const std::string& s);
 void lock_data_folder();  // ends this program when another one uses data_dir
-void restart_program();  // ends the game and starts it again, for another save slot
+void restart_program(const std::wstring& more = L" --no-update");  // ends the game and starts it again: for another save slot, or to update
 struct HWND__* main_window();
+void put_on_phone(struct HWND__* dialog);  // on the screen that the phone shows, if it is for one
 void show_message(const std::string& title, const std::string& text);
 extern int screen_width, screen_height;  // what the game believes the screen is
 extern bool headless;                    // test mode: no dialogs

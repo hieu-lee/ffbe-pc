@@ -219,6 +219,9 @@ void load_game(const std::string& path);
 void run_constructors(const Module& m);
 u64 symbol(const Module& m, const char* name);  // 0 when missing
 u64 game_symbol(const char* name);
+void check_game();  // ends the program when the library is not one that we know the inside of
+u64 known_function(const char* name, u64 code);  // 0 when its code has another hash
+u64 moved_function(u64 last_place, u64 starts_with, size_t size, u64 code);  // the one with this code, wherever it is now; or 0
 std::string describe(u64 address);  // "function+0x12"
 
 void kernel_call(Cpu& c);  // a system call without the C library: number in x8, result or -errno in x0

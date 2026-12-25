@@ -41,7 +41,7 @@ target_include_directories(mimalloc PUBLIC ${DEPS}/mimalloc-2.2.4/include)
 target_compile_definitions(mimalloc PRIVATE MI_STATIC_LIB _WIN32_WINNT=0x0A00 MI_WIN_USE_FIXED_TLS=1)  # see heap.cpp
 target_compile_options(mimalloc PRIVATE -O2 -w)
 
-add_executable(exvius src/main.cpp src/host.cpp src/packs.cpp src/cpu.cpp src/elf.cpp src/libc.cpp src/stdio.cpp src/threads.cpp src/android.cpp
+add_executable(exvius src/main.cpp src/host.cpp src/packs.cpp src/update.cpp src/cpu.cpp src/elf.cpp src/libc.cpp src/stdio.cpp src/threads.cpp src/android.cpp
   src/jni.cpp src/java.cpp src/local.cpp src/prefs.cpp src/saves.cpp src/settings.cpp src/web.cpp src/phone.cpp src/zip.cpp src/text.cpp src/gl.cpp src/gl_queue.cpp src/gl_state.cpp src/gl_programs.cpp src/audio.cpp src/control.cpp src/profile.cpp src/heap.cpp src/translations.cpp src/faster.cpp src/archive.cpp src/lists.cpp src/png.cpp src/particles.cpp src/frost.cpp src/selftest.cpp src/exvius.rc)
 set(D ${DEPS}/dynarmic CACHE PATH "")
 set(DB ${DEPS}/dyn-win CACHE PATH "")

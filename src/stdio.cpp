@@ -239,6 +239,7 @@ int guest_open(const char* path, int flags) {
     }
     std::wstring w = host_path(path);
     if (w.empty()) return fail(kENOENT);
+    if (flags & 3) packs_before_writing(w);
     HANDLE h = open_handle(w, flags);
     if (h == INVALID_HANDLE_VALUE && (flags & 3) == 0 && packs_fetch(path)) h = open_handle(w, flags);
     trace(flags & 3 ? "open for writing" : "open", path, h == INVALID_HANDLE_VALUE ? -1 : 0);
