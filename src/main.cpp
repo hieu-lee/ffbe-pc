@@ -438,6 +438,10 @@ int main(int argc, char** argv) {
         else if (a == "--index") index = wide(next());
         else if (a == "--shot") shot = wide(next());
         else if (a == "--seconds") run_for = atof(next().c_str());
+        else if (a == "--proxy") {
+            if (!packs_set_proxy(next())) die("--proxy needs the address of an HTTP proxy, for example http://user:password@host:8080");
+        }
+        else if (a == "--no-picture") gl_no_picture = true;
         else if (a == "--phone") want_phone(find_phone_screen(i + 1 < args.size() && args[i + 1][0] != '-' ? wide(next()) : L""));
         else if (a == "--window") sscanf(next().c_str(), "%dx%d", &width, &height);
         else if (a == "--after") wait_for_process((DWORD)atoi(next().c_str())), restarted = true;
@@ -524,7 +528,7 @@ int main(int argc, char** argv) {
         call_native("org/cocos2dx/lib/Cocos2dxRenderer", "nativeRender");
         frames++;
         control_frame();
-        if (!shot.empty() && seconds() > run_for) {
+        if (!shot.empty() && seconds() > run_for && gl_has_picture()) {
             save_png(shot);
             if (log_level < 3) log_all_guest_threads();
             break;

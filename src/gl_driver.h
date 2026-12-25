@@ -1,6 +1,7 @@
 // The functions of OpenGL ES that the game uses: `real` ones, for the OpenGL thread, and `driver` ones, for the
 // game thread, which do the same there later.
 #pragma once
+#include <string>
 #include <type_traits>
 
 #include "gl_queue.h"
@@ -47,6 +48,10 @@ template <void(GL_APIENTRY** F)(int, const GLuint*)> struct GlCall<F> {
         gl_do_with(names, (size_t)n * 4, [=](const void* copy) { (*F)(n, (const GLuint*)copy); });
     }
 };
+
+// Of a shader. Everything here is written for OpenGL ES 2; a desktop driver has to be told.
+void gl_shader_source(GLuint shader, const std::string& text);
+extern bool desktop_gl;  // there is only OpenGL, not ES (Wine)
 
 namespace driver {
 #define X(name) constexpr auto name = GlCall<&real::name>::call;

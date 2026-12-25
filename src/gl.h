@@ -13,6 +13,9 @@ struct View {
 };
 extern View view;
 void gl_set_window(int width, int height, bool turned = false);
+extern bool gl_no_picture;  // draw on the screen only when somebody wants to see it, for a PC without a graphics chip
+bool gl_has_picture();      // is this frame drawn? If not, the next one is
+bool gl_draws();            // do drawing commands count now?
 void gl_begin_frame();
 void gl_turn();  // the end of a frame: puts the picture into the window when it is turned
 SDL_FPoint gl_place(int x, int y);  // the point of the game's screen at a pixel of the window, counted from the top

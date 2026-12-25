@@ -42,7 +42,17 @@ void gl_set_window(int width, int height, bool turned) {
     }
 }
 
+bool gl_no_picture;
+static bool drawn = true, wanted;
+bool gl_has_picture() {
+    wanted = !drawn;
+    return drawn;
+}
+bool gl_draws() { return drawn || framebuffer; }  // the game may keep what it draws into a texture
+
 void gl_begin_frame() {
+    drawn = !gl_no_picture || wanted;
+    wanted = false;
     if (!view.x && !view.y) return;
     // The bars beside the picture.
     bool cut = gl_enabled(GL_SCISSOR_TEST);
@@ -72,10 +82,17 @@ SDL_FPoint gl_window_place(float x, float y) {
     return {(float)r.x + y * (float)r.w / (float)screen_height, (float)(r.y + r.h) - x * (float)r.h / (float)screen_width};
 }
 
+bool desktop_gl;
+void gl_shader_source(GLuint shader, const std::string& text) {
+    std::string all = (desktop_gl ? "#version 100\n" : "") + text;
+    const char* p = all.c_str();
+    real::glShaderSource(shader, 1, &p, nullptr);
+}
+
 static GLuint turning_program() {
     auto part = [](u32 kind, const char* text) {
         GLuint s = real::glCreateShader(kind);
-        real::glShaderSource(s, 1, &text, nullptr);
+        gl_shader_source(s, text);
         real::glCompileShader(s);
         return s;
     };
@@ -336,6 +353,8 @@ static void init_textures() {
 void init_gl() {
     auto find = +[](const char* name) {
         void* f = SDL_GL_GetProcAddress(name);
+        std::string_view plain = name;
+        if (!f && plain.ends_with("OES")) f = SDL_GL_GetProcAddress(std::string(plain.substr(0, plain.size() - 3)).c_str());  // OpenGL has these without the ending
         if (!f) logf("the OpenGL driver has no %s", name);
         return f;
     };
@@ -344,6 +363,8 @@ void init_gl() {
     bind(#name, driver::name);
     GL_FUNCTIONS(X)
 #undef X
+    desktop_gl = !std::string_view((const char*)real::glGetString(GL_VERSION)).starts_with("OpenGL ES");
+    if (desktop_gl) real::glEnable(0x8642 /* PROGRAM_POINT_SIZE */);  // always so in OpenGL ES
     make_own_screen();
     init_uniforms();
     init_framebuffers();

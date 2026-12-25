@@ -204,9 +204,11 @@ void init_gl_state() {
         array->attributes[i & 15] = {array->attributes[i & 15].enabled, size, (int)type, normalized != 0, stride, values[GL_ARRAY_BUFFER_BINDING], pointer};
     });
     bind("glDrawArrays", +[](u32 mode, int first, int count) {
+        if (!gl_draws()) return;
         if (!draw_from_memory(mode, first, count, 0, nullptr)) driver::glDrawArrays(mode, first, count);
     });
     bind("glDrawElements", +[](u32 mode, int count, u32 type, const void* indices) {
+        if (!gl_draws()) return;
         if (draw_from_memory(mode, 0, count, (int)type, indices)) return;
         if (array->elements) gl_do([=] { real::glDrawElements(mode, count, type, indices); });
         else gl_do_with(indices, (size_t)count * size_of((int)type), [=](const void* copy) { real::glDrawElements(mode, count, type, copy); });

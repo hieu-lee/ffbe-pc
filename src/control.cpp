@@ -268,6 +268,7 @@ static Result run(const std::vector<std::string>& w) {
     if (c == "sleep") return elapsed < number(1, 1) ? kAgain : kDone;
     if (c == "screen") { reply += screen_text(); return kDone; }
     if (c == "pictures") { reply += describe_items(Reader(true).items); return kDone; }
+    if (c == "shot" && w.size() > 1 && !gl_has_picture()) return kAgain;
     if (c == "shot" && w.size() > 1) return save_png(w[1].find(':') == w[1].npos ? program_dir + L"\\" + wide(w[1]) : wide(w[1])) ? kDone : kFailed;
     if (c == "type" && w.size() > 1) { type_text(w[1]); return kDone; }
     if (c == "units" && w.size() > 1) {  // the keys 1 to 6, pressed together
@@ -351,6 +352,7 @@ void control_frame() {
         for (const std::string& line : lines_of(text)) waiting.push_back(line);
         if (waiting.empty()) waiting.push_back("#");
     }
+    static bool broken;  // a script failed; its last command is the picture of that
     while (!waiting.empty()) {
         std::vector<std::string> w = words(waiting.front());
         if (!w.empty() && w[0][0] != '#') {
@@ -361,20 +363,20 @@ void control_frame() {
                 std::string line = waiting.front();
                 logf("control: FAILED %s\n%s", line.c_str(), screen_text().c_str());
                 reply += "FAILED " + line + "\n";
-                if (scripted) {
-                    save_png(program_dir + L"\\failed.png");
-                    quit_with_error();
-                }
                 waiting.clear();
                 begun = false;
                 started = 0;
-                break;
+                if (!scripted || broken) break;
+                broken = true;
+                waiting.push_back("shot failed.png");
+                continue;
             }
         }
         waiting.pop_front();
         begun = false;
         started = 0;
     }
+    if (broken) quit_with_error();
     if (scripted) request_quit();
     else if (!folder.empty()) answer();
 }

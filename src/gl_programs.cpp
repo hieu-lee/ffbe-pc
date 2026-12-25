@@ -55,8 +55,7 @@ static void link(u32 name, const Program& p) {
         binaries.erase(known);
     }
     for (auto& s : p.shaders) {
-        const char* text = s.source.c_str();
-        real::glShaderSource(s.name, 1, &text, nullptr);
+        gl_shader_source(s.name, s.source);
         real::glCompileShader(s.name);
     }
     real::glLinkProgram(name);
@@ -155,7 +154,7 @@ template <class F> static u32 take(std::vector<u32>& spare, F make) {
 
 void init_gl_programs(void* (*find)(const char*)) {
     int formats = 0;
-    if (strstr((const char*)real::glGetString(GL_EXTENSIONS), "GL_OES_get_program_binary")) real::glGetIntegerv(kBinaryFormats, &formats);
+    if (strstr((const char*)real::glGetString(GL_EXTENSIONS), desktop_gl ? "GL_ARB_get_program_binary" : "GL_OES_get_program_binary")) real::glGetIntegerv(kBinaryFormats, &formats);
     if (formats) {
         get_program_binary = (decltype(get_program_binary))find("glGetProgramBinaryOES");
         program_binary = (decltype(program_binary))find("glProgramBinaryOES");

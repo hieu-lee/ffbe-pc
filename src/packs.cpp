@@ -25,9 +25,50 @@ static const char kApp[] = "https://github.com/Elvlin/exvius-offline/releases/do
 static const char kAppSha256[] = "ecbe659322217f355ceb9417ba373626e68cdc31f894d670830f15a181ad8a09";
 static constexpr int kAppVersionCode = 9147;
 
+static struct { std::wstring address, user, password, header; } proxy;
+
+bool packs_set_proxy(std::string url) {
+    if (url.starts_with("http://")) url = url.substr(7);
+    if (url.ends_with("/")) url.pop_back();
+    size_t at = url.rfind('@');
+    std::string address = url.substr(at + 1), who = at == url.npos ? "" : url.substr(0, at);
+    if (address.empty() || url.find("://") != url.npos) return false;
+    auto plain = [](std::string s) {  // %40 is @
+        for (size_t i = 0; (i = s.find('%', i)) != s.npos; i++)
+            if (i + 2 < s.size() && isxdigit((u8)s[i + 1]) && isxdigit((u8)s[i + 2])) s.replace(i, 3, 1, (char)std::stoi(s.substr(i + 1, 2), nullptr, 16));
+        return s;
+    };
+    size_t colon = std::min(who.find(':'), who.size());
+    std::string user = plain(who.substr(0, colon)), password = plain(who.substr(std::min(colon + 1, who.size())));
+    proxy = {wide(address), wide(user), wide(password), user.empty() ? L"" : L"Proxy-Authorization: Basic " + wide(base64_encode(user + ":" + password))};
+    return true;
+}
+
+static HINTERNET open_session() {
+    const char* from_outside = getenv("HTTPS_PROXY");
+    if (proxy.address.empty() && from_outside && *from_outside && !packs_set_proxy(from_outside)) logf("HTTPS_PROXY is not the address of an HTTP proxy");
+    logf("downloads through %s", proxy.address.empty() ? "the proxy of Windows, if any" : narrow(proxy.address).c_str());
+    return proxy.address.empty() ? WinHttpOpen(L"Mozilla/5.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0)
+                                 : WinHttpOpen(L"Mozilla/5.0", WINHTTP_ACCESS_TYPE_NAMED_PROXY, proxy.address.c_str(), nullptr, 0);
+}
+
+// Wine 11 uses an open connection through a proxy for other servers, too, and does not answer when the proxy asks for
+// a password. So each request gets a connection of its own, and the password is among its headers until the proxy has it.
+static void help_wine(HINTERNET request) {
+    static const bool wine = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version");
+    if (!wine) return;
+    DWORD off = WINHTTP_DISABLE_KEEP_ALIVE;
+    WinHttpSetOption(request, WINHTTP_OPTION_DISABLE_FEATURE, &off, sizeof off);
+    if (proxy.header.empty()) return;
+    WinHttpSetStatusCallback(request, +[](HINTERNET r, DWORD_PTR, DWORD status, void*, DWORD) {
+        if (status == WINHTTP_CALLBACK_STATUS_CONNECTING_TO_SERVER) WinHttpAddRequestHeaders(r, proxy.header.c_str(), (DWORD)-1, WINHTTP_ADDREQ_FLAG_ADD);
+        else WinHttpAddRequestHeaders(r, L"Proxy-Authorization:", (DWORD)-1, WINHTTP_ADDREQ_FLAG_REPLACE);
+    }, WINHTTP_CALLBACK_FLAG_CONNECT_TO_SERVER, 0);
+}
+
 // GET of a file, or of the bytes [from, to] of it. `part` gets the data as it arrives and may stop the transfer.
 static bool http_get(const std::string& url, u64 from, u64 to, const std::function<bool(const char*, size_t)>& part) {
-    static HINTERNET session = WinHttpOpen(L"Mozilla/5.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0);
+    static HINTERNET session = open_session();
     std::wstring w = wide(url);
     URL_COMPONENTS u{};
     u.dwStructSize = sizeof u;
@@ -36,10 +77,19 @@ static bool http_get(const std::string& url, u64 from, u64 to, const std::functi
     std::wstring host(u.lpszHostName, u.dwHostNameLength), path(u.lpszUrlPath, u.dwUrlPathLength + u.dwExtraInfoLength);
     HINTERNET c = WinHttpConnect(session, host.c_str(), u.nPort, 0);
     HINTERNET r = WinHttpOpenRequest(c, L"GET", path.c_str(), nullptr, nullptr, nullptr, WINHTTP_FLAG_SECURE);
-    std::wstring range = to ? L"Range: bytes=" + std::to_wstring(from) + L"-" + std::to_wstring(to) : L"";
+    if (to) WinHttpAddRequestHeaders(r, (L"Range: bytes=" + std::to_wstring(from) + L"-" + std::to_wstring(to)).c_str(), (DWORD)-1, WINHTTP_ADDREQ_FLAG_ADD);
+    help_wine(r);
     DWORD status = 0, n = sizeof status;
-    bool ok = WinHttpSendRequest(r, to ? range.c_str() : nullptr, to ? (DWORD)-1 : 0, nullptr, 0, 0, 0) && WinHttpReceiveResponse(r, nullptr) &&
-              WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &status, &n, nullptr) && status == (to ? 206 : 200);
+    bool ok;
+    for (int passwords = 0;; passwords++) {
+        ok = WinHttpSendRequest(r, nullptr, 0, nullptr, 0, 0, 0) && WinHttpReceiveResponse(r, nullptr) &&
+             WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &status, &n, nullptr);
+        // The proxy asks again for the server that GitHub sends us to.
+        if (!ok || status != HTTP_STATUS_PROXY_AUTH_REQ || proxy.user.empty() || passwords == 2) break;
+        WinHttpSetCredentials(r, WINHTTP_AUTH_TARGET_PROXY, WINHTTP_AUTH_SCHEME_BASIC, proxy.user.c_str(), proxy.password.c_str(), nullptr);
+    }
+    if (!ok) logf("no answer from %s: error %u", narrow(host).c_str(), (unsigned)GetLastError());
+    else if (status != (to ? 206 : 200)) ok = false, logf("%s answers %u", narrow(host).c_str(), (unsigned)status);
     u64 got = 0;
     std::vector<char> b(256 << 10);
     while (ok) {

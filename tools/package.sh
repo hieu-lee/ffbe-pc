@@ -39,7 +39,8 @@ F1         settings: full screen, sound, frame limit, data folder
 F11        full screen
 Ctrl+V     paste into a text field
 
-To play on a phone, see "Play on a phone" at https://github.com/hieu-lee/ffbe-pc
+Behind a proxy: Exvius.exe --proxy http://user:password@host:8080, or set HTTPS_PROXY.
+To play on Linux or on a phone, see "Linux" and "Play on a phone" at https://github.com/hieu-lee/ffbe-pc
 
 Saves are in data\files\exvius\state, older versions in data\backups. "Manage save" on the title screen
 exports and imports saves; the files are the same as those of the Android version.

@@ -11,13 +11,25 @@ The game server is part of the library, so nothing uses the network.
 2. Start `Exvius.exe`. The first start downloads the game data once, 17.4 GB; it can be stopped and goes on later.
 3. After that the game needs no internet.
 
-It needs Windows 10 or 11 (64 bit), a graphics chip with OpenGL ES 2 or OpenGL, and about 20 GB of free space. Windows may warn about
+It needs Windows 10 or 11 (64 bit), a graphics chip with OpenGL ES 2 or OpenGL 4.1, and about 20 GB of free space. Windows may warn about
 an unknown publisher, because the program is not signed. Saves are in `data\files\exvius\state`, older versions in `data\backups`;
 "Manage saves" on the title screen exports and imports the same files as the Android version.
 The keys 1 to 6 tap the six units of a battle (1 2 above, 3 4 in the middle, 5 6 below), also several at once, for chains.
 F1 opens the settings, F11 is full screen, Escape is the back button of the phone. [PERF.md](PERF.md) has the speed on a small laptop.
 [ffbe-cli](https://github.com/hieu-lee/ffbe-cli) lets a program play: it reads the screen as text and sends touches (`take_touch` in
 `src/main.cpp`).
+
+Behind a proxy, start it with `--proxy http://user:password@host:8080` or set `HTTPS_PROXY`; otherwise it uses the proxy of the Windows
+settings. A proxy that opens the encryption needs its certificate among the trusted roots of Windows.
+
+## Linux
+
+It runs in Wine 11: `wine Exvius.exe`. The proxy is given as above, and a certificate that the Linux system trusts is trusted here, too.
+(Wine 10 forgets certificates that were added only to its own store.) Any driver with OpenGL 4.1 does, also Mesa's llvmpipe on a server
+without a graphics chip, with Xvfb as the screen. There the drawing is most of the work: on a laptop a battle took six threads for 38
+frames per second. For a program that plays by text, `--hidden --no-picture` leaves the drawing out: 60 frames per second with half a
+thread. It can still ask for a picture: with `--control FOLDER`, the line `shot C:\picture.png` in `FOLDER\cmd.txt` (`tools/play.sh`
+shows how to write it) makes the game draw one frame.
 
 ## Play on a phone
 
@@ -51,7 +63,7 @@ repository nor the release holds the APK or its data. Both are downloaded from t
 | `src/libc.cpp`, `stdio.cpp`, `threads.cpp` | bionic: memory, text, numbers, time, files, threads, futex, raw system calls |
 | `src/math/`, `phonemath` in CMake | the math functions of the phone's C library, so that results match |
 | `src/jni.cpp`, `java.cpp`, `local.cpp`, `prefs.cpp` | JNI table, Java classes of the app, local server and files, SharedPreferences |
-| `src/gl.cpp`, `gl_state.cpp`, `gl_programs.cpp`, `gl_queue.cpp`, `gl_driver.h` | OpenGL ES: runs in a thread of its own, state and shader programs that the game asks for are kept |
+| `src/gl.cpp`, `gl_state.cpp`, `gl_programs.cpp`, `gl_queue.cpp`, `gl_driver.h` | OpenGL ES, or OpenGL where there is only that: runs in a thread of its own, state and shader programs that the game asks for are kept |
 | `src/android.cpp`, `audio.cpp`, `text.cpp` | assets and log, sound mixer, text pictures with Android's layout |
 | `src/saves.cpp`, `zip.cpp` | save slots, export and import, backups |
 | `src/web.cpp` | web pages of the game in Microsoft Edge WebView2, outside links, bug report |

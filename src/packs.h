@@ -20,5 +20,6 @@ struct Installation {
     void say(const std::string& s) { std::lock_guard l(lock); doing = s; }
     std::string saying() { std::lock_guard l(lock); return doing; }
 };
+bool packs_set_proxy(std::string url);  // [http://][user:password@]host[:port]; without it HTTPS_PROXY counts, then Windows
 bool packs_installed();                 // everything was loaded and checked once
 bool packs_install(Installation& i);    // continues where the last try ended; false when cancelled or failed
