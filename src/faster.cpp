@@ -5,10 +5,14 @@
 #include <algorithm>
 #include <charconv>
 #include <cstring>
+#include <json.hpp>
 #include <limits>
+#include <mutex>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
+#include "android.h"
 #include "guest.h"
 #include "host.h"
 #include "libc.h"
@@ -631,6 +635,33 @@ static void write_server_string(const String* from, String* to) {
     to->append(out);
 }
 
+// Splits the lists of the tables, like 22:1500000152:2, 20:1209001390:100 for what a recipe costs. The server reads the
+// numbers without room for a space, and some rows have one, so that recipe failed. So this one also cuts the space around a number.
+static std::string_view without_space(std::string_view s) {
+    static constexpr char kSpace[] = " \t\n\r";
+    size_t from = s.find_first_not_of(kSpace);
+    return from == s.npos ? s.substr(0, 0) : s.substr(from, s.find_last_not_of(kSpace) + 1 - from);
+}
+enum { kKeepLast, kDropLast, kTrim };  // an empty part at the end counts, does not count, all parts are trimmed and empty ones do not count
+static void split_text(Cpu& c) {
+    std::string_view s = ((String*)c.r[0])->view();
+    char separator = (char)c.r[1];
+    int how = (int)c.r[2];
+    std::vector<std::string_view> parts;
+    for (size_t at = 0; at < s.size() || (at == s.size() && how == kKeepLast);) {
+        size_t end = std::min(s.find(separator, at), s.size());
+        std::string_view part = s.substr(at, end - at), inner = without_space(part);
+        bool number = !inner.empty() && std::all_of(inner.begin(), inner.end(), [](char x) { return (u8)(x - '0') < 10; });
+        if (how != kTrim || !inner.empty()) parts.push_back(how == kTrim || number ? inner : part);
+        if (end == s.size()) break;
+        at = end + 1;
+    }
+    auto& to = *(ServerList<String>*)c.r[8];
+    to.begin = to.end = parts.empty() ? nullptr : (String*)mi_malloc(parts.size() * sizeof(String));
+    for (auto part : parts) (to.end++)->set(part);
+    to.limit = to.end;
+}
+
 // bool ResponseData::parse(const std::string&): a table or a part of a reply, one JSON value in each line
 static void parse_response(Cpu& c) {
     u64 self = c.r[0], functions = *(u64*)self;
@@ -735,6 +766,7 @@ const std::vector<Faster>& faster_functions() {
         {"@3f14764 copy_values", bind("copy_values", copy_values), 0x2207213e7bfec511, 352, 0xf9000bfba9ba7bfd},
         {"@3f148c4 copy_members", bind("copy_members", copy_members), 0xcc3680b0f686f162, 584, 0xf9000bfba9ba7bfd},
         {"@3f13b94 destroy_value", bind("destroy_value", destroy_server_value), 0x9d1eb1a83c761978, 168, 0xa9024ff4a9bd7bfd},
+        {"@4080ca4 split_text", bind_raw("split_text", split_text), 0x3f1eb0aaa1b9b6cf, 816, 0xa9057bfdd102c3ff},
         {"@403546c paint_frost", bind("paint_frost", paint_frost), 0xec324c24903ef8d4, 1712, 0x2f00e401d10443ff, true},
         {"criCpkTocInfo_GetFileInfoLinearSearch", find_file_in_archive(), 0xd18adb291385efaa},
         {"criCpkTocInfo_GetFileInfoBinarySearch", find_file_in_archive(), 0xca92ef7b653fdd03},  // the same, for sorted ones
@@ -801,6 +833,45 @@ static void make_name_beside_portrait(u64 manager, u64 unit, int layer, float x,
     guest_call(make_name, manager, unit, layer, old->first, y);
 }
 
+// Some monsters of the events that the offline project made again are in no table of names, and the game shows the key of
+// the text. Their battles have the names: rows with a monster (xqartN26) and its name (G4L0YIB2).
+std::string monster_name(const std::string& monster) {
+    static const std::unordered_map<std::string, std::string> names = [] {
+        double start = seconds();
+        std::unordered_map<std::string, std::string> r;
+        auto file = open_asset("rules/event_encounters.json");
+        std::string_view text = file ? file->bytes : std::string_view(), number = "\"xqartN26\":\"", name = "\"G4L0YIB2\":\"";
+        for (size_t at = 0; (at = text.find(number, at)) != text.npos;) {
+            at += number.size();
+            std::string_view id = text.substr(at, text.find('"', at) - at);
+            size_t from = text.rfind('{', at), to = text.find('}', at);
+            std::string_view row = text.substr(from, to - from);
+            if (from = row.find(name); from == row.npos) continue;
+            from += name.size() - 1;  // the quote
+            for (to = from + 1; to < row.size() && row[to] != '"'; to++) to += row[to] == '\\';
+            auto s = nlohmann::json::parse(row.substr(from, to + 1 - from), nullptr, false);
+            if (s.is_string()) r.try_emplace(std::string(id), s.get<std::string>());
+        }
+        logf("%zu names of monsters in %.2f s", r.size(), seconds() - start);
+        return r;
+    }();
+    auto i = names.find(monster);
+    return i == names.end() ? "" : i->second;
+}
+
+static u64 find_text;  // the original: const string* TextManager::getMstText(const string& key)
+static const String* text_of_key(u64 manager, const String* key) {
+    auto* text = (const String*)guest_call(find_text, manager, key);
+    static constexpr std::string_view kMonster = "MST_MONSTER_NAME_";
+    if (!key->view().starts_with(kMonster) || (text && text->view() != key->view())) return text;
+    static std::mutex lock;
+    static std::unordered_map<std::string, String> ours;
+    std::lock_guard l(lock);
+    auto [i, first] = ours.try_emplace(std::string(key->view()));
+    if (first) i->second.set(monster_name(i->first.substr(kMonster.size())));
+    return i->second.view().empty() ? text : &i->second;
+}
+
 // Between two pages the old one slides out and fades by a step in each frame, and the new one fades and slides in.
 // The game waits for that, so it is made three times as fast: 0.25 seconds less for each page.
 constexpr int kPagesFaster = 3;
@@ -835,6 +906,8 @@ void use_faster_functions() {
     redirect(text_to_float[1], bind("StrToFloat", float_of<1>, Runs::outside));
     make_name = game_symbol("_ZN20MissionBattleManager23createUnitNameLabelListEP10PlayerUnitiff");
     redirect(make_name, bind("createUnitNameLabelList", make_name_beside_portrait, Runs::outside));
+    find_text = game_symbol("_ZN11TextManager10getMstTextERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE");
+    redirect(find_text, bind("getMstText", text_of_key, Runs::outside));
     page_fades = game_symbol("_ZN9BaseScene6updateEf");
     page_fades_end = game_symbol("_ZN9BaseScene13isChangeSceneEv") + 0xac;
     fade_out = game_symbol("_ZN9GameLayer7fadeOutEii");

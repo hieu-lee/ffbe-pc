@@ -66,6 +66,9 @@ static void compare_faster_functions() {
     }
     check(wrong.empty() && plain > 4900, ("text to fractions " + wrong).c_str());
 
+    std::string monsters = monster_name("1800010601") + ", " + monster_name("1800010602") + ", " + monster_name("1") + ", " + monster_name("104028082");
+    check(monsters == "Crazed Worshipper, Auhlsotho, , ゴールデンボム", ("monsters that the tables do not name: " + monsters).c_str());
+
     auto [frame, fast_frame] = of("compDmgFrame");
     std::vector<std::string> frames = {"", " ", ":", "::5", "12", "12:30", "3:10:7", ":4:1", "x:1", " :1", "-4:9", "12:99"};
     int bad = 0;
@@ -124,6 +127,28 @@ static void compare_faster_functions() {
         }
         check(wrong.empty(), ("JSON " + wrong).c_str());
     }
+
+    auto [split, fast_split] = of("split_text");
+    wrong.clear();
+    for (int i = 0; i < 6000; i++) {
+        std::string s = i ? "" : "22:1500000152:2, 20:1209001390:100,20:1209001391:250 ";
+        for (int n = i ? pick(40) : 0; n; n--) s += "0123456789,,,:: \t-a"[pick(19)];
+        Text text(s);
+        std::string parts[2];
+        for (int fast = 0; fast < 2; fast++) {
+            struct { u8 (*begin)[24], (*end)[24], (*limit)[24]; } list{};
+            cpu().r[8] = (u64)&list;
+            guest_call(fast ? fast_split : split, text.bytes, i % 2 ? ',' : ':', i % 3);
+            for (auto* x = list.begin; x != list.end; x++) {
+                std::string part = string_at(x);
+                size_t from = part.find_first_not_of(" \t"), to = part.find_last_not_of(" \t");
+                bool number = from != part.npos && part.find_first_not_of("0123456789", from) > to;
+                parts[fast] += (number && !fast ? part.substr(from, to + 1 - from) : part) + "|";  // the only difference
+            }
+        }
+        if (parts[0] != parts[1]) wrong += "\n'" + s + "' original " + parts[0] + " native " + parts[1];
+    }
+    check(wrong.empty(), ("lists with spaces around numbers " + wrong.substr(0, 1000)).c_str());
 
     auto [read, fast_read] = of("read_string");
     wrong.clear();

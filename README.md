@@ -117,6 +117,8 @@ does not look for a new version.
 - OpenGL runs in a thread of its own (`gl_queue.cpp`). A question to the driver stops the game until that thread has done everything,
   so what the game asks often is answered from what we know (`gl_state.cpp`, `gl_programs.cpp`). In commands for that thread use only `real::` functions
   and copies of the data: the memory of the game may be used for something else by then. `--check` runs everything in the game thread.
+- Two faults of the published game are mended in `src/faster.cpp`: its server could not read a list with a space before a number, so one recipe
+  failed (`split_text`), and some monsters of events have no name in the tables (`monster_name`).
 - The driver never waits for the screen; `pace()` in `main.cpp` does. Compiling a shader program takes some 20 ms, so the driver's result is kept in `data\shaders.bin`.
 - `tests/formulas.txt` holds what formulas, picture readers, hashes and matrix functions of `libgame.so` give without this port:
   `tests/original.sh` runs them in QEMU, with the same math library. The self-test compares the port with it.

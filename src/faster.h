@@ -17,6 +17,7 @@ struct Faster {
 uint64_t original(const Faster& f);  // its address, or 0 when the game has another one
 const std::vector<Faster>& faster_functions();
 
+std::string monster_name(const std::string& monster);  // of a monster that the tables do not name; or empty
 bool plain_float(std::string_view text, float& x);  // false: the original has to do it
 
 // For the test: strings and JSON values in the memory of the game.
