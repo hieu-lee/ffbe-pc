@@ -2,12 +2,15 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
+#include <iterator>
 #include <thread>
 #include <vector>
 
 #include <SDL.h>
 
+#include "gl_driver.h"
 #include "guest.h"
 #include "host.h"
 
@@ -38,7 +41,7 @@ size_t large;    // bytes of this frame in memory of their own
 u64 last_frame;  // where it ended, in chunks
 
 SDL_Window* window;
-std::atomic<double> shown;
+std::atomic<double> shown, drawing;
 
 void run(Chunk* c) {
     for (size_t at = 0; at < c->used;) {
@@ -119,9 +122,24 @@ void gl_finish() {
 }
 
 double gl_shown() { return shown; }
+double gl_drawing() { return drawing; }
+
+static void show_frame() {
+    static double times[32];
+    static unsigned frames;
+    SDL_GL_SwapWindow(window);
+    shown = seconds();
+    if (frames++ % 4) return;  // to wait for the graphics chip each time would cost speed in heavy battles
+    real::glFinish();
+    times[frames / 4 % 32] = seconds() - shown;
+    double sorted[32];
+    std::copy(std::begin(times), std::end(times), sorted);
+    std::nth_element(sorted, sorted + 28, std::end(sorted));
+    drawing = sorted[28];
+}
 
 void gl_end_frame(bool show) {
-    if (show) gl_do([] { SDL_GL_SwapWindow(window), shown = seconds(); });
+    if (show) gl_do(show_frame);
     if (!gl_queue::threaded) return;
     submit();
     wait_for(last_frame);

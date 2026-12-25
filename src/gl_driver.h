@@ -15,7 +15,7 @@
     X(glCheckFramebufferStatus) X(glClear) X(glClearColor) X(glClearDepthf) X(glClearStencil) X(glColorMask) X(glCompileShader) \
     X(glCompressedTexImage2D) X(glCreateProgram) X(glCreateShader) X(glCullFace) X(glDeleteBuffers) X(glDeleteFramebuffers) X(glDeleteProgram) \
     X(glDeleteRenderbuffers) X(glDeleteShader) X(glDeleteTextures) X(glDepthFunc) X(glDepthMask) X(glDetachShader) X(glDisable) \
-    X(glDisableVertexAttribArray) X(glDrawArrays) X(glDrawElements) X(glEnable) X(glEnableVertexAttribArray) X(glFramebufferRenderbuffer) \
+    X(glDisableVertexAttribArray) X(glDrawArrays) X(glDrawElements) X(glEnable) X(glEnableVertexAttribArray) X(glFinish) X(glFramebufferRenderbuffer) \
     X(glFramebufferTexture2D) X(glFrontFace) X(glGenBuffers) X(glGenFramebuffers) X(glGenRenderbuffers) X(glGenTextures) X(glGenerateMipmap) \
     X(glGetActiveAttrib) X(glGetActiveUniform) X(glGetAttribLocation) X(glGetBooleanv) X(glGetError) X(glGetFloatv) X(glGetIntegerv) \
     X(glGetProgramInfoLog) X(glGetProgramiv) X(glGetShaderInfoLog) X(glGetShaderSource) X(glGetShaderiv) X(glGetString) X(glGetUniformLocation) \

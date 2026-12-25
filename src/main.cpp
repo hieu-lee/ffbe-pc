@@ -205,6 +205,7 @@ static void set_phone(bool on) {
     }
     SDL_SetWindowAlwaysOnTop(window, on ? SDL_TRUE : SDL_FALSE);
     SDL_ShowCursor(on ? SDL_DISABLE : SDL_ENABLE);
+    SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, on ? "1" : "0");  // else the first tap would only make the window active
     window_size();
 }
 
@@ -266,9 +267,11 @@ static void open_window() {
     logf("OpenGL %s, %s", get(0x1f02), get(0x1f01));
 }
 
-// Waits until the next frame is due. When the game is as fast as the screen or a whole part of that, its frames shall
-// come to Windows just before the screen begins with a new picture. Windows collects them some 10 ms later: around
-// that moment, two frames would often come for one picture and none for the next.
+// Waits until the next frame is due. Windows collects the frames when the screen begins with a new picture, and takes
+// only those that the graphics chip has finished. When the game is as fast as the screen or a whole part of that, its
+// frames shall be finished 4.5 ms before: later, two frames would often come for one picture and none for the next;
+// earlier, a tap would take longer to be seen. When the graphics chip needs too long for that, a frame comes just
+// before one picture begins and is shown with the next.
 static void pace() {
     static double due = seconds();
     double interval = std::max(frame_interval, 1.0 / settings.frame_limit), now = seconds();
@@ -281,7 +284,8 @@ static void pace() {
         QueryPerformanceCounter(&count);
         double period = (double)t.qpcRefreshPeriod / (double)second.QuadPart, rounds = interval / period;
         double shown = now - (double)(i64)(count.QuadPart - t.qpcVBlank) / (double)second.QuadPart;
-        if (std::abs(rounds - std::round(rounds)) < 0.02 && rounds > 0.9) due -= std::remainder(gl_shown() - shown + 0.001, period) * 0.05;
+        double wanted = std::max(period - gl_drawing() - 0.0045, -0.001);  // when to give a frame to Windows, after a picture began
+        if (std::abs(rounds - std::round(rounds)) < 0.02 && rounds > 0.9) due -= std::remainder(gl_shown() - shown - wanted, period) * 0.05;
     }
     if (due - now > 0.0002) sleep_ns((i64)((due - now) * 1e9));
 }
@@ -341,11 +345,9 @@ static void paste_text() {
     type_text(line.substr(0, line.find_first_of("\r\n")));
 }
 
-// Moonlight makes a mouse of the finger. After 0.65 s it lets the left button go and presses the right one, but for the
-// game the finger is still down. So with a phone the end of a touch waits for one frame.
-static struct { int button, ends_in, x, y; } finger;  // button 0: none is down; ends_in: calls of events()
+static struct { bool down; int x, y; } finger;
 static void end_touch() {
-    finger.button = finger.ends_in = 0;
+    finger.down = false;
     touch("nativeTouchesEnd", finger.x, finger.y);
 }
 
@@ -364,20 +366,18 @@ static void events() {
             if (e.window.event == SDL_WINDOWEVENT_RESTORED) sleep_game(false);
             break;
         case SDL_MOUSEBUTTONDOWN:
-            if (e.button.button == SDL_BUTTON_RIGHT && phone.on && finger.button) finger.button = SDL_BUTTON_RIGHT, finger.ends_in = 0;
             if (e.button.button != SDL_BUTTON_LEFT) break;
-            if (finger.button) end_touch();
-            finger = {SDL_BUTTON_LEFT, 0, pixel(e.button.x), pixel(e.button.y)};
+            if (finger.down) end_touch();
+            finger = {true, pixel(e.button.x), pixel(e.button.y)};
             touch("nativeTouchesBegin", finger.x, finger.y);
             break;
         case SDL_MOUSEBUTTONUP:
-            if (e.button.button != finger.button) break;
+            if (e.button.button != SDL_BUTTON_LEFT || !finger.down) break;
             finger.x = pixel(e.button.x), finger.y = pixel(e.button.y);
-            if (phone.on && finger.button == SDL_BUTTON_LEFT) finger.ends_in = 2;
-            else end_touch();
+            end_touch();
             break;
         case SDL_MOUSEMOTION:
-            if (!finger.button || finger.ends_in) break;
+            if (!finger.down) break;
             finger.x = pixel(e.motion.x), finger.y = pixel(e.motion.y);
             touch("nativeTouchesMove", finger.x, finger.y);
             break;
@@ -385,8 +385,8 @@ static void events() {
         // ends that touch and is a short tap, for chains.
         case SDL_FINGERDOWN: {
             int x = (int)(e.tfinger.x * (float)draw_w), y = (int)(e.tfinger.y * (float)h);
-            if (finger.button && std::abs(finger.x - x) < 2 && std::abs(finger.y - y) < 2) break;
-            if (finger.button) end_touch();
+            if (finger.down && std::abs(finger.x - x) < 2 && std::abs(finger.y - y) < 2) break;
+            if (finger.down) end_touch();
             touch("nativeTouchesBegin", x, y);
             touch("nativeTouchesEnd", x, y);
             break;
@@ -400,7 +400,7 @@ static void events() {
             }
             if (e.key.keysym.sym == SDLK_F11 || (e.key.keysym.sym == SDLK_RETURN && e.key.keysym.mod & KMOD_ALT)) { set_fullscreen(!settings.fullscreen); break; }
             if (e.key.keysym.sym == SDLK_F1) { show_settings(); break; }
-            if (!e.key.repeat && !finger.button && !SDL_IsTextInputActive()) {  // the mouse is the same finger
+            if (!e.key.repeat && !finger.down && !SDL_IsTextInputActive()) {  // the mouse is the same finger
                 int unit = e.key.keysym.scancode - SDL_SCANCODE_1 + 1, pad = e.key.keysym.scancode - SDL_SCANCODE_KP_1 + 1;
                 if (unit >= 1 && unit <= 6) press_unit(unit);
                 if (pad >= 1 && pad <= 6) press_unit(pad);
@@ -409,7 +409,6 @@ static void events() {
             break;
         }
     }
-    if (finger.ends_in && !--finger.ends_in) end_touch();
 }
 
 int main(int argc, char** argv) {
@@ -508,15 +507,15 @@ int main(int argc, char** argv) {
     while (!quitting) {
         if (profile_from > 0 && seconds() > profile_from) profile_from = 0, profile_start();
         if (profile_from == 0 && profile_to > 0 && seconds() > profile_to) profile_to = 0, profile_stop(data_dir + L"\\profile.txt");
-        events();
+        bool loading = game_is_loading();  // then no frame waits, and not all are shown
+        if (!loading && !asleep) pace();
+        events();  // after the wait, so that a frame shows what the player did just before it
         web_frame();
         phone_frame();
         if (asleep) {
             SDL_WaitEventTimeout(nullptr, 100);
             continue;
         }
-        bool loading = game_is_loading();  // then no frame waits, and not all are shown
-        if (!loading) pace();
         double begin = seconds();
         note_frame(work, begin - previous);
         previous = begin;

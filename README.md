@@ -26,10 +26,11 @@ The PC runs the game and sends its picture; the phone sends the touches back. On
 
 1. In Sunshine's `config\apps.json` add an app without a command of its own, so that the game goes on when the phone leaves:
    `{"name": "Exvius", "detached": ["\"C:\\Games\\Exvius\\Exvius.exe\" --phone"]}`. It opens the game or takes the one that runs.
-2. In Moonlight choose 1080p, 60 FPS and the touch mode "Touchscreen", then open Exvius and hold the phone upright.
+2. In Moonlight choose 720p, 60 FPS (or 120 on a phone that offers it) and the touch mode "Touchscreen", then open Exvius and hold the
+   phone upright. A picture of the game has just as many points as 720p: 1080p looks the same and costs the PC twice as much video work.
 
 Moonlight shows only wide pictures. So while a phone is connected, the game covers the main screen of the PC with its picture turned to the
-left, in the mode 1280 x 720 (all that a picture of the game has; Sunshine sends the size that the phone asks for). The window comes back
+left, in the mode 1280 x 720 (Sunshine sends the size that the phone asks for). The window comes back
 when the phone is gone. Until the game ends, it does the same for everything else that Sunshine sends. For another screen, give a part of
 its hardware name in the Device Manager (`--phone HPN36AC`) and choose the same one in Sunshine (`output_name`). Long presses work; with an
 app that sends real touches, a second finger starts a second unit at once (Windows keeps three and more for its own gestures). Web pages and

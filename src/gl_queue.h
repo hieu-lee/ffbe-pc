@@ -13,7 +13,8 @@ struct SDL_Window;
 void gl_start_thread(SDL_Window* window);  // takes the OpenGL context of this thread. Before it, everything runs at once.
 void gl_finish();    // waits until everything is done
 void gl_end_frame(bool show);  // shows it; waits while the frame before is not done
-double gl_shown();  // when the last frame was shown, in seconds()
+double gl_shown();    // when the last frame was given to Windows, in seconds()
+double gl_drawing();  // how long the graphics chip then still works on it: 9 of 10 frames need no longer
 
 namespace gl_queue {
 extern bool threaded;

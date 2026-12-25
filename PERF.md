@@ -81,6 +81,33 @@ While a phone is connected, Sunshine takes 10 to 25 % of one core, 8 to 10 % of 
 - The game gives its frames to Windows at the right moment, see `pace()`. Before, some 18 % of the pictures of a battle were late on the
   phone, now 0 to 1 %. It helps on the screen of the PC too: in a battle in full screen 10 to 30 % late before, 0 to 0.6 % now
   (six times 8 s each, in turn).
+- With 720p instead of 1080p the phone gets the same picture, since the game draws no more points, and Sunshine needs half as much of the video
+  unit (14 instead of 27 %) and 5 instead of 7 ms. 120 FPS costs no more than 60, because a picture that did not change is not sent.
+
+From a tap on the phone to the whole picture with the answer there, 120 taps each, again without the Wi-Fi and with a second game running
+(two rounds in turn, 1080p):
+
+| | before (`90907f2`) | now |
+|---|---|---|
+| finger down, Home | 56 ms | 43 ms |
+| finger down, battle | 57 ms | 44 ms |
+
+The answer to the finger that goes up comes 31 ms sooner. As many pictures are late as before, 0.3 to 0.4 % at Home and in a quiet battle. In
+the chain of 100 hits next to a second game in battle, 1 to 17 % are missing, before and now (six casts each); it depends on what the other
+game does.
+
+With the second game minimised, the finger down in a battle took 56 ms before and 36 ms with a trial version, which finished its frames 3 ms
+before Windows collects them (30 taps each). The released version finishes them 4.5 ms before, because fewer are late then. It was not measured
+again with one game alone; 1 to 2 ms more are likely.
+
+- The game takes the touches after it has waited for the next frame, not before. That saves 9 to 12 ms for the finger down.
+- It begins its frames as late as the graphics chip allows, which it measures in every fourth frame. That saves 1 to 4 ms next to
+  a second game, and more when the chip has only one to draw (7 to 11 ms with the trial version).
+- The end of a touch no longer waits for one more frame: another 17 ms for the finger up.
+- The first tap after another window was in front counts, too.
+
+Tried and dropped: a flip swap chain that goes past the desktop (the wait for OpenGL to finish costs what it saves), and the power plan
+"Maximum Performance" of the graphics chip (1 ms).
 
 ## Two hours without a break
 
