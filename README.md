@@ -43,18 +43,25 @@ shows how to write it) makes the game draw one frame.
 ## Play on a phone
 
 The PC runs the game and sends its picture; the phone sends the touches back. On the PC install
-[Sunshine](https://github.com/LizardByte/Sunshine/releases), on the phone the app Moonlight.
+[Sunshine](https://github.com/LizardByte/Sunshine/releases), on the phone an app for it:
+
+- **To chain with two thumbs, take one that sends every finger**, for example VoidLink for the iPhone (a paid version of Moonlight) with the touch
+  mode "Native Touch".
+- The free Moonlight for the iPhone sends one finger only. It leaves out a second one that comes down before the first has gone up.
 
 1. In Sunshine's `config\apps.json` add an app without a command of its own, so that the game goes on when the phone leaves:
    `{"name": "Exvius", "detached": ["\"C:\\Games\\Exvius\\Exvius.exe\" --phone"]}`. It opens the game or takes the one that runs.
-2. In Moonlight choose 720p, 60 FPS (or 120 on a phone that offers it) and the touch mode "Touchscreen", then open Exvius and hold the
+2. In the app choose 720p, 60 FPS (or 120 on a phone that offers it) and the touch mode ("Touchscreen" in Moonlight), then open Exvius and hold the
    phone upright. A picture of the game has just as many points as 720p: 1080p looks the same and costs the PC twice as much video work.
+3. Lag mostly comes from the Wi-Fi: connect both to 5 GHz, or better the PC with a cable. With 2.4 GHz single packets can take 30 to 100 ms.
+   Windows often stays on 2.4 GHz when both bands of a router have the same name. `netsh wlan show interfaces` tells the band, and many adapters have
+   "Preferred Band" in the Device Manager.
 
-Moonlight shows only wide pictures. So while a phone is connected, the game covers the main screen of the PC with its picture turned to the
+These apps show wide pictures. So while a phone is connected, the game covers the main screen of the PC with its picture turned to the
 left, in the mode 1280 x 720 (Sunshine sends the size that the phone asks for). The window comes back
 when the phone is gone. Until the game ends, it does the same for everything else that Sunshine sends. For another screen, give a part of
-its hardware name in the Device Manager (`--phone HPN36AC`) and choose the same one in Sunshine (`output_name`). Long presses work; with an
-app that sends real touches, a second finger starts a second unit at once (Windows keeps three and more for its own gestures). Web pages and
+its hardware name in the Device Manager (`--phone HPN36AC`) and choose the same one in Sunshine (`output_name`). Long presses work. While a
+phone is connected, the game takes the three- and four-finger gestures of Windows 11 for itself and gives them back after that. Web pages and
 the window that asks for text are not turned. On Intel graphics, H.264 (`hevc_mode = 1`) costs the least. [PERF.md](PERF.md) has numbers.
 
 This is a hobby project of fans. It has nothing to do with Square Enix, gumi or Alim, and it contains nothing of the game: neither the
@@ -87,6 +94,7 @@ repository nor the release holds the APK or its data. Both are downloaded from t
     tests/run.sh                                         # checks below the game
     tests/saves.sh                                       # save slots, on the title screen
     tests/update.sh                                      # updates, with small made-up packs
+    tests/touch.sh                                       # quick swipes and taps on the unit pages
     DETACH=1 tools/dev.sh --volume 50                     # build, start with a window
     tools/play.sh start --hidden                         # start for remote control
     tools/tour.py                                        # opens the main pages and takes pictures

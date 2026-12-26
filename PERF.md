@@ -106,6 +106,26 @@ again with one game alone; 1 to 2 ms more are likely.
 - The end of a touch no longer waits for one more frame: another 17 ms for the finger up.
 - The first tap after another window was in front counts, too.
 
+Touches through a network and Windows 11 (test client that sends real touches, before and after v0.2.13-10):
+
+| | before | now |
+|---|---|---|
+| one finger goes down, extra time until the game knows (0 is the fastest of all) | 12 to 78 ms, 46 on average | 0 to 22 ms, 10 on average |
+| five fingers, 25 ms apart: fingers that reach the game | 20 of 50 | 50 of 50 |
+| swipes from the four edges of the picture | 6 of 12 | 12 of 12 |
+| a swipe that arrives as one single move | presses the button under it | swipes |
+
+The Wi-Fi of the test laptop, 1200 bytes and back, 60 times per second:
+
+| | 2.4 GHz | 5 GHz, same router |
+|---|---|---|
+| to the router, 95 and 99 % within | 18 to 21, 33 to 41 ms | 13 to 35, 19 to 48 ms |
+| to another device in the same Wi-Fi, 95 and 99 % within | 30 to 34, 108 to 109 ms | 18, 30 to 32 ms |
+| lost on the way to that device | 4.3 % | 2.0 % |
+
+More data for repairs (`fec_percentage` of Sunshine at 50 and 90 instead of 20) did not make a stream with 1 % of lost packets smoother, and it
+takes that from the picture.
+
 Tried and dropped: a flip swap chain that goes past the desktop (the wait for OpenGL to finish costs what it saves), and the power plan
 "Maximum Performance" of the graphics chip (1 ms).
 

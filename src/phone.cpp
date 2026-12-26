@@ -3,6 +3,8 @@
 #include <winsock2.h>
 #include <windows.h>
 #include <iphlpapi.h>
+#include <propsys.h>
+#include <shellapi.h>
 
 #include <vector>
 
@@ -58,3 +60,22 @@ template <class Table> static bool port_is_open(ULONG family, u_short port) {
 
 // Sunshine has the port of its pictures open only then.
 bool phone_connected() { return port_is_open<MIB_UDPTABLE_OWNER_PID>(AF_INET, 47998) || port_is_open<MIB_UDP6TABLE_OWNER_PID>(AF_INET6, 47998); }
+
+// "Three- and four-finger touch gestures" of the Windows settings. Windows 11 has no published numbers for it.
+void take_all_fingers(bool on) {
+    static constexpr UINT kGet = 0x2030, kSet = 0x2031;
+    static bool taken;
+    int gestures = 0;
+    if (on == taken || (on && (!SystemParametersInfoW(kGet, 0, &gestures, 0) || gestures != 1))) return;
+    if (SystemParametersInfoW(kSet, 0, (void*)(INT_PTR)!on, 0)) taken = on;
+}
+
+void take_edges(HWND window) {
+    static constexpr PROPERTYKEY kNoEdgesInFullScreen = {{0x32CE38B2, 0x2C9A, 0x41B1, {0x9B, 0xC5, 0xB3, 0x78, 0x43, 0x94, 0xAA, 0x44}}, 2};
+    IPropertyStore* store;
+    if (FAILED(SHGetPropertyStoreForWindow(window, IID_PPV_ARGS(&store)))) return;
+    PROPVARIANT yes{};
+    yes.vt = VT_BOOL, yes.boolVal = VARIANT_TRUE;
+    store->SetValue(kNoEdgesInFullScreen, yes);
+    store->Release();
+}

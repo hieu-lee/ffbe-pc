@@ -1,10 +1,10 @@
 1 24 "exvius.manifest"
 1 ICON "exvius.ico"
 
-// 0, 2, 13, 9 is release 0.2.13-9: the version of the Exvius Offline project that it was tested with, and a number that grows.
+// 0, 2, 13, 10 is release 0.2.13-10: the version of the Exvius Offline project that it was tested with, and a number that grows.
 // update.cpp compares it with that of the latest release, and tools/release.sh makes a release of it.
 1 VERSIONINFO
-FILEVERSION 0, 2, 13, 9
+FILEVERSION 0, 2, 13, 10
 BEGIN
 END
 

@@ -177,13 +177,27 @@ void renew_title() {
     guest_call(game_symbol("_ZN9GameScene22changeSceneWithSceneIDEib"), running_scene(), 4, 0);
 }
 
+static void move_touch(float x, float y) {
+    LocalFrame frame;
+    call_native("org/cocos2dx/lib/Cocos2dxRenderer", "nativeTouchesMove", new_array<int>("[I", {0}), new_array<float>("[F", {x}), new_array<float>("[F", {y}));
+}
+
+// A page of the game hears of a finger that moves only when it was more than 11 points away from its start before that
+// move. A quick swipe can come as a single move, most of all through a network. The page would then see a finger go down
+// and up, and press a button. So the finger first stops just past that distance.
 void send_touch(const char* method, float x, float y) {
+    static constexpr float kFar = 14;
+    static float from_x, from_y;
+    static bool far_away;
     if (!title_ready && scene_name() == "TitleScene") return;
-    const char* renderer = "org/cocos2dx/lib/Cocos2dxRenderer";
     if (!strcmp(method, "nativeTouchesMove")) {
-        LocalFrame frame;
-        call_native(renderer, method, new_array<int>("[I", {0}), new_array<float>("[F", {x}), new_array<float>("[F", {y}));
-    } else call_native(renderer, method, 0, x, y, 0.0f);  // the last one is a delay in seconds
+        float way = std::hypot(x - from_x, y - from_y);
+        if (way > kFar && !far_away) move_touch(from_x + (x - from_x) * kFar / way, from_y + (y - from_y) * kFar / way);
+        far_away = way >= kFar;
+        return move_touch(x, y);
+    }
+    from_x = x, from_y = y, far_away = false;
+    call_native("org/cocos2dx/lib/Cocos2dxRenderer", method, 0, x, y, 0.0f);  // the last one is a delay in seconds
 }
 
 // The game follows one finger only. So a key touches and lets go at once, and keys pressed together all count.

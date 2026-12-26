@@ -77,6 +77,7 @@ static struct { bool wanted, on, maximised; std::wstring screen; double asked = 
 void quit_process(int code) {
     logf("exit %d", code);
     if (window && !headless) note_window(), save_settings();
+    take_all_fingers(false);
     if (window) {  // Windows keeps it until the memory is given back, which takes seconds; see lock_data_folder
         SDL_HideWindow(window);
         SDL_SetWindowTitle(window, "");
@@ -205,6 +206,7 @@ static void set_phone(bool on) {
     }
     note_window();
     phone.on = on;
+    take_all_fingers(on);
     if (on) cover_screen(phone.place = use_phone_mode(phone.screen));
     else {
         use_own_mode(phone.screen);
@@ -247,6 +249,7 @@ static void name_window() {
 static void open_window() {
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
     SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "0");
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");  // else the first finger would come as the mouse, too
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_EVENTS)) die("SDL cannot start: %s", SDL_GetError());
     SDL_StopTextInput();  // SDL begins with it; here it is on only while the game has a text field open
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
@@ -274,6 +277,7 @@ static void open_window() {
         window = SDL_CreateWindow("", x, y, width, height, flags);
     }
     if (!window) die("Cannot open the window: %s", SDL_GetError());
+    take_edges(main_window());
     if (!SDL_GL_CreateContext(window)) die("This PC has no OpenGL ES 2 driver: %s", SDL_GetError());
     // The driver has a thread of its own, and the game asks it something in every frame. It would first have to
     // show the last picture then, and wait for the screen. So it never waits; pace() does. Windows still shows
@@ -362,10 +366,26 @@ static void paste_text() {
     type_text(line.substr(0, line.find_first_of("\r\n")));
 }
 
-static struct { bool down; int x, y; } finger;
+// The mouse or a finger on the screen. The game follows only one, so it is the one that came last: with two thumbs a unit
+// attacks when its finger goes up or when the next one comes down.
+static constexpr SDL_FingerID kMouse = -1;
+static struct { bool down; SDL_FingerID id; int x, y; } finger;
 static void end_touch() {
     finger.down = false;
     touch("nativeTouchesEnd", finger.x, finger.y);
+}
+static void press_finger(SDL_FingerID id, int x, int y) {
+    if (finger.down) end_touch();
+    finger = {true, id, x, y};
+    touch("nativeTouchesBegin", x, y);
+}
+static void move_finger(SDL_FingerID id, int x, int y) {
+    if (!finger.down || finger.id != id || (finger.x == x && finger.y == y)) return;
+    finger.x = x, finger.y = y;
+    touch("nativeTouchesMove", x, y);
+}
+static void lift_finger(SDL_FingerID id) {
+    if (finger.down && finger.id == id) end_touch();
 }
 
 static void events() {
@@ -383,31 +403,15 @@ static void events() {
             if (e.window.event == SDL_WINDOWEVENT_RESTORED) sleep_game(false);
             break;
         case SDL_MOUSEBUTTONDOWN:
-            if (e.button.button != SDL_BUTTON_LEFT) break;
-            if (finger.down) end_touch();
-            finger = {true, pixel(e.button.x), pixel(e.button.y)};
-            touch("nativeTouchesBegin", finger.x, finger.y);
+            if (e.button.button == SDL_BUTTON_LEFT) press_finger(kMouse, pixel(e.button.x), pixel(e.button.y));
             break;
         case SDL_MOUSEBUTTONUP:
-            if (e.button.button != SDL_BUTTON_LEFT || !finger.down) break;
-            finger.x = pixel(e.button.x), finger.y = pixel(e.button.y);
-            end_touch();
+            if (e.button.button == SDL_BUTTON_LEFT) lift_finger(kMouse);
             break;
-        case SDL_MOUSEMOTION:
-            if (!finger.down) break;
-            finger.x = pixel(e.motion.x), finger.y = pixel(e.motion.y);
-            touch("nativeTouchesMove", finger.x, finger.y);
-            break;
-        // For the first finger SDL has just pressed the mouse button at this place. The game follows only one, so another one
-        // ends that touch and is a short tap, for chains.
-        case SDL_FINGERDOWN: {
-            int x = (int)(e.tfinger.x * (float)draw_w), y = (int)(e.tfinger.y * (float)h);
-            if (finger.down && std::abs(finger.x - x) < 2 && std::abs(finger.y - y) < 2) break;
-            if (finger.down) end_touch();
-            touch("nativeTouchesBegin", x, y);
-            touch("nativeTouchesEnd", x, y);
-            break;
-        }
+        case SDL_MOUSEMOTION: move_finger(kMouse, pixel(e.motion.x), pixel(e.motion.y)); break;
+        case SDL_FINGERDOWN: press_finger(e.tfinger.fingerId, (int)(e.tfinger.x * (float)draw_w), (int)(e.tfinger.y * (float)h)); break;
+        case SDL_FINGERMOTION: move_finger(e.tfinger.fingerId, (int)(e.tfinger.x * (float)draw_w), (int)(e.tfinger.y * (float)h)); break;
+        case SDL_FINGERUP: lift_finger(e.tfinger.fingerId); break;
         case SDL_TEXTINPUT: type_text(e.text.text); break;
         case SDL_KEYDOWN:
             if (SDL_IsTextInputActive()) {
