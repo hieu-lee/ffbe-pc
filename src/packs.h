@@ -30,6 +30,7 @@ struct Published {
 };
 extern std::string packs_latest;    // address of latest.json; tests: another one, or a file
 bool packs_look(Published& latest, const std::atomic<bool>& cancel, bool quick);  // quick: gives up after some seconds
+bool packs_get(const std::string& url, std::string& out, const std::atomic<bool>& cancel, bool quick);  // a whole file from the web
 // Reads the directories of all packs (about 3 MB).
 bool packs_make_index(const Published& latest, PackIndex& index, const std::atomic<bool>& cancel);
 

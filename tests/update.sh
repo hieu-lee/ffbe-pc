@@ -3,6 +3,7 @@
 # read: new, changed and removed files, no internet, a new program that does not work, an interrupted installation. The
 # real game is not started: without a graphics driver, as here, the program ends when it opens its window. By then an
 # update is done, but every trial of a new program fails, so what follows a good one is prepared by hand.
+# New versions of this program are copies of it with a higher version number.
 set -eo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 export EXVIUS_DEV=/mnt/c/Users/$USER/AppData/Local/ffbe-pc-ộ日
@@ -10,7 +11,7 @@ data=$EXVIUS_DEV/data
 rm -rf "$EXVIUS_DEV"
 "$root/tools/dev.sh"
 python3 - "$EXVIUS_DEV" "$(wslpath -w "$EXVIUS_DEV")" <<'P'
-import hashlib, json, os, sys, zipfile
+import hashlib, json, os, struct, sys, zipfile
 
 folder, windows = sys.argv[1:]
 LONG = "native/long/" + "n" * 200 + ".txt"  # with the folder more than the 260 letters of old Windows programs
@@ -37,8 +38,25 @@ published("first", 1, [one], "0.2.13", 9147, 9145)
 published("second", 2, [same, two], "0.2.13", 9147, 9147)
 published("third", 3, [same, two, three], "9.9", 9999, 9147)
 published("fourth", 4, [same, two], "9.9", 9999, 9999)
+
+
+def release(name, version, digest=None):
+    exe = open(f"{folder}/exvius.exe", "rb").read()
+    at = exe.index(bytes.fromhex("bd04effe")) + 8  # the version in its resources
+    a, b, c, d = map(int, version.replace("-", ".").split("."))
+    new = exe[:at] + struct.pack("<4H", b, a, d, c) + exe[at + 8 :]
+    pack(f"{name}.zip", {"Exvius/Exvius.exe": new, "Exvius/README.txt": "new", "Exvius/fonts/new.txt": "font"})
+    digest = digest or hashlib.sha256(open(f"{folder}/{name}.zip", "rb").read()).hexdigest()
+    json.dump({"version": version, "url": f"{windows}\\{name}.zip", "sha256": digest}, open(f"{folder}/{name}.json", "w"))
+
+
+release("older", "0.2.13-1")
+release("newer", "9.9.9-10")
+release("damaged", "9.9.9-11", "0" * 64)
+release("missing", "9.9.9-12")
+os.remove(f"{folder}/missing.zip")
 P
-start() { timeout 60 "$EXVIUS_DEV/exvius.exe" --hidden --latest "$(wslpath -w "$EXVIUS_DEV")\\$1.json" $2 > /dev/null 2>&1 || true; }
+start() { timeout 60 "$EXVIUS_DEV/exvius.exe" --hidden --latest "$(wslpath -w "$EXVIUS_DEV")\\$1.json" --latest-program "$(wslpath -w "$EXVIUS_DEV")\\${3:-nowhere}.json" $2 > /dev/null 2>&1 || true; }
 state() {
     python3 - "$data" <<'P'
 import json, os, sys
@@ -113,4 +131,60 @@ start nowhere
 expect "an interrupted installation goes on" "$(state)" "5 9.9 False long again en/added.txt=later exvius/data/static/changed.txt=new exvius/data/static/same.txt=same"
 expect "with the new program and its translated code" "$(cat "$data/libgame.so" "$data/translations0.bin")" librarycode
 expect "the saves of before are kept" "$(cd "$data/backups/before-update-from-0.2.13" && cat files/exvius/state/campaign.json shared_prefs/gamedata.xml)" saveprefs
+
+# This program itself.
+own=$(sha256sum < "$EXVIUS_DEV/exvius.exe")
+same() {
+    for left in new-version exvius.old.exe data/update-program; do [ ! -e "$EXVIUS_DEV/$left" ] || { echo "$left"; return; }; done
+    [ "$(sha256sum < "$EXVIUS_DEV/exvius.exe")" != "$own" ] || echo same
+}
+log() { grep -c "$1" "$data/log.txt" || true; }
+start nowhere "" older
+expect "an older release is not wanted" "$(same) $(log "published: version 0.2.13-1 of this program")" "same 1"
+start nowhere --update older
+expect "nor installed" "$(same) $(log trial)" "same 0"
+start nowhere "" newer
+expect "a normal start only finds a newer one" "$(same) $(log "published: version 9.9.9-10 of this program")" "same 1"
+start nowhere --update damaged
+expect "a damaged one is not installed" "$(same) $(log "notice: The new version of this program is damaged") $(ls "$data" | grep -c program-tries || true)" "same 1 0"
+echo -n "9.9.9-12 2" > "$data/program-tries.txt"
+start nowhere --update missing
+expect "one that cannot be downloaded can be tried again" "$(same) $(log "notice: .* cannot be downloaded") $(ls "$data" | grep -c program-tries || true)" "same 1 0"
+echo -n "9.9.9-10 3" > "$data/program-tries.txt"
+start nowhere --update newer
+expect "after three tries that did not end it is left alone" "$(same) $(log "ended with") $(log "left alone")" "same 0 1"
+rm "$data/program-tries.txt"
+start nowhere --update newer
+expect "one that does not work is refused" "$(same) $(log "ended with [1-9]") $(log "notice: Version 9.9.9-10 of this program does not work")" "same 2 1"
+start nowhere --update newer
+expect "and not tried again" "$(same) $(log "ended with") $(log "left alone")" "same 0 1"
+# One that works, as if the PC had been switched off before everything was in its place.
+python3 -m zipfile -e "$EXVIUS_DEV/newer.zip" "$EXVIUS_DEV"
+new=$(sha256sum < "$EXVIUS_DEV/Exvius/Exvius.exe")
+mv "$EXVIUS_DEV/Exvius" "$EXVIUS_DEV/new-version"
+mv "$EXVIUS_DEV/new-version/README.txt" "$EXVIUS_DEV/"
+echo half > "$EXVIUS_DEV/new-version/unfinished.txt"
+start nowhere
+expect "what was not ready is thrown away" "$(same)" same
+python3 -m zipfile -e "$EXVIUS_DEV/newer.zip" "$EXVIUS_DEV"
+mv "$EXVIUS_DEV/Exvius" "$EXVIUS_DEV/new-version"
+mv "$EXVIUS_DEV/new-version/README.txt" "$EXVIUS_DEV/"
+printf 'README.txt\nfonts\\new.txt\n' > "$EXVIUS_DEV/new-version/ready.txt"
+mkdir -p "$data/update-program/trial"
+echo -n "new code" > "$data/update-program/trial/translations0.bin"
+start nowhere
+for ((i = 0; i < 100; i++)); do [ "$(log "end after a fatal error\|exit")" = 0 ] || break; sleep 0.2; done  # the new one runs by itself
+expect "an interrupted installation of it goes on" "$(sha256sum < "$EXVIUS_DEV/exvius.exe") $(sha256sum < "$EXVIUS_DEV/exvius.old.exe")" "$new $own"
+expect "with its files" "$(cat "$EXVIUS_DEV/README.txt" "$EXVIUS_DEV/fonts/new.txt" "$data/translations0.bin"; ls -d "$EXVIUS_DEV/new-version" "$data/update-program" 2> /dev/null)" "newfontnew code"
+expect "and starts" "$(log "version 9.9.9-10 of this program")" 1
+# Exvius.old.exe is the version of before. When there is no other, because the PC was switched off just then, it brings the new one into place.
+old() { timeout 60 "$EXVIUS_DEV/exvius.old.exe" --hidden --latest nowhere --latest-program "$(wslpath -w "$EXVIUS_DEV")\\newer.json" $1 > /dev/null 2>&1 || true; }
+exes() { cd "$EXVIUS_DEV"; ls -d *.exe new-version 2> /dev/null | tr '\n' ' '; sha256sum < exvius.old.exe; }
+old --update
+expect "the version of before stays as it is" "$(exes) $(log trial)" "exvius.exe exvius.old.exe $own 0"
+mkdir "$EXVIUS_DEV/new-version"
+mv "$EXVIUS_DEV/exvius.exe" "$EXVIUS_DEV/new-version/Exvius.exe"
+echo README.txt > "$EXVIUS_DEV/new-version/ready.txt"
+old
+expect "and brings a missing new one back" "$(exes) $(sha256sum < "$EXVIUS_DEV/exvius.exe")" "exvius.exe exvius.old.exe $own $new"
 rm -rf "$EXVIUS_DEV"

@@ -13,6 +13,7 @@
 #include "guest.h"
 #include "host.h"
 #include "packs.h"
+#include "update.h"
 
 using nlohmann::json;
 
@@ -94,7 +95,7 @@ static void run_settings(HWND parent) {
     DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE;
     AdjustWindowRectExForDpi(&size, style, FALSE, 0, (UINT)dpi);
     int width = size.right - size.left, height = size.bottom - size.top;
-    HWND open = open_settings = CreateWindowExW(WS_EX_CONTROLPARENT, L"ExviusSettings", L"Settings", style, (at.left + at.right - width) / 2, (at.top + at.bottom - height) / 2, width, height, parent, nullptr, nullptr, nullptr);
+    HWND open = open_settings = CreateWindowExW(WS_EX_CONTROLPARENT, L"ExviusSettings", (L"Settings (version " + wide(program_version) + L")").c_str(), style, (at.left + at.right - width) / 2, (at.top + at.bottom - height) / 2, width, height, parent, nullptr, nullptr, nullptr);
     NONCLIENTMETRICSW m{};
     m.cbSize = sizeof m;
     SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof m, &m, 0, (UINT)dpi);
@@ -108,7 +109,7 @@ static void run_settings(HWND parent) {
     CheckDlgButton(open, kFullscreen, settings.fullscreen);
     add(L"BUTTON", L"Keep playing while minimised", BS_AUTOCHECKBOX | WS_TABSTOP, kMinimised, 16, 42, 280, 22);
     CheckDlgButton(open, kMinimised, settings.run_minimised);
-    add(L"BUTTON", L"Update the game when it starts", BS_AUTOCHECKBOX | WS_TABSTOP, kUpdate, 16, 70, 280, 22);
+    add(L"BUTTON", L"Update game and program at the start", BS_AUTOCHECKBOX | WS_TABSTOP, kUpdate, 16, 70, 280, 22);
     CheckDlgButton(open, kUpdate, settings.update);
     add(L"STATIC", L"Volume", 0, 0, 16, 106, 90, 22);
     HWND volume = add(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, kVolume, 104, 102, 200, 28);

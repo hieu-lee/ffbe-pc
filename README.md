@@ -16,6 +16,10 @@ has changed is downloaded. Without internet, or without a new version, it just s
 saves; one that does not work here is not installed, and the game says so. "Play now, update later" stops the download, and the next start goes on with
 it. F1 has a switch for all this.
 
+This program updates itself in the same way from the [latest release](../../releases/latest) here: it loads the zip, tries the new version hidden, with
+a copy of the saves, and takes its place only when that works. The old one stays beside it as `Exvius.old.exe`; that one can
+be started, too, and does not replace itself. All this needs a folder that the program may write to.
+
 It needs Windows 10 or 11 (64 bit), a graphics chip with OpenGL ES 2 or OpenGL 4.1, and about 20 GB of free space. Windows may warn about
 an unknown publisher, because the program is not signed. Saves are in `data\files\exvius\state`, older versions in `data\backups`;
 "Manage saves" on the title screen exports and imports the same files as the Android version.
@@ -100,9 +104,10 @@ or to the folder given with `--data`. The log is `data\log.txt`; `--verbose` log
 `--profile FROM TO` samples the game thread (`tools/profile.py` shows the result), `tools/disassemble.py 0xADDRESS|NAME` disassembles the library.
 
 `--latest FILE` takes another `latest.json` for the installation and updates, for example an older one of the Exvius Offline project; `--no-update`
-does not look for a new version.
+does not look for a new version. `--latest-program FILE` does the same for the `latest.json` of this program.
 
-`tools/package.sh DEST` makes the folder for players.
+`tools/package.sh DEST` makes the folder for players. `tools/release.sh NOTES.md` publishes it: raise the version in `src/exvius.rc` first. The release
+also holds a `latest.json` with the version, the address and the SHA-256 of the zip, which every player's copy reads when it starts.
 
 ## Things that are easy to get wrong
 

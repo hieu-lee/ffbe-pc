@@ -96,7 +96,7 @@ static void wait_for_process(DWORD id) {
 }
 
 void restart_program(const std::wstring& more) {
-    if (!headless) note_window(), save_settings();  // the new program reads them at once
+    if (window && !headless) note_window(), save_settings();  // the new program reads them at once
     std::wstring line = GetCommandLineW();
     line = line.substr(0, line.find(L" --after ")) + L" --after " + std::to_wstring(GetCurrentProcessId()) + more;
     if (phone.wanted && line.find(L" --phone") == line.npos) line += L" --phone " + phone.screen;
@@ -465,6 +465,7 @@ int main() {
         else if (a == "--update") updating = true;
         else if (a == "--trial") trial = true;
         else if (a == "--latest") packs_latest = next();
+        else if (a == "--latest-program") program_latest = next();
         else if (a == "--no-picture") gl_no_picture = true;
         else if (a == "--phone") want_phone(find_phone_screen(i + 1 < args.size() && args[i + 1][0] != '-' ? wide(next()) : L""));
         else if (a == "--window") sscanf(next().c_str(), "%dx%d", &width, &height);
@@ -485,7 +486,9 @@ int main() {
     make_parents(data_dir + L"\\");
     lock_data_folder();
     open_log(data_dir + L"\\log.txt");
-    if (trial) {  // of a new version by update.cpp: this folder is data\update\trial, with a copy of the saves
+    logf("version %s of this program", program_version.c_str());
+    if (trial) {  // of a new version by update.cpp: this folder is data\update\trial or data\update-program\trial, with a copy of the saves
+        // An older version of this program may have started this one, so the places and the arguments of a trial must stay.
         std::wstring update = data_dir.substr(0, data_dir.rfind(L'\\')), game = update.substr(0, update.rfind(L'\\'));
         packs_use_folders(update + L"\\packs.json", {update + L"\\files\\", game + L"\\files\\"});
     } else if (!index.empty()) {  // development: missing files are loaded while playing

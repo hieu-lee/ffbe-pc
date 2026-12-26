@@ -1,6 +1,13 @@
 1 24 "exvius.manifest"
 1 ICON "exvius.ico"
 
+// 0, 2, 13, 9 is release 0.2.13-9: the version of the Exvius Offline project that it was tested with, and a number that grows.
+// update.cpp compares it with that of the latest release, and tools/release.sh makes a release of it.
+1 VERSIONINFO
+FILEVERSION 0, 2, 13, 9
+BEGIN
+END
+
 // ask_text in settings.cpp. The numbers are the styles of windows.h, which the resource compiler of the build cannot read:
 // a centred frame with a title and a close button; 1 is OK, 2 Cancel.
 TEXT DIALOGEX 0, 0, 200, 60

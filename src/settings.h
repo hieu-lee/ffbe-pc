@@ -12,7 +12,7 @@ struct Settings {
     bool fullscreen = false;
     int volume = 100;                // percent
     int frame_limit = 60;            // the game never draws faster than it wants itself
-    bool update = true;              // look for a new version of the game at the start
+    bool update = true;              // look for a new version of the game and of this program at the start
     bool run_minimised = false;      // go on playing, with sound, while the window is minimised
     std::wstring data;               // folder of the game data; empty: data\ beside the program
 };

@@ -167,9 +167,14 @@ bool packs_write_index(const std::wstring& path, const PackIndex& index) {
     return write_file_atomic(path, json{{"urls", index.urls}, {"files", files}, {"revision", index.revision}, {"app", as_json(index.program)}}.dump());
 }
 
+bool packs_get(const std::string& url, std::string& out, const std::atomic<bool>& cancel, bool quick) {
+    if (!quick) return http_get(url, 0, 0, out, cancel);
+    return http_get(url, 0, 0, [&](const char* p, size_t n) { out.append(p, n); return !cancel; }, true);
+}
+
 bool packs_look(Published& latest, const std::atomic<bool>& cancel, bool quick) {
     std::string text;
-    if (quick ? !http_get(packs_latest, 0, 0, [&](const char* p, size_t n) { text.append(p, n); return !cancel; }, true) : !http_get(packs_latest, 0, 0, text, cancel)) return false;
+    if (!packs_get(packs_latest, text, cancel, quick)) return false;
     try {
         json j = json::parse(text);
         latest = {text, j.at("revision"), j.value("minAppVersionCode", 0), program_from(j.at("app"))};
