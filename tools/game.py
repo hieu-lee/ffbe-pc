@@ -56,7 +56,7 @@ def settle(limit=60):
         if s.scene == "PictureTutoScene":
             play("tap 683 227", "sleep 1.2")
         elif s.scene == "ShopBundleDetailsScene":
-            play("tap 675 212", "sleep 1.2")
+            play("back", "sleep 1.2")
         elif s.scene not in LOADING and s.items and str(s) == last:
             return s
         else:

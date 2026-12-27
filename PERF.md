@@ -129,6 +129,11 @@ takes that from the picture.
 Tried and dropped: a flip swap chain that goes past the desktop (the wait for OpenGL to finish costs what it saves), and the power plan
 "Maximum Performance" of the graphics chip (1 ms).
 
+## The wide picture
+
+It costs what the upright one does: on Home 4.2 ms of work for a frame against 4.1, on the list of units 2.4 ms against 2.0, both at 60 frames per
+second (`frames`, 8 seconds each). After three fights in a row the program had 3.0 GB, and stayed there.
+
 ## Two hours without a break
 
 7391 s in one run with event bosses one after the other, more than 40 different battles: no crash, normal end. Private memory after

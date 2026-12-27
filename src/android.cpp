@@ -9,6 +9,7 @@
 #include "host.h"
 #include "libc.h"
 #include "packs.h"
+#include "wide.h"
 #include "zip.h"
 
 static std::string_view archive;
@@ -32,6 +33,12 @@ static void open_archive() {
 }
 
 std::shared_ptr<Asset> open_asset(const std::string& name) {
+    if (name.starts_with("wide/")) {
+        auto a = std::make_shared<Asset>();
+        if (!wide_file(name.substr(5), a->unpacked)) return nullptr;
+        a->bytes = a->unpacked;
+        return a;
+    }
     open_archive();
     auto i = archive_entries.find("assets/" + name);
     if (i == archive_entries.end()) return nullptr;

@@ -61,7 +61,7 @@ void log_all_guest_threads();
 // Calls a guest function. Floats go to the vector registers, everything else to x0..x7.
 u64 guest_run(Cpu& c, u64 fn);
 template <class... A> u64 guest_call(u64 fn, A... args) {
-    static_assert(sizeof...(A) <= 8, "arguments on the stack are not supported");
+    static_assert((std::is_floating_point_v<A> + ... + 0) <= 8 && (!std::is_floating_point_v<A> + ... + 0) <= 8, "arguments on the stack are not supported");
     Cpu& c = cpu();
     int gp = 0, fp = 0;
     auto put = [&](auto a) {

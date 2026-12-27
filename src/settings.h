@@ -7,9 +7,13 @@
 inline constexpr int kNoPlace = -1000000;  // the window has no remembered place
 
 struct Settings {
-    int width = 0, height = 0;       // of the window; 0: chosen from the screen
-    int x = kNoPlace, y = kNoPlace;
+    struct Window {
+        int width = 0, height = 0;   // 0: chosen from the screen
+        int x = kNoPlace, y = kNoPlace;
+    };
+    Window upright, wide_one;        // one for each picture
     bool fullscreen = false;
+    bool wide = false;               // a picture of 16 to 9 (wide.h)
     int volume = 100;                // percent
     int frame_limit = 60;            // the game never draws faster than it wants itself
     bool update = true;              // look for a new version of the game and of this program at the start

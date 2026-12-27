@@ -11,7 +11,7 @@ scene() { sed -n 's/^scene //p' <<< "$1"; }
 # Every unit has its own trust master reward, and that label stands still.
 reward() { grep -m1 -E '^t +124 1014 ' <<< "$1"; }
 
-play start --hidden --volume 0 --no-update
+play start --hidden --no-update
 play 'wait title 120' 'tap 360 1100' 'wait play 120' > /dev/null
 python3 "$root/tools/game.py" > /dev/null
 go 192,1208

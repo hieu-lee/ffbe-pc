@@ -8,7 +8,7 @@ out=${EXVIUS_DEV:-/mnt/c/Users/$USER/AppData/Local/ffbe-pc-dev}
 if [ "$1" = start ]; then
     shift
     rm -f "$out"/control/*.txt
-    DETACH=1 exec "$root/tools/dev.sh" --control "$(wslpath -w "$out")\\control" "$@"
+    DETACH=1 exec "$root/tools/dev.sh" --control "$(wslpath -w "$out")\\control" --upright --volume 0 "$@"  # not as the settings say, and silent; what comes after these wins
 fi
 rm -f "$out/control/reply.txt"
 printf '%s\n' "$@" > "$out/control/cmd.tmp"

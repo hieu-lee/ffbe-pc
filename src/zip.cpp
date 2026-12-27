@@ -43,7 +43,7 @@ std::string_view zip_packed(std::string_view a, const ZipEntry& e) {
 bool zip_read(std::string_view a, std::map<std::string, std::string>& files) {
     auto directory = zip_directory(a);
     for (auto& [name, e] : directory) {
-        if (e.size > 64 << 20) return false;
+        if (e.size > 256 << 20) return false;
         std::string_view packed = zip_packed(a, e);
         std::string& out = files[name];
         if (e.method == 0) out = packed;

@@ -23,6 +23,7 @@ out, name, version, url = pathlib.Path(sys.argv[1]), *sys.argv[2:]
 with zipfile.ZipFile(out / name, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for f in sorted((out / "Exvius").rglob("*")):
         if f.is_file():
+            assert f.stat().st_size <= 64 << 20, f"{f.name} is too large: the copies of players up to 0.2.13-9 take no file of more than 64 MB (zip_read) and could never update"
             z.write(f, f.relative_to(out))
 digest = hashlib.sha256((out / name).read_bytes()).hexdigest()
 (out / "latest.json").write_text(json.dumps({"version": version, "url": url, "sha256": digest}, indent=2) + "\n")

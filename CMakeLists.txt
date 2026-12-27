@@ -41,8 +41,16 @@ target_include_directories(mimalloc PUBLIC ${DEPS}/mimalloc-2.2.4/include)
 target_compile_definitions(mimalloc PRIVATE MI_STATIC_LIB _WIN32_WINNT=0x0A00 MI_WIN_USE_FIXED_TLS=1)  # see heap.cpp
 target_compile_options(mimalloc PRIVATE -O2 -w)
 
+# Layouts and pictures for the wide screen: src/wide/ as one ZIP file inside the program.
+file(GLOB WIDE RELATIVE ${CMAKE_SOURCE_DIR}/src/wide CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/wide/*)
+list(TRANSFORM WIDE PREPEND ${CMAKE_SOURCE_DIR}/src/wide/ OUTPUT_VARIABLE WIDE_PATHS)
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/wide.zip DEPENDS ${WIDE_PATHS} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/src/wide
+  COMMAND ${CMAKE_COMMAND} -E tar cf ${CMAKE_BINARY_DIR}/wide.zip --format=zip -- ${WIDE})
+file(WRITE ${CMAKE_BINARY_DIR}/wide.rc "WIDE RCDATA \"${CMAKE_BINARY_DIR}/wide.zip\"\n")
+set_source_files_properties(${CMAKE_BINARY_DIR}/wide.rc PROPERTIES OBJECT_DEPENDS ${CMAKE_BINARY_DIR}/wide.zip)
+
 add_executable(exvius src/main.cpp src/host.cpp src/packs.cpp src/update.cpp src/cpu.cpp src/elf.cpp src/libc.cpp src/stdio.cpp src/threads.cpp src/android.cpp
-  src/jni.cpp src/java.cpp src/local.cpp src/prefs.cpp src/saves.cpp src/settings.cpp src/web.cpp src/phone.cpp src/zip.cpp src/text.cpp src/gl.cpp src/gl_queue.cpp src/gl_state.cpp src/gl_programs.cpp src/audio.cpp src/control.cpp src/profile.cpp src/heap.cpp src/translations.cpp src/faster.cpp src/archive.cpp src/lists.cpp src/png.cpp src/particles.cpp src/frost.cpp src/selftest.cpp src/exvius.rc)
+  src/jni.cpp src/java.cpp src/local.cpp src/prefs.cpp src/saves.cpp src/settings.cpp src/web.cpp src/phone.cpp src/zip.cpp src/text.cpp src/gl.cpp src/gl_queue.cpp src/gl_state.cpp src/gl_programs.cpp src/audio.cpp src/control.cpp src/profile.cpp src/heap.cpp src/translations.cpp src/faster.cpp src/archive.cpp src/lists.cpp src/png.cpp src/particles.cpp src/frost.cpp src/wide.cpp src/selftest.cpp src/exvius.rc ${CMAKE_BINARY_DIR}/wide.rc)
 set(D ${DEPS}/dynarmic CACHE PATH "")
 set(DB ${DEPS}/dyn-win CACHE PATH "")
 set(SDL ${DEPS}/SDL2-2.32.10/x86_64-w64-mingw32)

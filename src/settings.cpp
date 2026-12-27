@@ -20,17 +20,18 @@ using nlohmann::json;
 Settings settings;
 static std::wstring settings_file() { return program_dir + L"\\settings.json"; }
 
+static Settings::Window window_from(const json& j) { return {j.value("width", 0), j.value("height", 0), j.value("x", kNoPlace), j.value("y", kNoPlace)}; }
+
 void load_settings() {
     std::string text;
     if (!read_file(settings_file(), text)) return;
     json j = json::parse(text, nullptr, false);
     if (!j.is_object()) return;
     try {
-        settings.width = j.value("width", 0);
-        settings.height = j.value("height", 0);
-        settings.x = j.value("x", kNoPlace);
-        settings.y = j.value("y", kNoPlace);
+        settings.upright = window_from(j);
+        settings.wide_one = window_from(j.value("wide_window", json::object()));
         settings.fullscreen = j.value("fullscreen", false);
+        settings.wide = j.value("wide", false);
         settings.volume = std::clamp(j.value("volume", 100), 0, 100);
         settings.frame_limit = j.value("frame_limit", 60) == 30 ? 30 : 60;
         settings.run_minimised = j.value("run_minimised", false);
@@ -40,7 +41,10 @@ void load_settings() {
 }
 
 void save_settings() {
-    json j = {{"width", settings.width}, {"height", settings.height}, {"x", settings.x}, {"y", settings.y}, {"fullscreen", settings.fullscreen},
+    const auto &a = settings.upright, &b = settings.wide_one;
+    json j = {{"width", a.width}, {"height", a.height}, {"x", a.x}, {"y", a.y},
+              {"wide_window", {{"width", b.width}, {"height", b.height}, {"x", b.x}, {"y", b.y}}},
+              {"fullscreen", settings.fullscreen}, {"wide", settings.wide},
               {"volume", settings.volume}, {"frame_limit", settings.frame_limit}, {"run_minimised", settings.run_minimised}, {"update", settings.update},
               {"data", narrow(settings.data)}};
     write_file_atomic(settings_file(), j.dump(2) + "\n");
@@ -48,7 +52,7 @@ void save_settings() {
 
 // ---- the settings window
 
-enum { kFullscreen = 100, kVolume, kLimit, kMinimised, kUpdate, kFolder, kClose };
+enum { kFullscreen = 100, kWide, kVolume, kLimit, kMinimised, kUpdate, kFolder, kClose };
 static const int kLimits[] = {30, 60};  // the game itself never asks for more than 60
 
 static LRESULT CALLBACK settings_window(HWND w, UINT message, WPARAM a, LPARAM b) {
@@ -60,6 +64,7 @@ static LRESULT CALLBACK settings_window(HWND w, UINT message, WPARAM a, LPARAM b
     case WM_COMMAND:
         switch (LOWORD(a)) {
         case kFullscreen: { bool on = IsDlgButtonChecked(w, kFullscreen); post_to_game([on] { set_fullscreen(on); }); break; }
+        case kWide: post_to_game([on = IsDlgButtonChecked(w, kWide) != 0] { switch_picture(on); }); break;
         case kMinimised: settings.run_minimised = IsDlgButtonChecked(w, kMinimised); break;
         case kUpdate: settings.update = IsDlgButtonChecked(w, kUpdate); break;
         case kLimit: settings.frame_limit = kLimits[std::max<LRESULT>(0, SendDlgItemMessageW(w, kLimit, CB_GETCURSEL, 0, 0))]; break;
@@ -90,7 +95,7 @@ static void run_settings(HWND parent) {
     if (!registered) return;
     int dpi = (int)GetDpiForWindow(parent);
     auto s = [&](int v) { return MulDiv(v, dpi, 96); };
-    RECT at, size = {0, 0, s(320), s(240)};
+    RECT at, size = {0, 0, s(320), s(268)};
     GetWindowRect(parent, &at);
     DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE;
     AdjustWindowRectExForDpi(&size, style, FALSE, 0, (UINT)dpi);
@@ -107,22 +112,24 @@ static void run_settings(HWND parent) {
     };
     add(L"BUTTON", L"Full screen (F11)", BS_AUTOCHECKBOX | WS_TABSTOP, kFullscreen, 16, 14, 280, 22);
     CheckDlgButton(open, kFullscreen, settings.fullscreen);
-    add(L"BUTTON", L"Keep playing while minimised", BS_AUTOCHECKBOX | WS_TABSTOP, kMinimised, 16, 42, 280, 22);
+    add(L"BUTTON", L"Wide picture (starts the game again)", BS_AUTOCHECKBOX | WS_TABSTOP, kWide, 16, 42, 280, 22);
+    CheckDlgButton(open, kWide, wide_next);
+    add(L"BUTTON", L"Keep playing while minimised", BS_AUTOCHECKBOX | WS_TABSTOP, kMinimised, 16, 70, 280, 22);
     CheckDlgButton(open, kMinimised, settings.run_minimised);
-    add(L"BUTTON", L"Update game and program at the start", BS_AUTOCHECKBOX | WS_TABSTOP, kUpdate, 16, 70, 280, 22);
+    add(L"BUTTON", L"Update game and program at the start", BS_AUTOCHECKBOX | WS_TABSTOP, kUpdate, 16, 98, 280, 22);
     CheckDlgButton(open, kUpdate, settings.update);
-    add(L"STATIC", L"Volume", 0, 0, 16, 106, 90, 22);
-    HWND volume = add(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, kVolume, 104, 102, 200, 28);
+    add(L"STATIC", L"Volume", 0, 0, 16, 134, 90, 22);
+    HWND volume = add(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, kVolume, 104, 130, 200, 28);
     SendMessageW(volume, TBM_SETRANGE, TRUE, MAKELPARAM(0, 100));
     SendMessageW(volume, TBM_SETPOS, TRUE, settings.volume);
-    add(L"STATIC", L"Frame limit", 0, 0, 16, 142, 90, 22);
-    HWND limit = add(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, kLimit, 110, 138, 100, 200);
+    add(L"STATIC", L"Frame limit", 0, 0, 16, 170, 90, 22);
+    HWND limit = add(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, kLimit, 110, 166, 100, 200);
     for (int i = 0; i < 2; i++) {
         SendMessageW(limit, CB_ADDSTRING, 0, (LPARAM)std::to_wstring(kLimits[i]).c_str());
         if (kLimits[i] == settings.frame_limit || !i) SendMessageW(limit, CB_SETCURSEL, (WPARAM)i, 0);
     }
-    add(L"BUTTON", L"Open data folder", WS_TABSTOP, kFolder, 16, 192, 140, 30);
-    add(L"BUTTON", L"Close", BS_DEFPUSHBUTTON | WS_TABSTOP, kClose, 204, 192, 100, 30);
+    add(L"BUTTON", L"Open data folder", WS_TABSTOP, kFolder, 16, 220, 140, 30);
+    add(L"BUTTON", L"Close", BS_DEFPUSHBUTTON | WS_TABSTOP, kClose, 204, 220, 100, 30);
     for (MSG m; GetMessageW(&m, nullptr, 0, 0) > 0;) {
         if (IsDialogMessageW(open, &m)) continue;
         TranslateMessage(&m);

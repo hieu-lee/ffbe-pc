@@ -23,13 +23,22 @@ be started, too, and does not replace itself. All this needs a folder that the p
 It needs Windows 10 or 11 (64 bit), a graphics chip with OpenGL ES 2 or OpenGL 4.1, and about 20 GB of free space. Windows may warn about
 an unknown publisher, because the program is not signed. Saves are in `data\files\exvius\state`, older versions in `data\backups`;
 "Manage saves" on the title screen exports and imports the same files as the Android version.
-The keys 1 to 6 tap the six units of a battle (1 2 above, 3 4 in the middle, 5 6 below), also several at once, for chains.
+The keys 1 to 6 tap the six units of a battle (1 2 above, 3 4 in the middle, 5 6 below; in the wide picture 1 2 3 above, 4 5 6 below), also
+several at once, for chains.
 F1 opens the settings, F11 is full screen, Escape is the back button of the phone. [PERF.md](PERF.md) has the speed on a small laptop.
 [ffbe-cli](https://github.com/hieu-lee/ffbe-cli) lets a program play: it reads the screen as text and sends touches (`take_touch` in
 `src/main.cpp`).
 
 Behind a proxy, start it with `--proxy http://user:password@host:8080` or set `HTTPS_PROXY`; otherwise it uses the proxy of the Windows
 settings. A proxy that opens the encryption needs its certificate among the trusted roots of Windows.
+
+## The wide picture
+
+"Wide picture" in the settings (F1) starts the game again with a picture of 16 to 9, made for a monitor: Home shows all seven places at once,
+lists have two or more columns, a unit stands beside its skills, the maps fill the screen, and battles have the field in full width with the six
+units below it. It is the same game with the same saves; the switch back is in the same place. `--wide` and `--upright` do the same for one
+start. The painted scenes of the original are upright. What is to be seen at their sides was painted for this program with an image model, from
+the originals. Keep the upright picture for a phone and for ffbe-cli.
 
 ## Linux
 
@@ -85,6 +94,7 @@ repository nor the release holds the APK or its data. Both are downloaded from t
 | `src/web.cpp` | web pages of the game in Microsoft Edge WebView2, outside links, bug report |
 | `src/host.cpp`, `packs.cpp`, `settings.cpp`, `main.cpp` | paths, crash log, download of the data, settings, window and frame loop |
 | `src/update.cpp` | finds, loads, tries and installs new versions |
+| `src/wide.cpp`, `src/wide/` | the wide picture: `layouts.txt` moves what the tables of the game place (its language is described in `wide.cpp`), `wings_*.webp` are the sides of painted scenes |
 | `src/phone.cpp` | finds out whether a phone shows the game, and on which screen |
 | `src/control.cpp`, `selftest.cpp`, `profile.cpp` | test tools |
 
@@ -95,6 +105,7 @@ repository nor the release holds the APK or its data. Both are downloaded from t
     tests/saves.sh                                       # save slots, on the title screen
     tests/update.sh                                      # updates, with small made-up packs
     tests/touch.sh                                       # quick swipes and taps on the unit pages
+    tests/wide.sh                                        # the pages of the wide picture
     DETACH=1 tools/dev.sh --volume 50                     # build, start with a window
     tools/play.sh start --hidden                         # start for remote control
     tools/tour.py                                        # opens the main pages and takes pictures
@@ -102,6 +113,8 @@ repository nor the release holds the APK or its data. Both are downloaded from t
     tools/story.py 30                                    # plays story quests for 30 minutes
     tools/events.py 60                                   # plays bosses of the Dimensional Vortex, each once
     tools/measure.py --hidden                            # frame times, processor and memory of the usual scenes
+    tools/play.sh start --hidden --wide --wide-files "$(wslpath -w src/wide)"   # the wide picture; the command `layouts` reads layouts.txt again
+    tools/scenes.py 0 100 scenes.jpg                     # then, on a page other than Home: pictures of the painted scenes of battles, to look for seams
     tools/heavy.py                                       # frame times of a chain of 100 hits by four units
     tools/play.sh 'wait title' 'tap 360 1100' screen 'shot a.png'
 

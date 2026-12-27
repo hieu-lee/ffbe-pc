@@ -33,6 +33,7 @@
 #include "translations.h"
 #include "update.h"
 #include "web.h"
+#include "wide.h"
 
 int screen_width = 720, screen_height = 1280;
 bool headless = false;
@@ -96,10 +97,11 @@ static void wait_for_process(DWORD id) {
     CloseHandle(p);
 }
 
+bool wide_next;
 void restart_program(const std::wstring& more) {
     if (window && !headless) note_window(), save_settings();  // the new program reads them at once
     std::wstring line = GetCommandLineW();
-    line = line.substr(0, line.find(L" --after ")) + L" --after " + std::to_wstring(GetCurrentProcessId()) + more;
+    line = line.substr(0, line.find(L" --after ")) + L" --after " + std::to_wstring(GetCurrentProcessId()) + more + (wide_next ? L" --wide" : L" --upright");
     if (phone.wanted && line.find(L" --phone") == line.npos) line += L" --phone " + phone.screen;
     STARTUPINFOW start{};
     start.cb = sizeof start;
@@ -160,11 +162,27 @@ void lock_data_folder() {
     ExitProcess(0);
 }
 
+static Settings::Window& window_of(bool wide) { return wide ? settings.wide_one : settings.upright; }
+static int monitor_of(const Settings::Window& w) {  // -1: none
+    SDL_Rect r = {w.x, w.y, w.width, w.height};
+    return w.x == kNoPlace ? -1 : SDL_GetRectDisplayIndex(&r);
+}
+
 // Remembers place and size of the window.
 static void note_window() {
     if (headless || phone.on || settings.fullscreen || SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_MAXIMIZED)) return;
-    SDL_GetWindowSize(window, &settings.width, &settings.height);
-    SDL_GetWindowPosition(window, &settings.x, &settings.y);
+    Settings::Window& w = window_of(wide_screen);
+    SDL_GetWindowSize(window, &w.width, &w.height);
+    SDL_GetWindowPosition(window, &w.x, &w.y);
+}
+
+void switch_picture(bool wide) {
+    settings.wide = wide_next = wide;
+    if (!phone.on) SDL_RestoreWindow(window);  // a maximised window has no place of its own
+    note_window();
+    Settings::Window& next = window_of(wide);
+    if (monitor_of(next) != monitor_of(window_of(wide_screen))) next = {};  // the picture stays where the player is, as large as fits there
+    restart_program();
 }
 
 // A window without a frame. It is one line higher than the screen: a window of exactly its size would show
@@ -177,15 +195,16 @@ static void cover_screen(SDL_Rect r) {
 }
 
 static void show_window() {
+    const Settings::Window& w = window_of(wide_screen);
     if (settings.fullscreen) {
-        SDL_Rect screen{}, small{settings.x, settings.y, settings.width, settings.height};
-        SDL_GetDisplayBounds(std::max(0, SDL_GetRectDisplayIndex(&small)), &screen);
+        SDL_Rect screen{};
+        SDL_GetDisplayBounds(std::max(0, monitor_of(w)), &screen);
         return cover_screen(screen);
     }
     SDL_SetWindowBordered(window, SDL_TRUE);
-    SDL_SetWindowPosition(window, settings.x, settings.y);
-    SDL_SetWindowSize(window, settings.width, settings.height);
-    SDL_SetWindowPosition(window, settings.x, settings.y);
+    SDL_SetWindowPosition(window, w.x, w.y);
+    SDL_SetWindowSize(window, w.width, w.height);
+    SDL_SetWindowPosition(window, w.x, w.y);
 }
 
 void set_fullscreen(bool on) {
@@ -258,17 +277,19 @@ static void open_window() {
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    int width = settings.width, height = settings.height, x = settings.x, y = settings.y;
+    auto [width, height, x, y] = window_of(wide_screen);
     SDL_Rect screen{};
-    SDL_GetDisplayUsableBounds(0, &screen);
-    if (width < 200 || height < 200) {  // as tall as the screen allows
+    int monitor = std::max(0, x == kNoPlace ? monitor_of(window_of(!wide_screen)) : monitor_of(window_of(wide_screen)));
+    SDL_GetDisplayUsableBounds(monitor, &screen);
+    if (width < 200 || height < 200) {  // as large as the screen allows
         height = std::max(480, screen.h * 9 / 10);
         width = height * screen_width / screen_height;
+        if (screen.w && width > screen.w * 9 / 10) width = screen.w * 9 / 10, height = width * screen_height / screen_width;
     }
     SDL_Point corner = {x + 40, y - 10};  // a part of the title bar
     bool visible = false;
     for (int i = 0; i < SDL_GetNumVideoDisplays(); i++) visible |= SDL_GetDisplayBounds(i, &screen) == 0 && x != kNoPlace && SDL_PointInRect(&corner, &screen);
-    if (!visible) x = y = (int)SDL_WINDOWPOS_CENTERED;  // the monitor of last time is gone
+    if (!visible) x = y = (int)SDL_WINDOWPOS_CENTERED_DISPLAY(monitor);
     u32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (headless ? SDL_WINDOW_HIDDEN : 0);
     window = SDL_CreateWindow("", x, y, width, height, flags);
     if (!window) {
@@ -315,7 +336,7 @@ static void window_size() {
     int w, h;
     SDL_GL_GetDrawableSize(window, &w, &h);
     if (headless) w = screen_width, h = screen_height;
-    if (w && h) gl_set_window(w, h, phone.on && w > h);
+    if (w && h) gl_set_window(w, h, phone.on && w > h && !wide_screen);
 }
 
 static void start_game() {
@@ -438,6 +459,7 @@ int main() {
     program_dir = exe;
     program_dir.resize(program_dir.rfind(L'\\'));
     load_settings();
+    wide_screen = settings.wide;
     data_dir = settings.data.empty() ? program_dir + L"\\data" : settings.data;
     std::wstring shot, script, selftest, index;
     double run_for = 0, profile_from = -1, profile_to = -1;
@@ -472,6 +494,9 @@ int main() {
         else if (a == "--latest-program") program_latest = next();
         else if (a == "--no-picture") gl_no_picture = true;
         else if (a == "--phone") want_phone(find_phone_screen(i + 1 < args.size() && args[i + 1][0] != '-' ? wide(next()) : L""));
+        else if (a == "--wide") wide_screen = true;
+        else if (a == "--upright") wide_screen = false;
+        else if (a == "--wide-files") wide_folder = wide(next());
         else if (a == "--window") sscanf(next().c_str(), "%dx%d", &width, &height);
         else if (a == "--after") wait_for_process((DWORD)atoi(next().c_str())), restarted = true;
         else if (a == "--verbose") log_level = 2;
@@ -485,6 +510,9 @@ int main() {
         else if (a == "--check") check_shortcuts = true;
         else if (a == "--time") timed_imports = next();
     }
+    if (trial) wide_screen = false;  // its script taps on the upright title
+    wide_next = wide_screen;
+    if (wide_screen) std::swap(screen_width, screen_height);
     if (restarted) phone.asked = kNever;  // by the player, who may be at the PC again
     data_dir = long_path(data_dir);
     make_parents(data_dir + L"\\");
@@ -511,7 +539,7 @@ int main() {
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);  // before what other programs do in the background
 
     open_saves();
-    if (width) settings.width = width, settings.height = height, settings.x = settings.y = kNoPlace;
+    if (width) window_of(wide_screen) = {width, height};
     open_window();
     if (!trial) name_window();
     SDL_SetWindowsMessageHook(take_touch, nullptr);
@@ -532,6 +560,7 @@ int main() {
     t = seconds();
     check_game();
     if (selftest.empty()) use_faster_functions();  // the test compares them with the originals
+    if (wide_screen) use_wide_screen();
     load_translations();
     run_constructors(game);
     logf("constructors in %.2f s", seconds() - t);

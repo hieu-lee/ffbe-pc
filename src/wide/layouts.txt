@@ -1,0 +1,1908 @@
+# Where things are in a wide picture, 1280 x 720; see wide.cpp.
+
+# ---- every page: the player's line above, the ribbon with Back below it, the way to other pages at the bottom
+
+{*}
+fade    +104 4  0 0 1280 92                          010B22 234 0
+frame   +104 5 header_bar_roundedcorners.png 20 12 512 24  37 12 1160 48
+fill    +104 6 267 19 1 24                          93CBFF 78
+fill    +104 6 504 19 1 24                          93CBFF 78
+fill    +104 6 785 19 1 24                          93CBFF 78
+fill    +104 6 995 19 1 24                          93CBFF 78
+fade    +106 -3 0 608 1280 54                        020516 0 245
+fill    +106 -3 0 636 1280 84                        000517 230
+frame   +106 -2 footer_btn_bg.png 60 12 520 34       0 662 1280 58
+fill    +106 -1 240 649 1 45                         92BBF5 65
+fill    +106 -1 440 649 1 45                         92BBF5 65
+fill    +106 -1 640 649 1 45                         92BBF5 65
+fill    +106 -1 840 649 1 45                         92BBF5 65
+fill    +106 -1 1040 649 1 45                        92BBF5 65
+
+[header/layout_header]
+header_top_bg           -
+header_bottom_bg        -
+header_section_line     0 0
+header_emblem_icon      8 -10 91 91
+header_emblem_icon_touch_effect 3 -15 107 107
+header_player_name_label 98 20 . . 20
+header_stamina_time_caption 98 22
+header_stamina_time_label 238 22
+header_lv_up_rest_caption 98 22
+header_lv_up_rest_label 238 22
+header_lv_caption       298 18 . . 18
+header_lv_num           418 17 60 . 20
+header_exp_bar          298 39 180 4
+header_stamina_caption  533 18 . . 18
+header_stamina_num      653 17 100 . 20
+header_stamina_bar      533 39 220 4
+header_coin_icon        809 18 26 26
+header_coin_num         866 20 100 . 20
+header_dia_icon         1018 18 26 26
+header_dia_num          1095 20 80 . 20
+header_dia_shrink_label 1176 22
+header_menu_bg          1202 12 62 48
+header_menu_button      1217 23
+header_touch_rank_area  298 8 180 44
+header_touch_stamina_area 533 8 220 44
+header_touch_menu_area  1200 6 72 58
+
+[header/layout_header@]
+sub_header              0 79 435 62
+sub_header_back_btn     16 65
+sub_header_back_btn_label 24 88
+sub_header_label        145 94
+sub_header_result_label 145 94
+
+[footer/layout_footer@]
+footer_bg               -
+footer_bg_gradation     -
+footer_home             90 618
+footer_unit             290 618
+footer_item             490 618
+footer_shop             690 618
+footer_gacha            890 618
+footer_friend           1090 618
+footer_section_line     1280 720
+footer_gacha_conductor_moogle 980 590
+footer_gacha_conductor_balloon 830 596
+footer_gacha_conductor_text 849 609
+footer_shop_balloon     690 596
+footer_shop_text        699 604
+footer_unit_balloon     290 596
+footer_unit_text        299 604
+footer_gacha_balloon    890 596
+footer_gacha_text       899 604
+
+[title/layout_title@]
+ffbe_logo               320 0
+
+# ---- Friends: two large crests, the rest in one row
+
+[friend/layout_friendTop@]
+reinforcement_setting_btn 284 190 344 180
+reinforcement_setting_btn_back 284 190 344 180
+reinforcement_setting_btn_front 366 200 180 116
+reinforcement_setting_btn_text 290 320 332 24 22
+gift_btn                652 190 344 180
+gift_btn_back           652 190 344 180
+gift_btn_front          734 200 180 116
+gift_btn_text           658 320 332 24 22
+list_btn                46 410 188 140
+list_btn_back           46 410 188 140
+list_btn_front          75 420 130 86
+list_btn_text           52 509 176 24 20
+request_btn             246 410 188 140
+request_btn_back        246 410 188 140
+request_btn_front       275 420 130 86
+request_btn_text        252 509 176 24 20
+serch_btn               446 410 188 140
+serch_btn_back          446 410 188 140
+serch_btn_front         475 420 130 86
+serch_btn_text          452 509 176 24 20
+suggest_btn             646 410 188 140
+suggest_btn_back        646 410 188 140
+suggest_btn_front       675 420 130 86
+suggest_btn_text        652 509 176 24 20
+facebook_btn            846 410 188 140
+facebook_btn_back       846 410 188 140
+facebook_btn_front      875 420 130 86
+facebook_btn_text       852 509 176 24 20
+fbinvite_btn            846 410 188 140
+fbinvite_btn_back       846 410 188 140
+fbinvite_btn_front      875 420 130 86
+fbinvite_btn_text       852 509 176 24 20
+share_btn               1046 410 188 140
+share_btn_back          1046 410 188 140
+share_btn_front         1075 420 130 86
+share_btn_text          1052 509 176 24 20
+
+# ---- Items: the ten that go into battle in one row, below them the kinds
+
+[item/layout_itemTop@]
+line_*                  -
+shadow_*                -
+sample                  -
+item_bg                 0 136 1280 220
+item_frame1             65 152 106 106
+item_frame2             181 152 106 106
+item_frame3             297 152 106 106
+item_frame4             413 152 106 106
+item_frame5             529 152 106 106
+item_frame6             645 152 106 106
+item_frame7             761 152 106 106
+item_frame8             877 152 106 106
+item_frame9             993 152 106 106
+item_frame10            1109 152 106 106
+btn_reset               874 284 176 60
+btn_all                 1066 284 176 60
+btn_item                46 410 188 140
+btn_item_back           46 410 188 140
+btn_item_front          75 420 130 86
+btn_item_text           52 509 176 24 20
+btn_material            246 410 188 140
+btn_material_back       246 410 188 140
+btn_material_front      275 420 130 86
+btn_material_text       252 509 176 24 20
+btn_equip               446 410 188 140
+btn_equip_back          446 410 188 140
+btn_equip_front         475 420 130 86
+btn_equip_text          452 509 176 24 20
+btn_ac                  646 410 188 140
+btn_ac_back             646 410 188 140
+btn_ac_front            675 420 130 86
+btn_ac_text             652 509 176 24 20
+btn_visioncard          846 410 188 140
+btn_visioncard_back     846 410 188 140
+btn_visioncard_front    875 420 130 86
+btn_visioncard_text     852 509 176 24 20
+btn_craft               1046 410 188 140
+btn_craft_back          1046 410 188 140
+btn_craft_front         1075 420 130 86
+btn_craft_text          1052 509 176 24 20
+
+# ---- Shop
+
+{ShopTopScene}
+move 2  100 160 40 16  208 224
+
+[shop/layout_shopTop@]
+shop_top_lapis_detail_btn 1076 76
+img_banner              328 142 624 125
+gacha_arrow_gold_l      276 164
+gacha_arrow_gold_r      956 164
+btn_layout_offset       0 0
+btn_layout_offset_banner 0 0
+btn_scrollarea_offset   0 136 1280 484
+scrollbar_shop          1258 280 12 330
+
+[shop/layout_shopTop_btn@]
+btn_layout              0 0 1280 600
+btn_shop1               178 276 300 180
+btn_shop1_back          178 276 300 180
+btn_shop1_front         238 286 180 116
+btn_shop1_text          184 406 288 24 22
+btn_shop2               490 276 300 180
+btn_shop2_back          490 276 300 180
+btn_shop2_front         550 286 180 116
+btn_shop2_text          496 406 288 24 22
+btn_shop3               802 276 300 180
+btn_shop3_back          802 276 300 180
+btn_shop3_front         862 286 180 116
+btn_shop3_text          808 406 288 24 22
+btn_shop4               40 464 150 140
+btn_shop4_back          40 464 150 140
+btn_shop4_front         50 474 130 86
+btn_shop4_text          46 563 138 24 20
+btn_shop5               190 464 150 140
+btn_shop5_back          190 464 150 140
+btn_shop5_front         200 474 130 86
+btn_shop5_text          196 563 138 24 20
+btn_shop6               340 464 150 140
+btn_shop6_back          340 464 150 140
+btn_shop6_front         350 474 130 86
+btn_shop6_text          346 563 138 24 20
+btn_shop7               490 464 150 140
+btn_shop7_back          490 464 150 140
+btn_shop7_front         500 474 130 86
+btn_shop7_text          496 563 138 24 20
+btn_shop8               640 464 150 140
+btn_shop8_back          640 464 150 140
+btn_shop8_front         650 474 130 86
+btn_shop8_text          646 563 138 24 20
+btn_shop9               790 464 150 140
+btn_shop9_back          790 464 150 140
+btn_shop9_front         800 474 130 86
+btn_shop9_text          796 563 138 24 20
+btn_shop10              940 464 150 140
+btn_shop10_back         940 464 150 140
+btn_shop10_front        950 474 130 86
+btn_shop10_text         946 563 138 24 20
+btn_shop11              1090 464 150 140
+btn_shop11_back         1090 464 150 140
+btn_shop11_front        1100 474 130 86
+btn_shop11_text         1096 563 138 24 20
+
+# ---- Units: the party on the terrace, the pages in one row
+
+{UnitTopScene}
+move 3  638 298 4 4  0 -3000
+picture 1 1 battlebg:battle_bg_0006_01.jpg 0 0 1280 459  0 196 1280 459
+fill    1 2 0 0 1280 459                             020D30 90
+fade    1 2 0 0 1280 150                             010B22 200 0
+fade    1 2 0 300 1280 112                           00051B 0 225
+fill    1 2 0 411 1280 48                            01091F 235
+piece   1 3 common_line_gd.png 0 411 1280 2
+piece   1 3 common_line_gd.png 0 457 1280 2
+
+[unit/layout_unitTop@]
+party_bg_offset         0 150
+btn_unit_list           24 470 176 140
+btn_unit_list_back      24 470 176 140
+btn_unit_list_front     47 480 130 86
+btn_unit_list_text      30 569 164 24 20
+btn_unit_warehouse      200 470 176 140
+btn_unit_warehouse_back 200 470 176 140
+btn_unit_warehouse_front 223 480 130 86
+btn_unit_warehouse_text 206 569 164 24 20
+btn_unit_conversion     376 470 176 140
+btn_unit_conversion_back 376 470 176 140
+btn_unit_conversion_front 399 480 130 86
+btn_unit_conversion_text 382 569 164 24 20
+btn_unit_mix_auto       552 470 176 140
+btn_unit_mix_auto_back  552 470 176 140
+btn_unit_mix_auto_front 575 480 130 86
+btn_unit_mix_auto_text  558 569 164 24 20
+btn_unit_mix            728 470 176 140
+btn_unit_mix_back       728 470 176 140
+btn_unit_mix_front      751 480 130 86
+btn_unit_mix_text       734 569 164 24 20
+btn_unit_beast          904 470 176 140
+btn_unit_beast_back     904 470 176 140
+btn_unit_beast_front    927 480 130 86
+btn_unit_beast_text     910 569 164 24 20
+btn_unit_gillshop       1080 470 176 140
+btn_unit_gillshop_back  1080 470 176 140
+btn_unit_gillshop_front 1103 480 130 86
+btn_unit_gillshop_text  1086 569 164 24 20
+
+[parade/layout_parade_party_common]
+parade_party_element_arrow_left 524 -67
+parade_party_element_arrow_right 754 -67
+parade_party_unit_bg*   . -3000 1280
+party_name_btn          530 -75
+party_leader_skill_bg   -
+party_leader_skill_icon 60 274 36 24
+party_leader_skill_text 110 276 1130 . 20
+
+[mission/layout_mission_start_party]
+mission_start_unit_bg_*  . -3000 1280
+mission_start_unit_bg   0 0 1280 300
+mission_start_unit_scroll_area_smn . . 1280
+mission_start_unit_stand 87 2
+mission_start_party_name 542 -71
+party_name_btn          530 -75
+mission_start_pos_mark_* 634 -30
+mission_start_arrow_l   10 100
+mission_start_arrow_r   1246 100
+party_leader_skill_bg   -
+party_leader_skill_icon 60 274 36 24
+party_leader_skill_text 110 276 1130 . 20
+
+[mission/layout_mission_start_party_nosmn]
+mission_start_unit_bg_*  . -3000 1280
+mission_start_unit_bg   0 0 1280 300
+mission_start_unit_stand 87 2
+mission_start_party_name 542 -71
+party_name_btn          530 -75
+mission_start_pos_mark_* 634 -30
+mission_start_arrow_l   10 100
+mission_start_arrow_r   1246 100
+
+[mission/layout_mission_start_btn]
+mission_start_btn_item_off 329 -90
+mission_start_btn_item_on 329 -90
+mission_start_btn_item_label 342 -77
+
+[mission/layout_mission_start_btn_repeat]
+mission_start_btn_item_off 329 -90
+mission_start_btn_item_on 329 -90
+mission_start_btn_item_label 342 -77
+mission_start_btn_repeat_off 167 -90
+mission_start_btn_repeat_on 167 -90
+mission_start_btn_repeat_label 180 -76
+
+[mission/layout_mission_start_stamina_info]
+*                       +146 +-90
+
+[mission/layout_mission_start_friend]
+mission_start_friend_*  +42
+mission_start_item_*    +180
+mission_start_scroll_*  +180
+
+[mission/layout_mission_start@]
+mission_start_unit_offset 0 150
+mission_start_friend_offset 0 462
+mission_start_btn_offset 775 590
+mission_start_stamina_info_offset 775 595
+mission_start_use_item_confirm_offset 320 220
+mission_start_cond_btn  880 54
+mission_start_option_btn 1018 74
+mission_start_option_btn_sub_header 1018 74
+mission_start_party_slot_load_btn 1073 54
+mission_start_party_slot_save_btn 1163 54
+mission_start_party_change_btn 1106 478 126 126
+
+# ---- Home: the courtyard in full width, round icons above, the party in the middle, all places to go to in one row
+
+{HomeScene}
+fill    2 20 0 0 1280 720                            132A64 33
+fade    2 20 0 55 1280 124                           000924 124 0
+fade    2 21 0 398 1280 238                          000C28 0 245
+picture 11 -9 wide/glow.png -30 434 284 232 0 0 0 0 142 1658AE
+picture 11 -9 wide/glow.png 146 434 284 232 0 0 0 0 142 1658AE
+picture 11 -9 wide/glow.png 322 434 284 232 0 0 0 0 142 1658AE
+picture 11 -9 wide/glow.png 498 434 284 232 0 0 0 0 225 1658AE
+picture 11 -9 wide/glow.png 674 434 284 232 0 0 0 0 142 1658AE
+picture 11 -9 wide/glow.png 850 434 284 232 0 0 0 0 142 1658AE
+picture 11 -9 wide/glow.png 1026 434 284 232 0 0 0 0 142 1658AE
+10      0 -30
+14      981 311
+piece   14 -1 home_mainmenu_orbBackground.png 141 221 92 28
+
+[home/layout_home@]
+unit_bg                 0 -168 1280 1024
+home_bg_gradation_*     -
+info_bg_offset          -
+home_ornament_vision_card_offset 52 103
+home_unit_offset        0 0
+home_grandmission_offset 498 140
+home_info_message       506 96
+[home/layout_home_unit]
+home_unit_1             347 279
+home_unit_2             521 259
+home_unit_3             696 307
+home_unit_4             857 258
+home_unit_5             1019 297
+
+[home/layout_home_icons]
+home_icon_1             11 106
+home_icon_2             124 98
+home_icon_3             228 91
+home_icon_4             336 98
+home_icon_5             835 95
+home_icon_6             949 104
+home_icon_7             1047 94
+home_icon_10            1163 91
+home_icon_8             1164 196
+home_icon_9             1164 298
+
+[home/layout_home_bottom_parts]
+*                       -
+
+
+# ---- The Dimensional Vortex: banners in two columns
+
+{GateScene}
+move    101 -20 -30 440 130  0 10
+columns 2 -8 253
+
+[gate/layout_gate@]
+bottomline              -
+shadow_line             -
+another_world_icon      1168 -4
+seal_area_icon          1168 -4
+world_icon              1060 -4
+home_icon               1168 -4
+gate_tab_offset         0 88
+clip_area               0 178 1280 524
+scrl_area               0 178 1280 524
+scrl_bar                1264 182 14 516
+gate_banner_offset      . 183
+clip_area               . . . x2
+scrl_area               . . . x2
+
+[gate/layout_gate_tab]
+gate_tab_bg             0 -5 1280
+gate_tab_event          190
+gate_tab_training       370
+gate_tab_special        550
+gate_tab_enemy          730
+gate_tab_ordeal         910
+
+{GateDungeonScene}
+columns 2 -8 250
+
+[gate/layout_gateDungeon@]
+bottom_line             -
+shadow_line             -
+scrl_area_bg            -
+clip_area               0 148 1280 556
+scrl_area               0 148 1280 556
+scrl_bar                1264 152 14 548
+world_icon              1048 54
+home_icon               1156 54
+item_count_offset       440 90
+clip_area               . . . x2
+scrl_area               . . . x2
+
+{GateMissionScene|DungeonScene}
+base 1
+columns 5 -8 168
+
+# ---- Before a quest: its challenges, the companion, the party
+
+[mission/layout_mission_challenge@]
+home_icon               1168 54
+capture_icon            1060 54
+mission_result_challenge_list_offset 0 152 1280 468
+mission_result_challenge_item_first_offset 0 196
+mission_challenge_btn_next_offset 568 628
+mission_result_challenge_scroll_clip_area 640 196 640 424
+mission_result_challenge_scroll_area 640 196 640 424
+mission_result_challenge_scroll_bar 1266 200 10 416
+mission_challenge_tab_1_* 440 80
+mission_challenge_tab_2_* 740 80
+mission_challenge_tab_new 736 86
+mission_result_challenge_uniqueunits_bg 1010 624
+label_uniqueunits_text  1181 648
+label_uniqueunits_counter 1181 674
+mission_unit_challenge_scroll_* 0 152 1280 468
+mission_unit_challenge_scroll_bar 1266 156 10 460
+mission_result_challenge_extra_list_offset 0 152
+mission_result_challenge_extra_item_first_offset 0 190
+
+[mission/layout_mission_result_challenge_list]
+mission_result_challenge_list 0 0 1280 468
+mission_result_challenge_list_top 0 0 1280
+mission_result_challenge_list_bottom -
+mission_result_challenge_label 800 10
+
+{MissionChallengeScene}
+base 1
+9       640 -170
+
+{SupportSelectScene}
+base 1
+columns 7 -12 168
+
+[reinforcement/layout_reinforcement_list@]
+reinforcement_sort_bg   -
+reinforcement_list_tab_offset 0 126
+reinforcement_list_scroll_* 0 214 1280 490
+reinforcement_list_scroll_bar 1262 218 16 482
+frame_offset            . 214
+reinforce_sort*         1100 78
+reinforce_update_btn    960 78
+reinforce_update_countdown_text 1033 61
+reinforce_update_later_text 988 62
+reinforce_update_sec_text 1054 62
+view_order              860 104
+view_info               870 80
+*_scroll_area           . . . x2
+*_scroll_clip           . . . x2
+
+[reinforcement/layout_reinforcement_list_tab]
+reinforcement_list_tab_bg 0 0 1280
+reinforcement_list_tab_1 180
+reinforcement_list_tab_2 375
+reinforcement_list_tab_3 570
+reinforcement_list_tab_4 765
+reinforcement_list_tab_5 960
+
+{ReadyForMissionScene}
+base 2
+move 4  638 298 4 4  0 -3000
+picture 2 11 battlebg:battle_bg_0003_01.jpg 0 0 1280 459  0 190 1280 459
+fill    2 12 0 0 1280 459                             001127 95
+fade    2 12 0 0 1280 150                             010B22 200 0
+fade    2 12 0 300 1280 112                           00051B 0 225
+fill    2 12 0 411 1280 48                            01091F 235
+piece   2 13 common_line_gd.png 0 411 1280 2
+piece   2 13 common_line_gd.png 0 457 1280 2
+fill    2 13 416 491 1 190                            9CD3FF 90
+fill    2 13 917 491 1 190                            9CD3FF 90
+
+[map/layout_questSelect@]
+cliparea                0 144 1280 1116
+scrlarea                0 148 1280 1112
+bottom_line             -
+scrlbar                 1262 152 16 548
+use_item_confirm_offset 320 140
+home_icon               1168 54
+item_count_offset       440 90
+
+# ---- Battle: the field in full width, the six panels in two rows below it
+
+{*BattleScene}
+fade    3 -9 0 440 1280 130                          000517 0 225
+fill    3 -9 0 570 1280 150                          000517 225
+
+move    19 1085 524 116 80  -20 0
+move    19 1203 524 116 80  -40 0
+move    22 1321 524 116 80  -354 86
+move    19 1114 611 166 86  -9 2
+fill    +17 -9 0 0 1280 720                          000517 130
+move    3 490 24 142 38  610 0
+move    4 490 24 142 38  610 0
+
+[battle/layout_battle@]
+main_canvas             0 168
+info_canvas             0 4
+
+[battle/layout_battle_common]
+field_area              0 -28 1280 560
+enemy_area              0 -18 640 440
+party_panel             -2000 0
+Image_18                -2000 0
+battle_com_bg           -2000 0
+cmd_baloon              10 349
+cmd_mini                7 348
+unit_thum               45 357
+unit_name               102 363
+unit_limit_gage         216 360
+status_left             140 338
+status_center           170 338
+status_right            200 338
+unit_hp_gage            26 398
+unit_barrier_gage       19 398
+unit_hp_now             67 395
+unit_hp_slash           138 395
+unit_hp_max             148 401
+unit_mp_gage            220 398
+unit_mp_now             261 395
+unit_panel1             12 352 316 84
+unit_panel2             332 352 316 84
+unit_panel3             652 352 316 84
+unit_panel4             12 438 316 84
+unit_panel5             332 438 316 84
+unit_panel6             652 438 316 84
+auto_btn                963 356
+memory_btn              1113 356
+reset_btn               963 442
+menu_btn                1113 442
+monster_name_base       0 -177
+monster_hp_gage         3 -123
+monster_name            49 -152
+monster_name_base_break 0 -177
+monster_hp_gage_break   3 -123
+monster_name_break      49 -152
+monster_break_gage_back 7 -79
+monster_break_gage      3 -83
+monster_break           49 -107
+monster_name_base_raid  +0 +-601
+monster_name_raid       +0 +-601
+monster_hp_base_raid    +0 +-601
+monster_hp_bar_raid     +0 +-601
+monster_hp_gauge_raid   +0 +-601
+monster_raid_lv_label   +0 +-601
+monster_raid_lv_param   +0 +-601
+summon_gage_base        828 -160
+summon_gage_bg          -2000 0
+enemy_buff_disp*        +-229 +-475
+enemy_debuff_disp*      +-229 +-475
+unit_dot1               797 26
+unit_dot2               696 125
+unit_dot3               806 237
+unit_dot4               1025 14
+unit_dot5               943 115
+unit_dot6               1070 231
+
+[battle/layout_battle_info]
+skill_name              320 6
+skill_desc              350 28
+pause_label             592 300
+talk_window             320 6
+talk_name               399 20
+talk_msg                361 57
+talk_cursor             914 115
+talk_thum               333 12
+
+[battle/layout_chain_info]
+*                       +320
+
+[battle/layout_battle_magic_menu]
+<850 *                  +12 +-594
+>=850 *                 +12 +-416
+magic_menu_list_base     -2000
+magic_menu_scrl_area     0 -72 664 484
+magic_menu_touch_area    0 -76 664 490
+magic_menu_scrl_bar      644 -66 8 472
+magic_menu_return        486 410
+magic_unit_thum          300 452
+magic_unit_mp_base       366 460
+magic_unit_mp_gage       369 480
+magic_unit_mp_num        408 458
+
+[battle/layout_battle_item_menu]
+*                       +12 +-594
+item_menu_list_base     -2000
+item_menu_scrl_area     0 -72 664 484
+item_menu_touch_area    0 -76 664 490
+item_menu_scrl_bar      644 -66 8 472
+item_menu_return        486 410
+
+[battle/layout_battle_sp_menu]
+*                       +12 +-594
+sp_menu_list_base     -2000
+sp_menu_scrl_area     0 -72 664 484
+sp_menu_scrl_bar      644 -66 8 472
+sp_menu_return        486 410
+sp_unit_thum          300 452
+sp_unit_mp_base       366 460
+sp_unit_mp_gage       369 480
+sp_unit_mp_num        408 458
+
+[battle/layout_battle_summon_menu]
+*                       +12 +-594
+summon_menu_list_base     -2000
+summon_menu_scrl_bar      644 -66 8 472
+summon_menu_return        486 410
+
+[battle/layout_battle_unit_status_window*]
+enemy_status_*          +655
+player_status_*         +652
+
+[battle/layout_battle_menu_top]
+*                       +320
+battle_menu_top_dunge_bg 320 92
+battle_menu_top_battle* . +-38
+battle_menu_top_battle_bg 320 61
+unit_base_pos           168 216
+battle_menu_top_get_total . 566
+battle_menu_top_*_icon  . +-167
+battle_menu_top_*_num   . +-167
+battle_menu_top_return  1090 566
+battle_menu_top_guide   330 648
+battle_menu_top_location_name -
+battle_menu_top_tab*    . 622
+
+[map/layout_mapMenu_unit]
+unit_frame1             0 0
+unit_frame2             316 0
+unit_frame3             632 0
+unit_frame4             0 180
+unit_frame5             316 180
+unit_frame6             632 180
+
+[map/layout_mapMenu@]
+*                       +320
+base_frame1             320 93
+unit_base_pos           168 150
+town_map_unit_base      168 200
+base_frame2             . 504
+icon_*                  . +-333
+icon_star               . 94
+*_num                   . +-333
+summon_*                . +-333
+base_frame3             -
+com_*                   . 542
+map_questreport_badge   . 559
+btn_menu_back           1090 560
+
+# ---- Results: what was won on the left, the finds on the right
+
+{ResultSummaryScene}
+fit     7 700 596
+move    6 0 590 640 60  640 -440
+move    7 0 598 640 3000  640 -492
+shorten 7 492
+
+{ResultUnitExpScene}
+columns 6 -6 163
+
+{ResultChallengeScene}
+move    5 0 362 600 460  640 -180
+
+[result/layout_result@]
+result_ticker_offset    320 4
+result_use_item_popup_offset 320 140
+result_result_effect    320 60
+result_stage_clear_bonus_offset 320 260
+result_rank_up_offset   320 250
+result_summary_offset   0 118
+result_parade_offset    320 60
+result_damage_rank_offset 320 140
+result_rematch_btn_offset 298 612
+result_next_btn_offset  533 612
+result_helper_btn_offset 60 625
+result_damage_popup_offset 320 85
+result_rematch_popup_offset 320 160
+result_friend_request_popup_offset 320 170
+
+{EquipGrowResultPointScene|RaidResultPointScene}
+fit  6 1000 564
+move 6 40 320 300 240  320 0
+move 6 390 320 50 240  500 0
+
+[result/layout_result_equip_grow_point|result/layout_result_raid_point]
+result_*                +320
+result_equip_grow_point_bg . . . 440
+result_equip_grow_point_equip_grow_point_bg . . . 285
+result_raid_point_bg    . . . 500
+result_raid_point_raid_point_bg . . . 310
+result_equip_grow_point_total_text . 352
+result_raid_point_total_text . 420
+
+[result/layout_result_summary]
+result_summary_bg       0 0 1280 486
+result_summary_clip_area 10 80 1260 400
+result_summary_point_bg . . . 470
+result_summary_scrl_area . . . 395
+result_summary_scrl_bar 1255 . . 395
+result_summary_item_bg  650 5 . 470
+result_summary_item_title_bg 30 470
+result_summary_item_title_text 40 474
+result_summary_item_clip_area 650 80 . 395
+result_summary_item_scrl_area 650 80 . 395
+result_summary_item_scrl_bar 1255 80 . 395
+
+[mission/layout_mission_result@]
+mission_result_result_eff_offset 320 60
+mission_result_subheader_offset 0 79
+mission_result_bg_offset 320 140
+mission_result_bg_offset_2 320 60
+mission_result_lvup_text_offset 427 560
+mission_result_eventpoint_bg_offset 320 500
+mission_result_btn_next_offset 568 618
+mission_result_btn_rebattle_offset 333 618
+mission_result_ticker_offset 320 4
+
+[mission/layout_mission_result_unit_exp@]
+mission_result_unit_exp_title_offset 320 4
+mission_result_unit_exp_sub_title_offset 0 94
+mission_result_unit_exp_unit_list_offset 0 146
+mission_result_unit_exp_scrl_area 0 146 1280 466
+mission_result_unit_exp_clip_area 0 146 1280 466
+mission_result_unit_exp_scrl_bar 1264 150 14 458
+mission_result_unit_exp_next_btn 568 622
+
+[mission/layout_mission_result_challenge@]
+mission_result_challenge_subtitle_offset 528 84
+mission_result_challenge_btn_next_offset 568 622
+mission_result_challenge_list_offset 0 140 1280 470
+mission_result_challenge_item_first_offset 0 184
+mission_result_challenge_scroll_clip_area 640 184 640 424
+mission_result_challenge_scroll_area 640 184 640 424
+mission_result_challenge_scroll_bar 1266 188 10 416
+mission_result_challenge_extra_scroll_* 0 140 1280 470
+mission_result_challenge_extra_scroll_bar 1266 144 10 460
+
+# ---- Maps: the picture in full, the buttons in the corners
+
+[map/layout_world@]
+btn_craft               1166 260
+btn_icon1               1060 60
+btn_icon2               1168 60
+btn_icon3               16 510
+btn_icon4               1168 596
+world_questreport       18 622
+world_questreport_badge 200 622
+clip_area               0 150 1280 560
+scrl_area               0 150 1280 560
+scrl_bar                1262 156 14 546
+select_window           335 48
+
+{LandScene}
+2       320 0
+move    2 638 530 4 4  -320 0
+
+[land/layout_land@]
+land_image              . . 1280
+btn_craft               1166 260
+btn_icon1               1060 60
+btn_icon2               1168 60
+btn_icon3               16 510
+btn_icon4               1168 596
+map_change_btn          1060 596
+land_questreport        18 622
+land_questreport_badge  200 622
+
+{AreaScene}
+move    101 0 40 320 34  14 90
+
+[map/layout_area@]
+btn_icon1               1060 60
+btn_icon2               1168 60
+btn_icon3               1168 170
+btn_icon4               1168 596
+map_change              1060 596
+item_count_offset       440 90
+scrl_area               0 60 1280 640
+area_questreport        18 622
+area_questreport_badge  200 622
+bottom_icon_list_offset 320 596
+
+# ---- Windows that are too tall for a wide picture
+
+# get smaller by themselves (put_in_middle in wide.cpp). These have rules, because they hold a list or stand beside something.
+
+[panelquest/PanelQuest_popup@]
+*                       +16 +-61
+window_corner_lt_pq     20 70
+window_corner_rt_pq     1204 70
+window_corner_lb_pq     20 648
+window_corner_rb_pq     1204 648
+window_line_left_pq     21 115 . 544
+window_line_right_pq    1205 115 . 544
+window_line_top_pq      75 70 1130
+window_line_bottom_pq   75 648 1130
+window_base_pq          32 87 1216 606
+btn_close__pq           1207 60
+window_base_pq_footer   650 196
+window_base_pq_reward_footer 650 385
+pq_panel_reward_scrollarea_* 651 219
+pq_moogle_offset        616 470
+pq_window_page_no_*     +610 +-205
+pq_arrow_large_*        +610 +-205
+pq_panel_lockscreen     32 90 1216 600
+pq_panel_lockscreen_txt 393 280
+pq_panel_lockscreen_prg_text 468 450
+pq_panel_lockscreen_allclr_txt 390 250
+pq_panel_allcomplete_txt 331 83
+
+[panelquest/PanelQuest_reward_panel_complete@]
+*                       .
+
+[panelquest/PanelQuest_quest_popup]
+*                       +320 +-76
+
+[panelquest/PanelQuest_event_title]
+pq_event_*              +320 +-11
+pq_event_title_date_*   +390 +-47
+pq_event_title_limited_date_label +390 +-47
+pq_event_title_position_* -
+
+{InformationListScene}
+columns 4 -4 112
+
+[information/layout_info_list@]
+full
+info_list_scrl_area     0 226 1280 376
+info_list_scrl_clip     0 218 1280 388
+info_list_scrl_bar      1262 230 16 368
+info_list_frame_offset  8 226
+info_list_banner_offset 320 -400
+info_list_subheader_offset 0 -400
+info_list_subtitle_offset 0 230
+info_list_tab_offset    320 128
+info_server_time_bg     870 88
+info_server_time_label  430 96 . . 18
+info_list_line          -
+*_scrl_area             . . . x2
+*_scrl_clip             . . . x2
+
+{sgEmblemEventScene}
+columns 8 -4 168
+
+[shop/layout_emblemMain@]
+full
+bg_line                 -
+shadow_*                -
+er_disclaimer_*         -
+emblemreward_info_*     1090 78
+emblemreward_info_txt   1100 87
+clip_area_wkreward      0 246 1280 720
+scrl_area_wkreward      0 246 1280 720
+scrl_bar_wkreward       1262 250 14 352
+clip_area_mthreward     . . . x2
+scrl_area_mthreward     . . . x2
+
+{SpChallengeListScene}
+columns 5 -6 168
+
+[spchallenge/layout_sp_challenge_list@]
+full
+sp_challenge_list_clip_area 0 152 1280 480
+sp_challenge_list_scrl_area 0 152 1280 480
+sp_challenge_list_scrl_bar 1264 156 14 472
+sp_challenge_list_category_offset 320 40
+sp_challenge_list_footer_offset 320 650
+sp_challenge_list_num_bg 1090 654
+*_clip_area             . . . x2
+*_scrl_area             . . . x2
+
+{MailTopScene}
+columns 2 -6 95
+
+[mail/layout_mail_list@]
+mail_list_offset        0 72
+mail_list_paging_offset 640 528
+mail_list_scroll_area   0 150 1280 384
+mail_list_scroll_bar    1262 154 16 376
+mail_list_scroll_area   . . . x2
+
+[mail/layout_mail_list_paging]
+mail_list_paging_top_line -
+
+[mail/layout_mail_list]
+mail_list_btn_bg        -
+mail_list_page_info     840 27
+mail_list_btn_*         +640
+
+# ---- Lists of units: two rows of five beside each other
+
+{*UnitListScene|*UnitChangeScene|*UnitSelectListScene|UnitEnhanceListScene|UnitConditionListScene|UnitWareHouse*Scene|UnitSellTransformListScene}
+base 1
+columns 3 -4 180
+
+[unit/layout_unitList@]
+full
+unitlist_quantity_with_warehouse 1092 492
+unitlist_header_offset  640 64
+unitlist_unit_tab_offset 0 126
+unitlist_scrl_area      0 146 1280 460
+unitlist_clip_area      0 146 1280 460
+unitlist_scrl_bar       1262 150 16 452
+unitlist_*_enable_unit_box_tab 0 214 1280 392
+unitlist_scrl_bar_enable_unit_box_tab 1262 218 16 384
+*_scrl_area*            . . . x2
+*_clip_area*            . . . x2
+
+[unit/layout_unitlist_header]
+unitlist_line           -
+unitlist_shadow_top     -
+
+[unit/layout_unitList_box_tab]
+unitlist_unit_box_tab_bg 0 0 1280
+unitlist_normal*        170
+unitlist_awakenable*    170
+unitlist_other*         530
+unitlist_latent*        530
+unitlist_all*           890
+
+[unit/layout_unit_warehouse_list@]
+full
+unit_warehouse_list_quantity* 1092 492
+unit_warehouse_list_*_enable_unit_box_tab 0 214 1280 392
+unit_warehouse_list_scroll_bar_enable_unit_box_tab 1262 218 16 384
+unit_warehouse_list_*_area_with_info_area 0 146 1280 388
+unit_warehouse_list_scroll_bar_with_info_area 1262 150 16 380
+unit_warehouse_list_*_area_enable_unit_box_tab_with_info_area 0 214 1280 320
+unit_warehouse_list_scroll_bar_enable_unit_box_tab_with_info_area 1262 218 16 312
+unit_warehouse_list_quantity_with_info_area 1092 502
+unit_warehouse_list_info_offset 320 528
+*_clip_area*            . . . x2
+*_scroll_area*          . . . x2
+
+# ---- One unit: values on the left, skills and rewards on the right
+
+{UnitDetailScene}
+base 1
+move 3  0 0 640 5000  650 30
+
+[unit/layout_unit_detail@]
+unit_detail_header_offset 0 82
+unit_detail_statusbg_offset 0 206
+unit_detail_sublimation_tab_offset 0 538
+unit_detail_resist_offset 640 158
+unit_detail_leader_skill_offset 640 301
+unit_detail_limit_offset 640 381
+unit_detail_bonds_offset 640 509
+unit_detail_category_announce_offset 640 492
+unit_detail_noequip_confirm_offset 340 150
+unit_detail_scrlarea    640 90 640 610
+unit_detail_scrlbar     1264 94 16 602
+unit_detail_equip_resist_offset 0 271
+unit_detail_flick_area  0 200 640 380
+unit_sublimation_scroll_area 640 90 642 610
+unit_sublimation_scroll_bar 1264 94 16 602
+unit_sublimation_statusbg_offset 0 206
+
+[unit/layout_unit_detail_header]
+unit_notice_icon        28 516
+unit_notice_text        60 520
+
+# ---- Lists of items, shops and friends: two columns
+
+{ItemListScene}
+columns 3 -4 116
+
+{ItemAbilityListScene}
+columns 3 -4 116
+
+[item/layout_itemList@]
+full
+shadow_top              -
+btn_*                   . 83
+disp_order              . 84
+disp_kind               . 103
+item_clip_area          0 164 1280 438
+item_scrl_area          0 164 1280 438
+item_scrl_bar           1262 168 16 430
+item_clip_area_ability  0 246 1280 360
+item_scrl_area_ability  0 246 1280 360
+item_scrl_bar_ability   1262 250 16 352
+itemlist_tab_offset     320 146
+line_top                -
+item_clip_area*         . . . x2
+item_scrl_area*         . . . x2
+
+{NVShopItemListScene_sg}
+columns 3 -6 128
+
+[shop/layout_shopList@]
+full
+btn_point_detail_offset 890 70
+point_desc_offset       320 146
+point_desc_exchange_offset 320 146
+clip_area_shop_exchange 0 336 1280 270
+scrl_area_shop_exchange 0 336 1280 270
+scrl_bar_shop_exchange  1264 340 14 262
+shopList_reward_window_offset 328 20
+bg_line                 -
+clip_area*exchange      . . . x2
+scrl_area*exchange      . . . x2
+clip_area               . . . x2
+scrl_area               . . . x2
+
+{sgShopSummonCoinTopScene}
+columns 2 -8 170
+
+[shop/layout_shopList_exchange@]
+full
+bg_line_sc              -
+sc_store_banner_list_offset 0
+clip_area_sc            . . . x2
+scrl_area_sc            . . . x2
+
+{ShopBundlesScene}
+columns 5 -8 280 258
+
+[newbundle/layout_bundle_list@]
+full
+pagetitlebg             0 79
+button_middle1          16 65
+Label_tap               145 92
+Label_back              24 88
+bundle_scrl_area        0 168 1280 436
+bundle_scrl_bar         1262 172 16 428
+bundle_scrl_area        . . . x2
+
+{FriendListScene}
+columns 3 -8 168
+fit  7  639 1280
+move 5  318 140 4 100  0 -3000
+move 101 300 125 70 50  640 -40
+
+[friend/layout_friendList@]
+full
+friend_sort             510 72
+clip_area               . . . x2
+scrl_area               . . . x2
+
+{ShopRecoveryListScene}
+columns 3 -8 144
+
+{GiftListScene}
+columns 3 -8 168
+move 101 205 140 15 20  0 -34
+move 101 50 115 30 30   7 -23
+move 101 100 136 100 14  15 -37
+move 101 340 140 50 20  642 -40
+
+[gift/layout_giftList@]
+full
+gift_info_area          320 158
+gift_clip_area          0 384 1280 222
+gift_scrl_area          0 384 1280 222
+gift_scrl_bar           1262 388 16 214
+send_btn                1080 78
+gift_clip_area          . . . x2
+gift_scrl_area          . . . x2
+
+[craft/layout_craftTop@]
+craft_top_btn1          160 206
+craft_top_bla_btn       160 206
+craft_top_btn2          492 206
+craft_top_abi_btn       492 206
+craft_top_btn3          824 206
+craft_top_pre_btn       824 206
+craft_top_btn4          326 372
+craft_top_btn5          658 372
+craft_top_creation_area 0 440 1280 170
+craft_top_comp_area     340 250
+
+# ---- Expeditions, espers, equipment, summons
+
+{sgExpdTopScene}
+columns 10 -6 167
+
+[expedition/layout_ExpeditionCurrent@]
+Curr_scrl_area          0 226 1280 380
+Curr_clip_area          0 226 1280 380
+Curr_scrl_bar           1264 230 14 372
+Curr_Expedition_LayoutOffset 22 222
+Curr_*_Confirmation_area 363 240
+Curr_Instant_window_area 363 86
+Curr_Expedition_Divider_BtmShadow -
+Curr_Expedition_Divider_TopShadow -
+Curr_badge              590 150
+Curr_label_qty          600 156
+Curr_Expedition_Tab_label 513 167
+Curr_Expedition_Tab     448 156
+Curr_Expedition_PickIcon 440 147
+Curr_Expedition_Divider 0 218 1280
+Curr_Expedition_counter_base 1060 158
+Curr_Expedition_counter_base_label_1 1096 162
+Curr_Expedition_counter_base_label_2 1096 182
+Curr_Expedition_Bg      0 -200
+Curr_scrl_area          . . . x2
+Curr_clip_area          . . . x2
+
+[expedition/layout_ExpeditionNewSelection@]
+New_Expedition_Refresh_Bg 0 606 1280 114
+New_Refresh_btn         526 612
+New_Refresh_Timer       547 671
+New_scrl_area           0 226 1280 376
+New_clip_area           0 226 1280 376
+New_scrl_bar            1264 230 14 368
+New_Expedition_LayoutOffset 22 222
+New_RewardInfo_window_area 335 210
+New_PaidRefresh_*       363 240
+New_RefreshPaid_window_area 363 86
+New_Requirements_window_area 363 86
+New_PastResults_window_area 363 86
+New_Expedition_Tab_label 234 167
+New_Expedition_Tab      169 156
+New_Expedition_NewIcon  163 150
+New_Expedition_counter_base 1060 158
+New_Expedition_counter_base_label_1 1096 162
+New_Expedition_counter_base_label_2 1096 182
+New_scrl_area           . . . x2
+New_clip_area           . . . x2
+
+[expedition/layout_ExpeditionAchievement@]
+*                       +60 +-239
+ExpeditionAchieve_blue_bg 0 222 1280 498
+Subhead_*               . +61
+Subhead_2*              +140
+Pt_range_base_*         +140
+Grade_*                 +140
+Expd_Achievement_relic_icon_5 +140
+Pt_range_base_2         . 384
+Pt_range_base_label_2   . 407
+Grade_base_2            . 384
+Grade_2                 . 396
+Player_pts_*            +800 +-305
+Pts_reset_*             +800 +-295
+Expd_Achievement_relic_icon +800 +-305
+Expedition_counter_base 1060 158
+Expedition_counter_base_label_1 1096 162
+Expedition_counter_base_label_2 1096 182
+Expd_Sub_Header         0 60
+Expd_Sub_Header_Back_Btn 16 65
+Return_sprite           29 79
+Expd_Sub_Header_Label   141 100
+Expedition_help_btn     1060 50
+Expedition_achievement_btn 1168 52
+Expd_Achievement_badge_center 1234 121
+Expd_Achievement_badge_right 1249 121
+Expd_Achievement_badge_left 1217 121
+Expd_Achievement_badge_label_qty 1230 126
+Expedition_top_shadow   -
+Expedition_top_bottom_line -
+Expedition_divider      0 218 1280
+RewardInfo_window_area  363 86
+RewardInfo_window_area_2 363 200
+
+{BeastTopScene}
+columns 2 -8 222
+
+[beast/layout_beastTop@]
+full
+shadow_*                -
+bottomline              -
+scrl_area               . . . x2
+clip_area               . . . x2
+
+[equipgrow/layout_equip_grow_top@]
+equip_grow_top_reward_button 1058 54
+equip_grow_top_news_button 1156 47
+equip_grow_top_webview_header 0 150 640
+equip_grow_top_webview_area 0 156 640 516
+equip_grow_top_webview_bottom 0 672 640
+equip_grow_top_select_equip_property_offset 640 230
+equip_grow_top_footer_offset 640 440
+
+{GachaTopScene}
+move 101 1060 190 220 50  0 -14
+columns 3 -8 -264
+
+[gacha/layout_gachaTop@]
+common_area             0 226 1280 380
+common_scrl_bar         1268 230 10 372
+common_scrl_clip        0 226 1280 380
+common_banner           0 226
+common_banner_text_area 18 371
+gacha_text_comingsoon   583 380
+gacha_top_line          -
+gacha_top_contents_btn  1108 70
+gacha_tab_offset        320 140
+gacha_arrow_l           10 330
+gacha_arrow_r           592 330
+gacha_banner            0 160
+gacha_btn_left_offset   660 400
+gacha_btn_right_offset  970 400
+gacha_btn_center_offset 815 400
+gacha_mog_center        915 300
+gacha_mog_right         1080 300
+gacha_text              641 540
+gacha_text_bg           641 518
+gacha_web_btn           950 70
+gacha_window_area       340 180
+scrl_area               0 150 1280 456
+common_area             . . . x2
+common_scrl_clip        . . . x2
+
+{GachaPayDetailScene}
+fade    17 -9 0 400 1280 130                         000618 0 205
+fill    17 -9 0 530 1280 106                         000618 205
+13      320 -56
+14      320 -56
+16      320 -56
+move    106 90 570 136 36  692 14
+fit     17 639 1280
+
+[gacha/layout_gachaPayDetail@]
+<800 *                  +320 +-78
+>=800 *                 +530 +-359
+gacha_pay_field_rect    0 40 1280 580
+gacha_pay_frame_top     0 40 1280
+gacha_pay_frame_bottom  -
+gacha_pay_main_banner   116 488 400 100
+gacha_pay_banner_arrow_l 80 508
+gacha_pay_banner_arrow_r 494 508
+gacha_pay_opening_period 152 586
+gacha_pay_have_dia_btn  820 20
+gacha_pay_have_dia_icon 841 21
+gacha_pay_have_dia_label 873 23
+gacha_pay_have_ticket_btn 1050 14
+gacha_pay_have_ticket_icon 1071 21
+gacha_pay_have_ticket_label 1110 23
+gacha_pay_lb_movie_btn  24 92
+gacha_pay_brave_shift_btn 24 180
+gacha_pay_bs_line       103 219
+gacha_pay_change_item_* +-296 +0
+gacha_pay_information_btn 24 268
+gacha_pay_trust_master_btn 1164 92
+gacha_pay_super_trust_master_btn 1164 180
+gacha_pay_vision_card_btn 1152 268
+gacha_pay_raritymax_btn 1164 400
+gacha_pay_field_arrow_l 24 300
+gacha_pay_field_arrow_r 1220 300
+gacha_pay_return_btn    24 420
+gacha_pay_next_btn      1188 420
+gachapay_droprate_info_* +-300 +-80
+gacha_pay_series_*      +-300 +-80
+gacha_pay_rare_*        +-300 +-80
+gacha_pay_unit_*        +290 +-80
+gacha_line              -
+gacha_ticket_list       320 88 640 512
+gacha_ticket_list_bar   950 92 8 504
+gacha_conf_offset       320 190
+gacha_panel_offset      320 -80
+gacha_panel_detail_offset 320 -40
+gacha_panel_lottery_offset 320 12
+gacha_panel_lottery_result_offset 320 190
+
+[gacha/layout_gachaDetail@]
+*                       +320 +-330
+gacha_banner            170 146 600 176
+gacha_arrow_l           288 194
+gacha_arrow_r           944 194
+gacha_ratio_btn         1000 196
+gacha_box_detail_*      . +20
+gacha_btn_left_offset   . 326
+gacha_btn_right_offset  . 326
+gacha_btn_center_offset . 326
+gacha_step_up_banner*   170 146 600 176
+gacha_step_up_arrow_*   . 194
+gacha_line              -
+gacha_ticket_list       640 190 640 416
+gacha_ticket_list_bar   1268 194 10 408
+gacha_ticket_select_offset 320 140
+gacha_conf_offset       320 190
+gacha_panel_detail_offset 320 -40
+gacha_panel_lottery_offset 320 12
+gacha_panel_lottery_result_offset 320 190
+gacha_droprate_info_label 1127 78
+gacha_droprate_info_offset* 1118 64
+gacha_droprate_info_ticket_label 1127 78
+gacha_droprate_info_ticket_offset* 1118 64
+gacha_ticket_info_offset 900 66
+gacha_step_up_bg        320 -140
+gacha_step_up_bg_banner 0 146
+
+# ---- Enhancing a unit: the unit on the left, what can be done on the right
+
+{UnitListScene}
+base 1
+fit 5  639 1280
+
+{UnitSellTransformListScene}
+base 1
+fit 5  639 1280
+fill 7 -9 0 542 1280 80                              000517 235
+fill 7 -8 0 542 1280 2                               93CBFF 110
+move 5  636 80 8 48  0 -3000
+move 5  250 30 410 100  630 18
+move 101 270 45 60 45  680 22
+
+[unit/layout_unitSellList@]
+info_area               0 542 1280
+unit_sell_scroll_area   0 126 1280 416
+unit_sell_clip_area     0 126 1280 416
+unit_sell_scroll_bar    1262 130 16 408
+unit_sell_*_area_enable_unit_box_tab 0 194 1280 348
+unit_sell_scroll_bar_enable_unit_box_tab 1262 198 16 340
+unit_sell_quantity      1088 508
+unit_sell_info_bg       0 542
+unit_sell_confirm_offset 320 0
+*_scroll_area*          . . . x2
+*_clip_area*            . . . x2
+
+{UnitEnhanceMainScene}
+base 1
+cut     4 640
+alone
+move 5  0 4 640 52  640 0
+fill 2 0 640 0 640 720 000814 120
+
+[unit/layout_unit_enhance_common@]
+unit_enhance_common_*   +640
+unit_enhance_common_main_area 0 -110
+unit_enhance_common_unit_stand 272 305
+unit_enhance_common_tab_area 640 10
+unit_enhance_common_contents_area . 70 . 626
+unit_enhance_common_contents_bg . 60 . 640
+unit_enhance_common_scrl_area . 70 . 530
+unit_enhance_common_scrl_bar . 70 . 530
+unit_enhance_common_bottom_area . 606
+unit_enhance_common_contents_window . 80 . 520
+unit_enhance_common_contents_window_scrl_area . 90 . 500
+unit_enhance_common_contents_window_scrl_bar . 90 . 500
+unit_enhance_common_contents_window_btn . 606
+unit_enhance_common_ticker_offset 0 676 1280
+unit_enhance_common_mix_ok_btn . 530
+unit_enhance_common_mix_cancel_btn . 530
+unit_enhance_common_mix_window . 70
+unit_enhance_common_mix_window_title . 90
+unit_enhance_common_mix_scroll . 173 . 350
+unit_enhance_common_trust_mix_window . 70
+unit_enhance_ability_*_offset 339 100
+
+[unit/layout_unitSellList_common]
+item_*                  +640 +-60
+coin_icon               +640 +-60
+info_bg                 -
+*_btn                   +640 +-76
+
+[unit/layout_unit_option_top@]
+unit_top_option_offset  340 82
+
+[unit/layout_unit_option_top_common]
+unit_option_top_window  . . . 509
+unit_option_top_party_unit_select_btn 334 26
+>=200 *                 . +-91
+
+# ---- Menu
+
+[menu/layout_menu_top@]
+menu_top_backtotitle_offset 1100 76
+menu_top_line_offset    320 420
+menu_top_whatsnews_offset 158 470
+
+[menu/layout_menu_top_menu_02]
+menu_top_termsofuse*    +640 +-160
+
+[menu/layout_menu_top_menu_01]
+menu_top_line           -320 20 1280
+menu_top_*              . +-60
+menu_top_infobg         -320 -13 1280
+menu_top_option         225 -82
+menu_top_option_touch   225 -82
+menu_top_option_label   261 -72
+menu_top_infobg_label   245 -13
+menu_top_lump           440 -82
+
+# ---- Recipes
+
+{CraftRecipeList*Scene}
+columns 4 -4 140
+
+[craft/layout_craftRecipe@]
+full
+craft_recipe_list_clip_area 0 282 1280 420
+craft_recipe_list_scrl_area 0 282 1280 420
+craft_recipe_list_scrl_bar 1264 286 14 410
+*_clip_area             . . . x2
+*_scrl_area             . . . x2
+
+# ---- What to do with a unit of the party: under it, as wide as the screen
+
+[unit/layout_unitTop_Menu*]
+menu_bg                 . . 1280
+btn_change              452 42
+Image_9                 463 54
+btn_nv_menu_ex_classup  452 42
+btn_nv_menu_ex_classup_label 463 54
+btn_equip               602 42
+Image_10                615 54
+btn_nv_menu_sublimation 602 42
+btn_nv_menu_sublimation_label 615 54
+btn_powerup             452 126
+Image_11                463 137
+btn_nv_menu_ex_classup_transform 452 126
+btn_nv_menu_ex_classup_transform_label 463 137
+btn_classup             602 126
+Image_12                615 137
+btn_nv_menu             602 126
+btn_nv_menu_label       615 137
+btn_nv_menu_return      602 126
+btn_nv_menu_return_label 615 137
+btn_leader              756 38
+btn_party_select        756 100
+btn_close               756 162
+unit_menu_status_frame  4 78
+unit_menu_unit_name     25 44
+unit_menu_rarity_star   233 48
+unit_menu_braveshift_btn 916 148
+unit_menu_braveshift_release_type 908 206
+unit_menu_braveshift_cool_time 1090 206
+unit_menu_leader_skill  932 42
+unit_menu_leader_skill_active 1064 41
+unit_menu_leader_skill_frame 912 62 360
+unit_menu_leader_skill_name 932 62 330
+unit_menu_leader_skill_dec 932 91 330
+
+# ---- Things to equip
+
+{ChangeEquipListScene|ChangeMateriaListScene|EquipGrowEquipListScene}
+base 23
+move 101 310 100 60 45  631 -19
+columns 26 -4 116
+
+[unit/layout_unit_detail_equip_list@]
+unit_detail_equip_list_scroll_area 0 150 1280 552
+unit_detail_equip_list_scroll_bar 1262 154 16 544
+unit_detail_equip_list_scroll_area_tab 0 246 1280 456
+unit_detail_equip_list_scroll_bar_tab 1262 250 16 448
+unit_detail_equip_list_tab_offset 320 150
+unit_equip_list_sort_order 950 105
+unit_equip_list_sort_order_label 950 87
+unit_detail_equip_list_sort_bg_offset 640 70
+unit_detail_equip_list_scroll_area_btm -
+unit_detail_equip_list_scroll_area_top -
+equip_list_offset       0 149
+subheader_btn           . +-64
+unit_detail_noequip_confirm_offset 340 110
+unit_detail_equip_list_scroll_area* . . . x2
+
+[unit/layout_unit_detail_equip_list_sort_bg]
+unit_equip_list_sort_bg -
+
+{VisionCardListScene|VisionCardEquipListScene}
+base 1
+columns 5 -4 272
+
+{LibraryVisionCardScene}
+base 1
+columns 4 -4 272
+
+[visioncard/layout_visionCardList@]
+main_frame_offset       0 0
+cardlist_scrl_area      0 146 1280 460
+cardlist_clip_area      0 146 1280 460
+cardlist_scrl_bar       1262 150 16 452
+cardlist_quantity       1088 568
+cardlist_header_offset  640 64
+cardlist_scrl_area      . . . x2
+cardlist_clip_area      . . . x2
+
+[visioncard/layout_visionCardList_header]
+cardlist_*              -
+
+# ---- Web pages
+
+[web/layout_webView*]
+webview_area            160 150 960 456
+info_bg                 -
+webview_icon_btn        1168 50
+
+# ---- Arena: the ranking on the left, the way into a fight on the right
+
+{RbRankingScene|RbRuleInfoScene|RbSelectRivalScene|RbStartScene|RbResult*Scene|RbReward*Scene}
+picture 1 -1 wide/arena.jpg 0 0 1280 720
+hide    1 600
+move    1 -1 81 2 2  320 -112
+
+[rankingbattle/layout_rb_ranking@]
+rb_ranking_info_bg_offset 320 56
+rb_ranking_info_nothing 450 340
+rb_ranking_list_scroll_area 0 250 1280 318
+rb_ranking_list_scroll_bar 944 254 16 310
+rb_ranking_list_bg_offset 320 250
+rb_ranking_user_info_offset 320 250
+rb_ranking_old_btn_offset 320 236
+rb_ranking_sub_btn1_*   1056 54
+rb_ranking_sub_btn2_*   1168 54
+rb_ranking_entry_bg     0 573 1280 147
+rb_ranking_entry_btn_offset 360 572
+rb_ranking_entry_backing 515 656
+rb_ranking_entry_timer  640 671
+
+[rankingbattle/layout_rb_ranking_info]
+rb_ranking_info_bg      -320 . 1280
+rb_ranking_type_bg      -320 . 1280
+
+{RbRuleInfoScene}
+cut  8 1280
+cut  11 1280
+fit  10 639 1280
+fit  8 639 1280
+move 8 290 -3000 60 9000  320 0
+
+[rankingbattle/layout_rb_rule_info@]
+full
+rb_rule_info_rule_bg_offset 320
+rb_rule_info_entry_bg_offset 320
+rb_rule_info_detail_offset 320
+rb_rule_info_reward_list_bg_offset 339
+rb_rule_info_reward_list_top_content 319
+rb_rule_info_rule_frame_ban* +320
+rb_rule_info_rule_frame_series* +320
+rb_rule_info_rule_frame_btn* 1100
+
+[rankingbattle/layout_rb_rule_info_tab]
+rb_rule_info_rule       -320 . 1280
+
+[rankingbattle/layout_rb_rule_info_entry]
+rb_rule_info_entry      -320 . 1280
+
+[rankingbattle/layout_rb_reward_board@]
+full
+*_area                  320
+cp_area                 1040 121
+shadow_lt               0 0
+shadow_rt               940 0
+shadow_lb               0 360
+shadow_rb               940 360
+
+{RbSelectRivalScene}
+base 11
+columns 8 -4 -112
+
+[rankingbattle/layout_rb_selectrival@]
+rb_selectrival_party_bg_offset 0 170
+rb_selectrival_pt_bg    -
+rb_selectrival_pt_icon  870 80
+rb_selectrival_pt_num   784 82
+rb_selectrival_unit_bonus_label 784 118
+rb_selectrival_unit_bonus_text 875 117
+rb_selectrival_user_name 333 135
+rb_selectrival_party_edit_btn 921 74
+rb_selectrival_party_slot_load_btn 1073 54
+rb_selectrival_party_slot_save_btn 1163 54
+rb_selectrival_option_btn 1070 74
+rb_selectrival_black_bg 0 440 1280 272
+rb_selectrival_scrl_area 0 446 1280 520
+rb_selectrival_scrl_clip 0 446 1280 520
+rb_selectrival_scrl_bar 1262 450 16 252
+rb_selectrival_list_offset 0 446
+rb_selectrival_list_bottom 0 551
+
+[mission/layout_arena_party_nosmn]
+mission_start_unit_bg_*  . -3000 1280
+mission_start_unit_bg   0 0 1280 250
+mission_start_unit_stand 87 2
+party_name_btn          530 -95
+mission_start_party_name 542 -91
+mission_start_pos_mark_* 634 -50
+mission_start_arrow_l   10 100
+mission_start_arrow_r   1246 100
+mission_start_vision_card_bg_0 . . 1280
+
+{MenuSettingScene}
+move 5  270 1390 20 110   320 0
+move 5  295 2450 15 350   320 0
+move 5  60 2990 420 40    320 0
+move 5  60 3140 420 125   320 0
+move 5  60 3375 420 125   320 0
+move 5  0 4826 330 870    320 0
+move 5  331 4940 140 750  320 0
+
+[menu/layout_menu_setting@]
+menu_option_*_offset    +320 +-70
+*_popup_offset          360 220
+menu_option_line_offset -
+menu_option_scrl_area   320 190 640
+menu_option_scrl_bar    945 194 16 408
+menu_option_scrl_clip   320 184 640 422
+menu_option_scrl_clip_outfooter 320 184 640 530
+
+[menu/layout_menuplayerinfo@]
+menu_playerinfo_window_offset 90 170
+menuplayerinfo_loginbonus_offset 340 100
+
+[menu/layout_menuplayerinfo_common]
+menu_playerinfo_comment_btn 720 12
+menu_playerinfo_comment_label 744 44
+menu_playerinfo_playername_btn 720 138
+menu_playerinfo_playername_label 744 170
+menu_playerinfo_emblem_select_btn 720 264
+menu_playerinfo_emblem_select_label 744 296
+menu_playerinfo_login_bonus_btn 720 390
+menu_playerinfo_confirm_* +240
+menu_palyerinfo_confirm_* +240
+
+[rankingbattle/layout_rb_start@]
+rb_start_bonus_bg_offset 360 550
+rb_start_party_offset   860 300
+rb_start_btn_offset     320 584
+rb_start_header_bg_offset 0 150
+rb_start_orb_offset     485 556
+rb_start_win_bonus_bg_offset 456 330
+
+[rankingbattle/layout_rb_start_header]
+rb_start_vs_label       490 8
+rb_start_player_*       +640 +-243
+
+# ---- Sorting and filtering, over the page with the list
+
+[sortfilter/layout_sort_filter@]
+sort_filter_top_offset  320 0
+sort_filter_btm_offset  320 500
+sort_filter_scroll_area 320 100 640 400
+sort_filter_scroll_bar  944 100 16 400
+
+[sortfilter/layout_sort_filter_nofooter@]
+sort_filter_top_offset  320 0
+sort_filter_btm_offset  320 614
+sort_filter_scroll_area 320 100 640 514
+sort_filter_scroll_bar  944 100 16 514
+
+[sortfilter/layout_sort_filter_cmn@]
+sort_filter_ui_offset   323 114
+
+[item/sortfilter/layout_itemSortFilter@]
+sort_filter_top_offset  320 0
+sort_filter_btm_offset  320 500
+sort_filter_scroll_area 320 98 640 402
+sort_filter_scroll_bar  944 98 16 402
+sort_filter_btn_area    320
+
+[item/sortfilter/layout_itemSortFilter_noFooter@]
+sort_filter_top_offset  320 0
+sort_filter_btm_offset  320 614
+sort_filter_scroll_area 320 98 640 516
+sort_filter_scroll_bar  944 98 16 516
+sort_filter_btn_area    320
+
+# ---- Trophies
+
+{AwardTopScene}
+columns 3 0 128
+
+[award/layout_award_top@]
+award_tab_bg_offset     0 126
+award_top_btn_bg_offset 640 64
+mogmeter_bg_offset      320 470
+award_top_total_explain_offset 320 470
+award_icon_bg_offset    16 214
+award_top_scroll_area   0 210 1280 512
+award_top_scroll_bar    1264 214 14 248
+
+[award/layout_award_top_mogmeter]
+mogmeter_bg             -320 . 1280
+
+[award/layout_award_top_tab]
+award_tab_bg            0 0 1280
+tab_*                   +320
+
+[award/layout_award_top_header]
+award_top_btn_bg        -
+
+# ---- The guide to units: a list like that of your own
+
+{LibraryUnitScene}
+base 1
+3       640 0
+columns 4 -4 180
+move 2  0 60 640 90  0 -3000
+move 101 280 70 60 50  640 0
+
+# ---- Reserves and gifts: what stands beside the ribbon goes to the right
+
+{UnitWareHouse*Scene}
+base 1
+fit  5  639 1280
+move 2  0 0 1280 720  0 -3000
+move 3  540 580 200 50  0 -190
+move 5  400 120 200 75  634 -52
+move 101 270 120 60 45  640 -50
+
+# ---- The guides
+
+{LibraryTopScene}
+columns 2 0 136
+
+[menu/layout_dictionarytop@]
+*                       . +-66
+Scrollarea_offset       0 160 1280 892
+Scrollbar_offset        -
+
+# ---- Lines across the page that the code makes as wide as an upright screen
+
+{FriendRequestScene|FriendSuggestScene}
+fit 4  639 1280
+fit 6  639 1280
+
+# ---- More places in the bags
+
+[shop/layout_shopExtension@]
+*                       +320
+select_window_area      335 60
+conf_window_area        335 90
+btn_unit                . 218
+btn_friend              . 218
+btn_item                . 330
+btn_material            . 330
+btn_equip               . 442
+btn_materia             . 442
+Image_7                 . 250
+Image_14                . 250
+Image_8                 . 362
+Image_9                 . 362
+Image_10                . 474
+<780 Image_12           . 474
+sg_add_ticket_info_offset 1050 66
+
+# ---- An expedition: what it is about above, the party in the middle, the buttons beside it
+
+[expedition/layout_expeditionunitTop*@]
+locationnamebg          0 48
+Back_btn                8 73
+Return_sprite           21 87
+locationname_label      125 108
+expedition_border_1     0 129 1280
+expedition_info_area    320 150
+expedition_border_2     0 416 1280
+expedition_party_bg*    320 432
+expedition_line_2       -1 424 1282
+expedition_line_3       -1 630 1282
+expedition_successrate_bar 432 642
+expedition_successrate_bar_label 452 651
+expedition_autofill_btn 12 560
+expedition_depart_btn   972 560
+expedition_depart_btn_base 0 720
+depart_tip_label        350 700
+expedition_menu_area    320 200
+expedition_Expd_depart_popup_area 363 86
+
+# ---- More lists in two columns
+
+{LibraryEquipScene|LibraryAbilityScene}
+cut  2 1280
+fit  2 639 1280
+move 3   290 90 310 70   660 -32
+move 101 290 90 100 70   660 -32
+
+{LibraryEquipScene|LibraryAbilityScene|LibraryItemScene|LibraryItemListScene|LibraryMaterialScene|LibraryRecipeScene|LibraryMonsterScene}
+columns 4 0 136
+
+[menu/layout_dictionarylist_item@]
+full
+shadow_*                -
+scrl_area               . . . x2
+clip_area               . . . x2
+
+{ItemSellScene}
+base 1
+columns 3 -4 116
+fill +6 -9 0 542 1280 80                             000517 235
+fill +6 -8 0 542 1280 2                              93CBFF 110
+
+[item/layout_itemSellList@]
+full
+sell_list_shadow_top    -
+sell_list_line_top      -
+sell_list_btn_*         . 83
+sell_list_disp_order    . 84
+sell_list_disp_kind     . 103
+sell_list_tab_offset    320 146
+sell_list_clip_area*    0 164 1280 740
+sell_list_scrl_area*    0 164 1280 740
+sell_list_scrl_bar*     1262 168 16 362
+sell_list_clip_area_solo . . . 876
+sell_list_scrl_area_solo . . . 876
+sell_list_scrl_bar_solo . . . 430
+sell_list_clip_area_tab . 246 . 576
+sell_list_scrl_area_tab . 246 . 576
+sell_list_scrl_bar_tab  . 250 . 280
+sell_list_clip_area_tab_solo . 246 . 720
+sell_list_scrl_area_tab_solo . 246 . 720
+sell_list_scrl_bar_tab_solo . 250 . 352
+sell_list_item_quantity* 1088 500
+sell_list_item_quantity_solo . 566
+sell_list_item_quantity_tab_solo . 566
+sell_list_info_bg       0 542
+sell_list_label_*       . 559
+sell_list_btn_bg        -
+sell_list_btn_sell      866 534
+sell_list_btn_clear     1090 548
+
+{PartyRegisterList*Scene}
+base 1
+cut     3 1280
+columns 3 0 100
+
+[partyregister/layout_party_register_list@]
+full
+party_register_list_top_frame -
+party_register_list_bottom_frame -
+party_register_list_title_offset 355 164
+*_slot_list_frame_top   . 208
+*_slot_list_clip_area   . 218 . 337
+*_slot_list_scroll_area . 218 . 337
+*_slot_list_scroll_bar  . 222 . 330
+*_slot_list_offset      . 223
+*_scroll_bar            1262
+*_clip_area             . . . x2
+*_scroll_area           . . . x2
+
+# ---- A party and the place for it beside each other
+
+[partyregister/layout_party_register_confirm@]
+party_register_confirm_*_frame -
+party_register_confirm_upper_area_offset 0 110
+party_register_confirm_upper_deck_area_offset 0 110
+party_register_confirm_lower_area_offset 640 110
+party_register_confirm_lower_deck_area_offset 640 60
+party_register_confirm_middle_area_offset 320 440
+party_register_confirm_footer_area_offset 320 556
+
+# ---- The crystal of a summon has stars of its own around it, as wide as an upright screen
+
+{GachaEffectScene}
+fill    4 0 0 0 330 720                              000000 255
+fill    4 0 950 0 330 720                            000000 255
+picture 4 0 wide/sides.png 330 0 120 720  0 0 64 8
+picture 4 0 wide/sides.png 830 0 120 720  64 0 64 8
+
+{UnitGetScene}
+fill    4 0 0 0 330 720                              000000 255
+fill    4 0 950 0 330 720                            000000 255
+picture 5 1 wide/sides.png 314 0 120 720  0 0 64 8
+picture 5 1 wide/sides.png 846 0 120 720  64 0 64 8
+10      0 18
+11      0 -80
+12      0 -80
+
+[gacha/layout_gachaResultUnit@]
+*                       +320 +-236
+>=570 *                 . +7
+gacha_result_area1      317 160
+gacha_result_area2      450 66
+gacha_result_unit_next_btn1 565 592
+gacha_result_unit_next_btn2 1112 592
+gacha_reroll_button_default1 403 592
+gacha_panel_result_offset 320 110
+social_sharing_btn_offset_multi 1080 72
+
+# ---- Windows that the code fills
+
+{MailDetailScene}
+base 3
+move 6  60 200 320 330  320 0
+
+[visioncard/layout_visionCardDetail@]
+upright
+
+{VisionCardDetailScene}
+move 111 200 200 240 200  0 208
+move 111 560 -200 100 200  0 208
+
+# ---- Pages that need the whole height of an upright screen
+
+[alliance/layout_alliance_ready@|arena/layout_arenaRewardBoard@|beast/layout_beastMix@|menu/layout_dictionarydetail_*@|expedition/layout_expedition_result_reward@|expedition/layout_expedition_result_unit_exp@|explore/layout_explore_party_list@|explore/layout_explore_top@|gate/layout_paradeArea@|parade/layout_paradeArea@|parade/layout_paradeWinning@|grandmission/layout_grand_mission_challenge@|slot/layout_slot_event_top@|slot/layout_slot_result_reward@|tfa/layout_*@|town/layout_town_store_detial_item*@|uniqjob/layout_uniqjob_board@|unit/layout_unit_classup@|unit/layout_unit_classup_transform@|unit/layout_unit_sp_classup_transform@|unit/layout_unitNewGet@|unit/layout_beastNewGet@|unit/layout_unit_mix_result_status@|visioncard/layout_visioncardNewGet@|visioncard/layout_visionCardClassUp@|visioncard/layout_vision_card_mix_result_status@|equipgrow/layout_equip_grow_ability_get@|equipgrow/layout_equip_grow_take_away_ability_select@|equipgrow/layout_equip_grow_playing_info@|equipgrow/layout_equip_grow_top_playing@|colosseum/clsmVsCpu_select_*@|colosseum/clsmVsCpu_start@|mission/layout_mission_result_reward@|rmdungeonmenu/layout_rm_dungeon_menu@|rankingbattle/layout_rb_result@|rankingbattle/layout_rb_result_point@|colosseum/clsmVsCpu_result@]
+small

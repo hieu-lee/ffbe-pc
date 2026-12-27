@@ -19,6 +19,7 @@
 #include "host.h"
 #include "jni.h"
 #include "local.h"
+#include "wide.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -180,7 +181,7 @@ static void place_page() {
     // The phone has 320 dpi: two pixels of its screen for one of the page.
     SDL_FPoint left = gl_window_place(0, 0), right = gl_window_place((float)screen_width, 0);
     double width = std::abs(right.x - left.x) + std::abs(right.y - left.y);  // when it is turned, this goes up
-    if (auto c = AS(ICoreWebView2Controller3, browser.controller.Get())) c->put_RasterizationScale(2.0 * width / screen_width);
+    if (auto c = AS(ICoreWebView2Controller3, browser.controller.Get())) c->put_RasterizationScale((wide_screen ? 16.0 / 9 : 2.0) * width / screen_width);  // a wide screen shows less of each
     browser.controller->put_IsVisible(page.shown && !IsIconic(main_window()));
 }
 

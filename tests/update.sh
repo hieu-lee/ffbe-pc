@@ -10,6 +10,8 @@ export EXVIUS_DEV=/mnt/c/Users/$USER/AppData/Local/ffbe-pc-ộ日
 data=$EXVIUS_DEV/data
 rm -rf "$EXVIUS_DEV"
 "$root/tools/dev.sh"
+# As players get it: copies of up to 0.2.13-9 take no new file of more than 64 MB, see tools/release.sh.
+LD_LIBRARY_PATH="$root/deps/sys/usr/lib/x86_64-linux-gnu" "$root/deps/sys/usr/bin/x86_64-w64-mingw32-strip" "$EXVIUS_DEV/exvius.exe"
 python3 - "$EXVIUS_DEV" "$(wslpath -w "$EXVIUS_DEV")" <<'P'
 import hashlib, json, os, struct, sys, zipfile
 

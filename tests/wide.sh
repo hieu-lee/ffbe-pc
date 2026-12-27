@@ -1,0 +1,60 @@
+#!/bin/bash
+# The wide picture: every place of Home opens and can be left again, and lists in columns answer taps and scroll to their end.
+# Needs a save with more than 40 units, see make_save.py. Works on the development folder.
+set -eo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+play() { "$root/tools/play.sh" "$@"; }
+expect() { [ "$2" = "$3" ] && echo "ok     $1" || { echo "FAILED $1: got $2, want $3"; exit 1; }; }
+scene() { sed -n 's/^scene //p' <<< "$1"; }
+page() {  # the page that is there after these steps, once it has come
+    local at try
+    play "$@" 'sleep 3' > /dev/null
+    for try in 1 2 3 4 5 6 7 8 9; do
+        at=$(play screen)
+        [[ $(scene "$at") =~ (Connect|Step|Base|Entry)Scene$ ]] || break
+        play 'sleep 1' > /dev/null
+    done
+    echo "$at"
+}
+home() {
+    local at try
+    for try in 1 2 3 4; do
+        at=$(scene "$(page back)")
+        [ "$at" = HomeScene ] && return
+        [ "$at" = ConfirmScene ] && play 'tap 530 425' 'sleep 1' > /dev/null && return  # whether to end the game
+    done
+    echo "FAILED to come back to Home: $at"; exit 1
+}
+
+play start --hidden --no-update --wide
+play 'wait title 120' 'tap 640 600' 'wait play 120' 'sleep 2' > /dev/null
+home
+i=0
+for want in CraftTopScene BeastTopScene RbRankingScene World GateScene sgExpdTopScene EquipGrowTopScene; do
+    s=$(scene "$(page "tap $((112 + 176 * i)) 540")")
+    [ $want = World ] && [[ $s =~ ^(World|Land|Area)Scene$ ]] && s=World  # wherever the player was last
+    expect "place $((i + 1)) of Home opens" "$s" $want
+    home
+    i=$((i + 1))
+done
+# A page waits until everything has faded in, and answers nothing before: our own pictures must not hold that up.
+for i in 1 2 3 4 5 6; do
+    expect "the menu opens again ($i)" "$(scene "$(page 'tap 140 671' 'sleep 3' 'tap 1232 34')")" MenuTopScene
+    home
+done
+play 'tap 340 671' 'sleep 3' 'tap 56 540' 'sleep 3' > /dev/null
+units() { play tree | grep -oE 'unit_(ills|icon)[_0-9a-z]*\.png' | sort | uniq -c || true; }
+swipe() { local steps=() try; for try in $(seq "$1"); do steps+=('drag 640 560 640 260 0.2' 'sleep 0.4'); done; play "${steps[@]}" 'sleep 2' > /dev/null; }
+first=$(units)
+swipe 2
+expect "a list in columns scrolls to other units" "$([ -n "$first" ] && [ "$first" != "$(units)" ] && echo yes)" yes
+swipe 40
+last=$(units)
+swipe 3
+expect "it ends" "$([ -n "$last" ] && [ "$last" = "$(units)" ] && echo yes)" yes
+expect "a unit in the second column opens" "$(scene "$(page 'tap 960 300')")" UnitDetailScene
+home
+# A window that is too tall for the screen is drawn smaller, and its button at the bottom is where the game sees none.
+expect "a tall window opens" "$(scene "$(page 'tap 112 540' 'sleep 4' 'tap 320 300' 'sleep 4' 'tap 160 300')")" CraftRecipeConfirmScene
+expect "its button at the bottom answers" "$(scene "$(page 'tap 515 640')")" CraftRecipeListEquipScene
+play quit > /dev/null

@@ -17,6 +17,7 @@
 #include "profile.h"
 #include "saves.h"
 #include "web.h"
+#include "wide.h"
 
 // ---- the scene graph. The offsets come from the getters of this libgame.so; ffbe-cli found them.
 
@@ -130,6 +131,38 @@ struct Reader {
         for (; child < end; child += 8) walk(pointer(child), m, clip, depth + 1);
     }
 
+    // Everything that is there, one line each, below what holds it. A layer of the game has its number.
+    void tree(u64 node, const Matrix& parent, int depth, std::string& out) {
+        if (depth > 48 || at<u8>(node + 0x1f9) != 1) return;
+        const Class& c = class_of(node);
+        Matrix m = multiply(parent, at<Matrix>(node + 0xcc));
+        Rect r = place(m, at<float>(node + 0x80), at<float>(node + 0x84));
+        char b[160];
+        snprintf(b, sizeof b, "%*s%s %.0f,%.0f %.0fx%.0f @%llx", depth, "", c.name.c_str(), r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, (unsigned long long)node);
+        std::string line = b;
+        if (c.name == "ScrlLayer") {
+            auto k = at<std::array<float, 4>>(node + 0x4a4);
+            u64 all = pointer(pointer(guest_call(game_symbol("_ZN9GameLayer6sharedEv")) + 0x28) + 0x30);
+            for (int i = 0; i < at<i32>(all); i++)
+                if (pointer(pointer(all + 16) + (u64)i * 8) == node) line += " layer " + std::to_string(i);
+            snprintf(b, sizeof b, " clip %g,%g %gx%g", k[0], k[1], k[2], k[3]);
+            line += b;
+            if (pointer(node + 0x178) == pointer(node + 0x180)) return;
+        }
+        if (int tag = at<i32>(node + 0x1a0); tag != -1) line += " tag " + std::to_string(tag);
+        if (at<u8>(node + 0x218) < 255) line += " alpha " + std::to_string(at<u8>(node + 0x218));
+        if (c.label) line += " \"" + std_string(node + 0x328) + "\"";
+        else if (c.name.find("Sprite") != std::string::npos && c.name.find("Batch") == std::string::npos && c.name.find("Button") == std::string::npos) {
+            auto i = textures.find(pointer(node + 0x368));
+            auto k = at<std::array<float, 4>>(node + 0x408);
+            snprintf(b, sizeof b, "@%g,%g,%g,%g", k[0], k[1], k[2], k[3]);
+            if (i != textures.end()) line += " " + i->second + b;
+        }
+        out += line + "\n";
+        u64 child = pointer(node + 0x178), end = pointer(node + 0x180);
+        for (; child < end; child += 8) tree(pointer(child), m, depth + 1, out);
+    }
+
     explicit Reader(bool with_pictures) : pictures(with_pictures) {
         u64 scene = running_scene();
         if (!scene) return;
@@ -142,7 +175,9 @@ struct Reader {
             }
         if (pictures)
             for (u64 n = pointer(pointer(director() + 0x118) + 0x158); n; n = pointer(n)) textures[pointer(n + 0x28)] = std_string(n + 0x10);
+        if (wide_screen) wide_view(true);
         walk(scene, kIdentity, {0, 0, (float)screen_width, (float)screen_height}, 0);
+        if (wide_screen) wide_view(false);
     }
 };
 
@@ -190,6 +225,7 @@ void send_touch(const char* method, float x, float y) {
     static float from_x, from_y;
     static bool far_away;
     if (!title_ready && scene_name() == "TitleScene") return;
+    if (wide_screen && wide_touch(method, x, y, scene_name())) return;
     if (!strcmp(method, "nativeTouchesMove")) {
         float way = std::hypot(x - from_x, y - from_y);
         if (way > kFar && !far_away) move_touch(from_x + (x - from_x) * kFar / way, from_y + (y - from_y) * kFar / way);
@@ -204,6 +240,7 @@ void send_touch(const char* method, float x, float y) {
 void press_unit(int unit) {
     if (!scene_name().ends_with("BattleScene")) return;
     float x = unit % 2 ? 180.0f : 540.0f, y = 815.0f + 130.0f * (float)((unit - 1) / 2);
+    if (wide_screen) x = 170.0f + 320.0f * (float)((unit - 1) % 3), y = 565.0f + 86.0f * (float)((unit - 1) / 3);
     send_touch("nativeTouchesBegin", x, y);
     send_touch("nativeTouchesEnd", x, y);
 }
@@ -288,6 +325,7 @@ static Result run(const std::vector<std::string>& w) {
     if (c == "sleep") return elapsed < number(1, 1) ? kAgain : kDone;
     if (c == "screen") { reply += screen_text(); return kDone; }
     if (c == "pictures") { reply += describe_items(Reader(true).items); return kDone; }
+    if (c == "tree") { Reader(true).tree(running_scene(), kIdentity, 0, reply); return kDone; }
     if (c == "shot" && w.size() > 1 && !gl_has_picture()) return kAgain;
     if (c == "shot" && w.size() > 1) {
         bool whole = w[1].find(':') != w[1].npos || w[1].starts_with("\\\\");  // with a drive or a server
@@ -298,6 +336,8 @@ static Result run(const std::vector<std::string>& w) {
         for (char unit : w[1]) press_unit(unit - '0');
         return kDone;
     }
+    if (c == "scene" && w.size() > 1 && wide_screen) { wide_show_scene((int)number(1, 0)); return kDone; }  // see tools/scenes.py
+    if (c == "layouts") { reload_wide_layouts(); return kDone; }  // the next page takes the changed file
     if (c == "enter") { type_text("\n"); return kDone; }
     if (c == "pick" && w.size() > 1) { saves_pick(wide(w[1])); return kDone; }
     if (c == "back") { call_native("com/square_enix/android_googleplay/FFBEWW/LapisJNI", "backButtonCallback"); return kDone; }

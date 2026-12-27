@@ -34,9 +34,9 @@ After that the game needs no internet. When there is some, it installs new versi
 start by itself; F1 has a switch for that. The program of before is kept as Exvius.old.exe.
 
 Mouse      tap and swipe
-1 to 6     tap the six units of a battle, for chains: 1 2 above, 3 4 in the middle, 5 6 below
+1 to 6     tap the six units of a battle, for chains: 1 2 above, 3 4 in the middle, 5 6 below (wide picture: 1 2 3 above, 4 5 6 below)
 Escape     back button of the phone
-F1         settings: full screen, updates, sound, frame limit, data folder
+F1         settings: full screen, wide picture for a monitor, updates, sound, frame limit, data folder
 F11        full screen
 Ctrl+V     paste into a text field
 
