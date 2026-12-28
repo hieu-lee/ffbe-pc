@@ -16,6 +16,7 @@
 
 #include "app.h"
 #include "gl.h"
+#include "guest_string.h"
 #include "host.h"
 #include "jni.h"
 #include "local.h"
@@ -139,7 +140,7 @@ static const double kKeepFor = 30;  // seconds that a hidden browser stays, for 
 
 static struct {
     int instance = 0;  // of the game's LayerWebView
-    std::string url, params;
+    std::string url, params, challenge;
     float x = 0, y = 0, width = 0, height = 0;  // in pixels of the game's screen
     bool shown = false;
     bool visible = false, finished = false;  // isVisible and webViewState of LapisWebView
@@ -232,6 +233,66 @@ static std::string equipment_page(const std::string& url) {
     return std::string(url).replace(url.find(path), path.size(), wanted);
 }
 
+static std::string table_text(const std::string& table, const std::string& key) {
+    size_t at = table.find("\"" + key + "\"");
+    if (at == table.npos) return {};
+    size_t from = table.rfind('\n', at) + 1;
+    auto row = nlohmann::json::parse(table.substr(from, table.find('\n', at) - from), nullptr, false);
+    if (!row.contains("v") || !row["v"].is_array() || row["v"].empty() || !row["v"][0].is_string()) return {};
+    return row["v"][0].get<std::string>();
+}
+
+// The offline app opens spChallenge.php without the POST data. Capture the cid
+// that SpChallengeWebViewScene::setParameter uses while the scene is current.
+static std::string challenge_id() {
+    u64 director = *(u64*)(game.base + 0x3efd320);
+    u64 scene = director ? *(u64*)(director + 0x160) : 0;
+    if (!scene || *(u64*)scene != game_symbol("_ZTV23SpChallengeWebViewScene") + 16) return {};
+    return std::string(((const String*)(scene + 0x690))->view());
+}
+
+static std::string quest_text(std::string_view s) {
+    std::string out;
+    // Only keep the formatting used by the quest table. The page controls type size.
+    while (!s.empty()) {
+        if (s.front() == '<') {
+            size_t end = s.find('>');
+            if (end != s.npos) {
+                auto tag = s.substr(0, end + 1);
+                if (tag == "<br>" || tag == "<b>" || tag == "</b>" || tag == "<span>" || tag == "</span>") out += tag;
+                s.remove_prefix(tag.size());
+                continue;
+            }
+            out += "&lt;";
+        } else if (s.front() == '&' && !s.starts_with("&gt;")) out += "&amp;";
+        else out += s.front();
+        s.remove_prefix(1);
+    }
+    return out;
+}
+
+static std::string challenge_page(const std::string& id) {
+    std::string table, css;
+    if (!read_file(host_path(kGuestFiles + "/exvius/data/static/text_decoded/F_TEXT_SPCHALLENGE.ndjson"), table)) return {};
+    auto field = [&](const char* kind) { return table_text(table, std::string("MST_SPCHALLENGE_") + kind + "_" + id); };
+    auto title = field("NAME"), goal = field("DES"), guide = field("SYS_DES");
+    if (title.empty() && goal.empty() && guide.empty()) return {};
+    // The online page offered a Challenge shortcut. Keep the alternate route.
+    for (std::string_view prefix : {"Select Challenge above or ", "Select Challenge above, or ", "Choose Challenge here or ", "Choose Challenge, "}) {
+        if (!guide.starts_with(prefix)) continue;
+        guide.erase(0, prefix.size());
+        if (!guide.empty()) guide.front() = (char)toupper((unsigned char)guide.front());
+    }
+    constexpr std::string_view route = "from Challenge or the Vortex";
+    if (size_t at = guide.find(route); at != guide.npos) guide.replace(at, route.size(), "from the Vortex");
+    wide_file("quests.css", css);
+    std::string html = "<!doctype html><meta charset=utf-8><style>" + css + "</style><main>";
+    if (!title.empty()) html += "<h1>" + quest_text(title) + "</h1>";
+    if (!goal.empty() && goal != title) html += "<section>" + quest_text(goal) + "</section>";
+    if (!guide.empty()) html += "<aside>" + quest_text(guide) + "</aside>";
+    return html + "</main>";
+}
+
 // The offline guide lists weapons by number. Read just the names it uses.
 static void weapon_names(std::string& html) {
     constexpr std::string_view prefix = "<li>Equipment ";
@@ -243,13 +304,8 @@ static void weapon_names(std::string& html) {
         at += prefix.size();
         size_t end = html.find_first_not_of("0123456789", at);
         if (end == at || end == html.npos || html[end] != ':') continue;
-        size_t key = names.find("\"MST_EQUIP_ITEM_NAME_" + html.substr(at, end - at) + "\"");
-        if (key == names.npos) continue;
-        size_t from = names.rfind('\n', key) + 1;
-        auto row = nlohmann::json::parse(names.substr(from, names.find('\n', key) - from), nullptr, false);
-        if (!row.contains("v") || !row["v"].is_array() || row["v"].empty() || !row["v"][0].is_string()) continue;
         std::string name;
-        for (char c : row["v"][0].get_ref<const std::string&>()) {
+        for (char c : table_text(names, "MST_EQUIP_ITEM_NAME_" + html.substr(at, end - at))) {
             if (c == '&') name += "&amp;";
             else if (c == '<') name += "&lt;";
             else name += c;
@@ -312,8 +368,11 @@ static void on_request(ICoreWebView2WebResourceRequestedEventArgs* args) {
         delete r;
         return;
     }
-    run_in_background(Queue::resources, [r, url, method, body = read(content.Get())] {
-        LocalReply reply = local_request(method, url, body, method == "POST" ? "application/x-www-form-urlencoded" : "");
+    std::string challenge = r->document && url_path(url).ends_with("/statics/spChallenge.php") ? page.challenge : "";
+    run_in_background(Queue::resources, [r, url, method, challenge, body = read(content.Get())] {
+        LocalReply reply;
+        if (!challenge.empty()) reply = {200, {{"Content-Type", "text/html"}}, challenge_page(challenge)};
+        if (reply.body.empty()) reply = local_request(method, url, body, method == "POST" ? "application/x-www-form-urlencoded" : "");
         if (r->document && reply.status == 200) format_equipment_page(url_path(url), reply.body);
         if (reply.status != 200) logf("page: %s gives %d", url.c_str(), reply.status);
         post_to_game([r, reply = std::move(reply)] {
@@ -441,6 +500,7 @@ void web_frame() {
 
 static void show_page(const std::string& url, const std::string& params, float x, float y, float width, float height) {
     page.url = equipment_page(url);
+    page.challenge = url_path(url).ends_with("/statics/spChallenge.php") ? challenge_id() : "";
     logf("page: %s at %g,%g size %g,%g%s%s", page.url.c_str(), x, y, width, height, params.empty() ? "" : " POST ", params.c_str());
     page.params = params.substr(params.find('?') + 1);
     size_t query = url.find('?');

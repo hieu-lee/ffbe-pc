@@ -53,6 +53,12 @@ check 'GameScale9Sprite 392,[0-9]+ 495x[0-9]+' "$(play tree)" "centered card"
 page VisionCardListScene 'tap 862 32' >/dev/null
 party=$(page UnitTopScene 'tap 340 671')
 check ' Party 1$' "$party" "active party after vision cards"
+formation=$(play tree)
+for i in {0..4}; do
+    centre=$((168 + i * 236))
+    check "GameSprite $((centre - 74)),144 148x168 .* tag $((3 + i)) .*unit_charastand" "$formation" "unit $i"
+    check "GameSprite $((centre - 48)),327 96x96 .* tag $((203 + i)) .*summon" "$formation" "esper below unit $i"
+done
 page HomeScene 'tap 140 671' >/dev/null
 echo "ok     party reactions and vision cards"
 
@@ -63,6 +69,9 @@ check ' Refresh in:$' "$daily" quests
 [ "$(grep -c ' Progress$' <<< "$daily")" -ge 3 ]
 rookie=$(play 'tap 855 89' 'wait text "Rookie Quests" 10' 'sleep 0.6' screen)
 check '^b +1124 +552 +1236 +632 ' "$rookie" "third row details"
+page SpChallengeWebViewScene 'tap 1180 590' >/dev/null
+check 'Use a limit burst on a quest!' "$(play page)" "Rookie quest objective"
+page SpChallengeListScene back >/dev/null
 page HomeScene back >/dev/null
 echo "ok     daily quests and third-row details"
 

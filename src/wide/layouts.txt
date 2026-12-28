@@ -352,13 +352,13 @@ btn_shop11_text         1096 563 138 24 20
 
 {UnitTopScene}
 move 3  638 298 4 4  0 -3000
-picture 1 1 battlebg:battle_bg_0006_01.jpg 0 0 1280 459  0 196 1280 459
-fill    1 2 0 0 1280 459                             020D30 90
+picture 1 1 battlebg:battle_bg_0006_01.jpg 0 0 1280 464  0 196 1280 464
+fill    1 2 0 0 1280 464                             020D30 90
 fade    1 2 0 0 1280 150                             010B22 200 0
-fade    1 2 0 300 1280 112                           00051B 0 225
-fill    1 2 0 411 1280 48                            01091F 235
-piece   1 3 common_line_gd.png 0 411 1280 2
-piece   1 3 common_line_gd.png 0 457 1280 2
+fade    1 2 0 300 1280 134                           00051B 0 225
+fill    1 2 0 434 1280 30                            01091F 235
+piece   1 3 common_line_gd.png 0 434 1280 2
+piece   1 3 common_line_gd.png 0 462 1280 2
 
 [unit/layout_unitTop@]
 party_bg_offset         0 150
@@ -487,22 +487,22 @@ parade_mission_start_scroll_bar . . . 154
 mission_start_unit_bg_*  . -3000 1280
 mission_start_unit_bg   0 0 1280 300
 mission_start_unit_scroll_area_smn . . 1280
-mission_start_beast_*   . +-38
-mission_start_unit_smn_line . +-38
-mission_start_unit_stand 87 2
+mission_start_unit_stand 94 -6
+mission_start_unit_smn_line -
+mission_start_beast_*   +104 +-11
 mission_start_party_name 542 -71
 party_name_btn          530 -75
 mission_start_pos_mark_* 634 -30
 mission_start_arrow_l   10 100
 mission_start_arrow_r   1246 100
 party_leader_skill_bg   -
-party_leader_skill_icon 60 274 36 24
-party_leader_skill_text 110 276 1130 . 20
+party_leader_skill_icon 60 287 36 24
+party_leader_skill_text 110 289 1130 . 20
 
 [mission/layout_mission_start_party_nosmn]
 mission_start_unit_bg_*  . -3000 1280
 mission_start_unit_bg   0 0 1280 300
-mission_start_unit_stand 87 2
+mission_start_unit_stand 94 36
 mission_start_party_name 542 -71
 party_name_btn          530 -75
 mission_start_pos_mark_* 634 -30
@@ -532,13 +532,13 @@ mission_start_scroll_*  +180
 
 [mission/layout_mission_start@]
 mission_start_unit_offset 0 150
-mission_start_friend_offset 0 462
+mission_start_friend_offset 0 475
 mission_start_btn_offset 775 590
 mission_start_stamina_info_offset 775 595
 mission_start_use_item_confirm_offset 320 220
 mission_start_cond_btn  880 54
-mission_start_option_btn 1018 74
-mission_start_option_btn_sub_header 1018 74
+mission_start_option_btn 996 56
+mission_start_option_btn_sub_header 996 56
 mission_start_party_slot_load_btn 1073 54
 mission_start_party_slot_save_btn 1163 54
 mission_start_party_change_btn 1106 478 126 126
@@ -725,15 +725,15 @@ reinforcement_list_tab_5 960
 
 {ReadyForMissionScene}
 base 2
-move 4  52 478 1200 32  0 -58
+move 4  52 478 1200 32  0 -45
 move 4  638 298 4 4  0 -3000
-picture 2 11 battlebg:battle_bg_0003_01.jpg 0 0 1280 459  0 190 1280 459
-fill    2 12 0 0 1280 459                             001127 95
+picture 2 11 battlebg:battle_bg_0003_01.jpg 0 0 1280 464  0 190 1280 464
+fill    2 12 0 0 1280 464                             001127 95
 fade    2 12 0 0 1280 150                             010B22 200 0
-fade    2 12 0 300 1280 112                           00051B 0 225
-fill    2 12 0 411 1280 48                            01091F 235
-piece   2 13 common_line_gd.png 0 411 1280 2
-piece   2 13 common_line_gd.png 0 457 1280 2
+fade    2 12 0 300 1280 134                           00051B 0 225
+fill    2 12 0 434 1280 30                            01091F 235
+piece   2 13 common_line_gd.png 0 434 1280 2
+piece   2 13 common_line_gd.png 0 462 1280 2
 fill    2 13 416 491 1 190                            9CD3FF 90
 fill    2 13 917 491 1 190                            9CD3FF 90
 
@@ -1291,7 +1291,9 @@ columns 3 2 180 640 168
 
 [unit/layout_unitList@]
 full
-unitlist_quantity_with_warehouse 1092 492
+unitlist_quantity       540 92
+unitlist_quantity_with_warehouse 480 92
+unitlist_warehouse_operate_button 690 73
 unitlist_header_offset  640 64
 unitlist_unit_tab_offset 0 126
 unitlist_scrl_area      0 146 1280 460
@@ -1316,14 +1318,13 @@ unitlist_all*           890
 
 [unit/layout_unit_warehouse_list@]
 full
-unit_warehouse_list_quantity* 1092 492
+unit_warehouse_list_quantity* 480 92
 unit_warehouse_list_*_enable_unit_box_tab 0 214 1280 392
 unit_warehouse_list_scroll_bar_enable_unit_box_tab 1262 218 16 384
 unit_warehouse_list_*_area_with_info_area 0 146 1280 388
 unit_warehouse_list_scroll_bar_with_info_area 1262 150 16 380
 unit_warehouse_list_*_area_enable_unit_box_tab_with_info_area 0 214 1280 320
 unit_warehouse_list_scroll_bar_enable_unit_box_tab_with_info_area 1262 218 16 312
-unit_warehouse_list_quantity_with_info_area 1092 502
 unit_warehouse_list_info_offset 320 528
 *_clip_area*            . . . x2
 *_scroll_area*          . . . x2
@@ -1332,6 +1333,7 @@ unit_warehouse_list_info_offset 320 528
 
 {UnitDetailScene}
 base 1
+cut 16 640 640
 move 3  0 0 640 5000  650 30
 
 [unit/layout_unit_detail@]
@@ -1412,6 +1414,9 @@ scrl_area_sc            . . . x2
 {ShopBundlesScene}
 columns 5 -8 280 258
 
+[newbundle/layout_bundle_itemlist]
+*                       +320
+
 [newbundle/layout_bundle_list@]
 full
 pagetitlebg             0 79
@@ -1480,11 +1485,11 @@ Curr_*_Confirmation_area 363 240
 Curr_Instant_window_area 363 86
 Curr_Expedition_Divider_BtmShadow -
 Curr_Expedition_Divider_TopShadow -
-Curr_badge              590 150
-Curr_label_qty          600 156
-Curr_Expedition_Tab_label 513 167
-Curr_Expedition_Tab     448 156
-Curr_Expedition_PickIcon 440 147
+Curr_badge              810 150
+Curr_label_qty          820 156
+Curr_Expedition_Tab_label 733 167
+Curr_Expedition_Tab     668 156
+Curr_Expedition_PickIcon 660 147
 Curr_Expedition_Divider 0 218 1280
 Curr_Expedition_counter_base 1060 158
 Curr_Expedition_counter_base_label_1 1096 162
@@ -1506,9 +1511,9 @@ New_PaidRefresh_*       363 240
 New_RefreshPaid_window_area 363 86
 New_Requirements_window_area 363 86
 New_PastResults_window_area 363 86
-New_Expedition_Tab_label 234 167
-New_Expedition_Tab      169 156
-New_Expedition_NewIcon  163 150
+New_Expedition_Tab_label 517 167
+New_Expedition_Tab      452 156
+New_Expedition_NewIcon  446 150
 New_Expedition_counter_base 1060 158
 New_Expedition_counter_base_label_1 1096 162
 New_Expedition_counter_base_label_2 1096 182
@@ -1583,6 +1588,48 @@ skill_name_label        866 453
 skill_desc_label        642 489 604 40
 btn_powerup             648 565
 btn_board               956 565
+summon_mix_name_bg      650 116 198
+summon_mix_name_label   676 120
+
+[beast/layout_beastMix@]
+*                       +620 +-415
+summon_mix_status_bg    -
+summon_mix_status_hp    714 198
+summon_mix_status_mp    994 198
+summon_mix_status_atk   714 246
+summon_mix_status_def   994 246
+summon_mix_status_mag   714 294
+summon_mix_status_mind  994 294
+summon_mix_lvup_anime   220 380
+summon_mix_scrl_obj     558 534 164
+summon_mix_item_area    0 483
+summon_mix_up_arrow     604 464
+summon_mix_item_clip_area 46 535 1188 106
+summon_mix_left_arrow   0 549
+summon_mix_right_arrow  1234 549
+
+{BeastMixScene}
+fit 5 639 1280 640
+fade 5 -10 0 436 1280 86 000517 0 255
+fill 5 -10 0 522 1280 198 000517 255
+fill 5 -9 640 175 600 162 000517 195
+fill 5 -8 640 175 600 1 93CBFF 98
+fill 5 -8 640 337 600 1 93CBFF 98
+
+{BeastMixOptionScene}
+8                       0 128
+
+[beast/layout_beastBoard@]
+piece_area              0 148 1280 462
+cp_area                 1018 82
+cp_label                1083 89
+shadow_rt               940 0
+shadow_rb               940 360
+shadow_lb               0 360
+
+{BeastBoardScene}
+fill 4 -9 0 610 1280 110 000517 255
+fade 4 -8 0 570 1280 40 000517 0 255
 
 # ---- Equipment Enhancement
 
@@ -1715,10 +1762,9 @@ common_scrl_clip        . . . x2
 {GachaPayDetailScene}
 fade    17 -9 0 400 1280 130                         000618 0 205
 fill    17 -9 0 530 1280 106                         000618 205
-13      320 -56
-14      320 -56
-16      320 -56
-move    106 90 570 136 36  692 14
+13      320 -146
+14      320 -146
+16      320 -146
 fit     17 639 1280
 
 [gacha/layout_gachaPayDetail@]
@@ -1750,10 +1796,19 @@ gacha_pay_field_arrow_l 24 300
 gacha_pay_field_arrow_r 1220 300
 gacha_pay_return_btn    24 420
 gacha_pay_next_btn      1188 420
-gachapay_droprate_info_* +-300 +-80
+gachapay_droprate_info_ticket_offset  1020 100
+gachapay_droprate_info_ticket_offset_on 1020 100
+gachapay_droprate_info_ticket_label 1025 114
 gacha_pay_series_*      +-300 +-80
 gacha_pay_rare_*        +-300 +-80
-gacha_pay_unit_*        +290 +-80
+gacha_pay_unit_name     645 401
+gacha_pay_unit_name_small 740 401
+gacha_pay_unit_role_0   755 432
+gacha_pay_unit_role_1   796 432
+gacha_pay_unit_role_2   837 432
+gacha_pay_unit_role_3   714 432
+gacha_pay_unit_role_4   878 432
+gacha_pay_unit_label_*  +290 +-80
 gacha_line              -
 gacha_ticket_list       320 88 640 512
 gacha_ticket_list_bar   950 92 8 504
@@ -1971,10 +2026,36 @@ unit_detail_equip_list_scroll_area* . . . x2
 [unit/layout_unit_detail_equip_list_sort_bg]
 unit_equip_list_sort_bg -
 
-{VisionCardListScene|VisionCardEquipListScene}
+{VisionCardListScene|VisionCardEquipListScene|VisionCardMixSelectBaseScene}
 base 1
 columns 5 -4 272
 move 7 596 55 12 12 210 47
+
+[visioncard/layout_vision_card_mix@]
+vision_card_mix_status_bg_offset 4 180
+unit_mix_*              +630 +-428
+vision_card_mix_scrl_area 630 166 640 188
+vision_card_mix_scrl_bar 1254 166 16 188
+vision_card_mix_powerup_arrow -
+
+[visioncard/layout_vision_card_mix_base_status]
+vision_card_mix_base_change_btn 322 202
+
+{VisionCardMixMainScene}
+move 4 0 590 640 190 630 -210
+fill 4 -10 634 162 636 215 000517 135
+
+{VisionCardMixSelectMaterialScene}
+columns 5 -4 272
+10                      320 -144
+
+[visioncard/layout_visionCardMixList@]
+card_mix_list_scrl_area 0 158 1280 560
+card_mix_list_clip_area 0 158 1280 560
+card_mix_list_scrl_bar  1264 160 14 276
+card_mix_list_mix_ui_bg_offset 320 451
+card_mix_list_quantity  518 93
+card_mix_list_header_offset 640 64
 
 {LibraryVisionCardScene}
 base 1
@@ -2325,7 +2406,7 @@ rb_selectrival_list_bottom 0 551
 [mission/layout_arena_party_nosmn]
 mission_start_unit_bg_*  . -3000 1280
 mission_start_unit_bg   0 0 1280 250
-mission_start_unit_stand 87 2
+mission_start_unit_stand 94 36
 party_name_btn          530 -95
 mission_start_party_name 542 -91
 mission_start_pos_mark_* 634 -50
@@ -2600,14 +2681,32 @@ fill    4 0 950 0 330 720                            000000 255
 picture 4 0 wide/sides.png 330 0 120 720  0 0 64 8
 picture 4 0 wide/sides.png 830 0 120 720  64 0 64 8
 
+[visioncard/layout_visioncardNewGet@]
+visioncard_get_text     343 4 594 76 30
+visioncard_series_icon  874 606
+
+[unit/layout_unitNewGet@]
+unit_get_nvp_class_up_enable 923 76 200 200
+
 {UnitGetScene}
+base 3
 fill    4 0 0 0 330 720                              000000 255
 fill    4 0 950 0 330 720                            000000 255
 picture 5 1 wide/sides.png 314 0 120 720  0 0 64 8
 picture 5 1 wide/sides.png 846 0 120 720  64 0 64 8
-10      0 18
+10      0 105
 11      0 -80
 12      0 -80
+
+{GachaResultScene|GachaResultItemScene}
+move 101 55 98 35 18 36 5
+
+[gacha/layout_gachaResultItem@]
+gacha_result_item_area 320 156 640 420
+gacha_result_item_scrl_bar 950 156 10 420
+gacha_result_item_box 435 186
+gacha_result_item_label 532 218
+gacha_result_item_next_btn* 568 600
 
 [gacha/layout_gachaResultUnit@]
 *                       +320 +-236
@@ -2626,6 +2725,17 @@ social_sharing_btn_offset_multi 1080 72
 base 3
 move 6  60 200 320 330  320 0
 
+{LimitOwnerDetailScene}
+move 136 1130 -195 146 210 -320 0
+
+{SkillDetailScene}
+base 108
+move 133 1130 -195 146 210 -320 0
+move 134 540 58 26 22 287 0
+move 134 319 -100 2 3000 320 0
+move 135 320 328 55 24 -72 0
+move 135 905 328 54 24 72 0
+
 [visioncard/layout_visionCardDetail@]
 upright
 
@@ -2635,5 +2745,5 @@ move 111 560 -200 100 200  0 208
 
 # ---- Pages that need the whole height of an upright screen
 
-[alliance/layout_alliance_ready@|arena/layout_arenaRewardBoard@|beast/layout_beastMix@|menu/layout_dictionarydetail_*@|expedition/layout_expedition_result_reward@|expedition/layout_expedition_result_unit_exp@|explore/layout_explore_party_list@|explore/layout_explore_top@|parade/layout_paradeWinning@|grandmission/layout_grand_mission_challenge@|slot/layout_slot_event_top@|slot/layout_slot_result_reward@|town/layout_town_store_detial_item*@|uniqjob/layout_uniqjob_board@|unit/layout_unit_classup@|unit/layout_unit_classup_transform@|unit/layout_unit_sp_classup_transform@|unit/layout_unitNewGet@|unit/layout_beastNewGet@|unit/layout_unit_mix_result_status@|visioncard/layout_visioncardNewGet@|visioncard/layout_visionCardClassUp@|visioncard/layout_vision_card_mix_result_status@|colosseum/clsmVsCpu_select_*@|colosseum/clsmVsCpu_start@|mission/layout_mission_result_reward@|rmdungeonmenu/layout_rm_dungeon_menu@|rankingbattle/layout_rb_result@|rankingbattle/layout_rb_result_point@|colosseum/clsmVsCpu_result@]
+[alliance/layout_alliance_ready@|arena/layout_arenaRewardBoard@|menu/layout_dictionarydetail_*@|expedition/layout_expedition_result_reward@|expedition/layout_expedition_result_unit_exp@|explore/layout_explore_party_list@|explore/layout_explore_top@|parade/layout_paradeWinning@|grandmission/layout_grand_mission_challenge@|slot/layout_slot_event_top@|slot/layout_slot_result_reward@|town/layout_town_store_detial_item*@|uniqjob/layout_uniqjob_board@|unit/layout_unit_classup@|unit/layout_unit_classup_transform@|unit/layout_unit_sp_classup_transform@|unit/layout_unitNewGet@|unit/layout_beastNewGet@|unit/layout_unit_mix_result_status@|visioncard/layout_visioncardNewGet@|visioncard/layout_visionCardClassUp@|visioncard/layout_vision_card_mix_result_status@|colosseum/clsmVsCpu_select_*@|colosseum/clsmVsCpu_start@|mission/layout_mission_result_reward@|rmdungeonmenu/layout_rm_dungeon_menu@|rankingbattle/layout_rb_result@|rankingbattle/layout_rb_result_point@|colosseum/clsmVsCpu_result@]
 small

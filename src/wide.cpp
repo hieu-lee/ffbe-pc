@@ -275,7 +275,7 @@ static void read_wide_image(Cpu& c) {
 //                                       (a page without rules has those of the class that it comes from)
 //     12  640 -20                       layer 12: moves by 640, -20
 //
-//     cut 4 640                         layer 4 is seen only left of 640: the game has a second page beside the first
+//     cut 4 640 [left]                  show a strip 640 wide in layer 4, optionally setting its left edge
 //     columns 5 -8 180 [640 [168]]            a list with rows of 180, the first 8 above its first frame: every second one goes beside the one
 //                                       before, 640 to the right; -180 for rows of up to 180; the areas for the list in the table must be as
 //                                       high as both columns together; what is above the rows goes to the middle.
@@ -304,7 +304,7 @@ struct LayerRule { int layer; float x, y; };
 struct Extra { std::string kind, name; int layer, order; bool together; float at[4], part[4]; u32 colour; int above, below; };
 struct Columns { int layer; float top, row, width = 640; bool uneven = false; float anchor_height = 0; };
 struct Fit { int layer; float wider, width, most = 1e6f; };
-struct Cut { int layer; float right; };
+struct Cut { int layer; float width, left; };
 struct Hide { int layer; float wider; };
 struct Shorten { int layer; float by; };
 struct Move { int layer; float x, y, width, height, right, down; };
@@ -390,7 +390,7 @@ static void read_rules(const std::string& text) {
             }
             if (w[0] == "base") { pages.back().base = (int)number(1); continue; }
             if (w[0] == "alone") { pages.back().alone = true; continue; }
-            if (w[0] == "cut") { pages.back().cuts.push_back({(int)number(1), number(2)}); continue; }
+            if (w[0] == "cut") { pages.back().cuts.push_back({(int)number(1), number(2), w.size() > 3 ? number(3) : -1.0f}); continue; }
             if (w[0] == "hide") { pages.back().hides.push_back({(int)number(1), number(2)}); continue; }
             if (w[0] == "shorten") { pages.back().shortens.push_back({(int)number(1), number(2)}); continue; }
             if (w[0] == "fit") { pages.back().fits.push_back({(int)number(1), number(2), number(3), w.size() > 4 ? number(4) : 1e6f}); continue; }
@@ -847,7 +847,7 @@ void wide_view(bool on) {
         return;
     }
     if (!before_view.empty()) return;
-    if (mission_leader) change_layer(layer_of(5), {1, {0, -58}});
+    if (mission_leader) change_layer(layer_of(5), {1, {0, -45}});
     if (choosing_target) {
         // Only Back belongs to both the command list and target selection.
         for (auto [c, end] = children_of(layer_of(30)); c < end; c++) {
@@ -1193,7 +1193,38 @@ static InColumn* moved_before(u64 node) {  // null when the game has placed it s
     return i != in_columns.end() && is_ours(node) && p.x == i->second.to.x && p.y == i->second.to.y ? &i->second : nullptr;
 }
 
-static bool holds_others(u64 node) { return position_of(node).x == 0 && position_of(node).y == 0; }
+static bool holds_others(u64 node) {
+    // A scrolling row can pass through the origin. Keep its touch object as a row anchor.
+    Point p = position_of(node);
+    if (p.x || p.y) return false;
+    if (!size_of(node).height) return true;  // a batch may still be waiting for its first sprite
+    auto [from, to] = children_of(node);
+    return from != to;
+}
+
+// Sorting reuses the same nodes. A new upright position can equal the previous
+// wide one, so undo the column offsets before the game lays out the units again.
+static void restore_unit_rows(u64 layer) {
+    auto [from, to] = children_of(layer);
+    for (; from < to; from++) {
+        u64 node = *from;
+        if (holds_others(node)) { restore_unit_rows(node); continue; }
+        if (auto* m = moved_before(node)) {
+            if (m->own.x || m->own.y) {
+                auto& at = *(Point*)(node + 0x2f8);
+                at.x -= m->own.x, at.y += m->own.y;
+            }
+            place(node, m->from.x, m->from.y);
+            in_columns.erase(node);
+        }
+    }
+}
+
+static u64 draw_unit_list;
+static u64 redraw_units(u64 list, u64 units, int number, int sort, u32 refresh) {
+    if (u64 layer = layer_of(number)) restore_unit_rows(layer);
+    return guest_call(draw_unit_list, list, units, number, sort, refresh);
+}
 
 static void move_things(const Move& m, u64 node) {
     auto [from, to] = children_of(node);
@@ -1206,6 +1237,32 @@ static void move_things(const Move& m, u64 node) {
         place(*from, p.x + m.right, p.y - m.down);
         in_columns[*from] = {p, position_of(*from), {}};
         make_ours(*from);
+    }
+}
+
+// The game can substitute the 304-point ticket art for a 204-point lapis
+// button, or the smaller Free art for the ticket button. Match the actual art.
+static void summon_price(int number, bool confirm, bool paid_page) {
+    u64 layer = layer_of(number);
+    auto [from, to] = children_of(layer);
+    for (; from < to; from++) {
+        u64 node = *from;
+        Size s = size_of(node);
+        if (s.width != (paid_page ? 304 : 204) || s.height != (paid_page ? 136 : 96) || class_name(node) != "GameSprite") continue;
+        Point centre = middle_of(node, position_of(node));
+        if (paid_page) {
+            // Move price and icon to the ticket's cost line. The confirmation
+            // normally draws the number above the button, beside the balance.
+            if (confirm) {
+                move_things({number, centre.x - 34, centre.y - 92, 80, 8, 0, 111}, layer);
+                move_things({number, centre.x + 16, centre.y + 18, 6, 8, -51, 0}, layer);
+            } else move_things({number, centre.x - 72, centre.y - 7, 68, 8, 33, 26}, layer);
+        } else if (centre.x >= 588 && centre.x <= 591 && picture_of(node).find("gacha_btns_gold_free_") != std::string::npos) {
+            // Free is already printed on the art. Remove the leftover ticket count.
+            if (confirm) move_things({number, 637, 335, 6, 10, 0, -3000}, layer);
+            else move_things({number, 638, 411, 28, 12, 0, -3000}, layer);
+            move_things({number, 586, centre.y - 4, 8, 8, 640 - centre.x, 0}, layer);
+        }
     }
 }
 
@@ -1729,7 +1786,11 @@ static void arrange_layers(u64 scene, const std::string& name) {
         add_extras(scene, page, at);
         for (auto c : page.columns) c.layer = at(c.layer), arrange_columns(c);
         for (auto& c : page.cuts)
-            if (u64 layer = layer_of(at(c.layer))) *(float*)(layer + 0x4ac) = c.right;  // the width of its clip area
+            if (u64 layer = layer_of(at(c.layer))) {
+                auto* clip = (float*)(layer + 0x4a4);
+                if (c.left >= 0) clip[0] = c.left;
+                clip[2] = c.width;
+            }
         for (auto& f : page.fits)
             if (u64 layer = layer_of(at(f.layer))) fit_things(f, layer);
         for (auto& h : page.hides)
@@ -1826,10 +1887,39 @@ static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projectio
         for (int layer = 2; layer < 14; layer++)
             if (u64 l = layer_of(layer)) widen_flashes(l, 1, 0);
     }
+    if (name == "GachaPayDetailScene") summon_price(22, false, true);
+    if (name == "GachaDetailScene") summon_price(4, false, false);
+    if (std::any_of(open.begin(), open.end(), [](auto& o) { return o.second == "GachaPayDetailScene"; })) {
+        // The rarity note scrolls on the navigation layer, even during preview movies.
+        auto [from, to] = children_of(layer_of(106));
+        for (; from < to; from++)
+            if (size_of(*from).width > 400 && class_name(*from) == "StringLabelList")
+                place(*from, 780 - size_of(*from).width / 2, 521);
+    }
+    if (name == "GachaConfirmScene" && open.size() >= 2) {
+        auto& parent = open[open.size() - 2].second;
+        if (parent == "GachaPayDetailScene" || parent == "GachaDetailScene")
+            summon_price(*(i32*)(scene + 0x46c) + 3, true, parent == "GachaPayDetailScene");
+    }
+    if (name == "UnitGetScene") {
+        // The name starts at the left of the original phone page, above a centred quote.
+        auto [from, to] = children_of(layer_of(*(i32*)(scene + 0x46c) + 7));
+        for (; from < to; from++) {
+            if (class_name(*from) != "StringLabelList") continue;
+            for (auto [label, end] = children_of(*from); label < end; label++) {
+                Point p = position_of(*label);
+                Point centre = middle_of(*label, p);
+                if (centre.y < -40) place(*label, p.x + 640 - centre.x, p.y);
+            }
+        }
+    }
     if (name == "VisionCardDetailScene") card_requirements(layer_of(113));
     find_view(name, scenes);
+    // The owner list opens inside the same frame as the ability.
+    if (name == "LimitOwnerDetailScene" && open.size() >= 2 && open[open.size() - 2].second == "SkillDetailScene")
+        page_layers.insert(page_layers.end(), {133, 134, 135});
     u64 header = equipment_window || recipe_window ? layer_of(104) : 0;
-    bool hide_ribbon = recipe_window && *(u8*)(ribbon + 0x1f9) == 1;
+    bool hide_ribbon = (recipe_window || name == "MissionResultDamageLogScene") && *(u8*)(ribbon + 0x1f9) == 1;
     if (hide_ribbon) show(ribbon, false);
     bool restore = header && *(u8*)(header + 0x1f9) == 1;
     if (restore) show(header, false);
@@ -1912,6 +2002,8 @@ void init_layouts() {
     redirect(is_touched, bind("isTouchObject", is_touched_or_pressed, Runs::outside));
     draw_scene = game_symbol("_ZN7cocos2d5Scene6renderEPNS_8RendererEPKNS_4Mat4ES5_j");
     redirect(draw_scene, bind("Scene::render", draw_wide_scene, Runs::outside));
+    draw_unit_list = game_symbol("_ZN14UnitListCommon12drawUnitListEP12GenericArrayIP12UserUnitInfoEiib");
+    redirect(draw_unit_list, bind("drawUnitList", redraw_units, Runs::outside));
     update_bar = game_symbol("_ZN9GameScene15updateScrollBarEifbb");
     redirect(update_bar, bind("updateScrollBar", update_column_bar, Runs::outside));
     scroll_layer = game_symbol("_ZN9ScrlLayer9scrlLayerEN7cocos2d4Vec2E");
@@ -1951,9 +2043,9 @@ void init_layouts() {
     redirect(set_default_y, bind("setDefaultY", default_y_set, Runs::outside));
     // The fighters stand higher than on an upright field. The scene goes up as far, so that they stand on its ground (MissionBattleManager::setBackGround).
     patch(0x1af87e8, 0x51054018, 0x51072c18);  // 459 above the canvas instead of 336
-    // A party of five: 125 points from one unit to the next, and pictures of the size of an upright page.
-    patch(0x26d0a8c, 0x52a85f48, 0x52a86c88);  // UnitPartyScrlObj::addObject: 228
-    patch(0x1feec70, 0xbd423002, 0x1e2eb002);  // PartyUnitUI::setLayout without a size: 1.3125
+    // Five party slots, each with space for an esper and the full level including +10.
+    patch(0x26d0a8c, 0x52a85f48, 0x52a86d88);  // UnitPartyScrlObj::addObject: 236
+    patch(0x1feec70, 0xbd423002, 0x1e2e1002);  // PartyUnitUI::setLayout: leave room for the level cap bonus at 1.0
     patch(0x23e2a28, 0x72a85a88, 0x72a86908);  // and one of six in Dark Visions, 106.25: 200.5 (ParadeUnitPartyScrlObj::addObject)
     patch(0x23d29ec, 0x72a85a9a, 0x72a8691a);  // the lines to their espers (ParadePartyCommonScene::setLayoutUnitBg)
     // The same in Clash of Wills, from 100 to 200, and pictures of 1.317 instead of 0.85.
