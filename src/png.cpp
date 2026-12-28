@@ -8,10 +8,13 @@
 #include <list>
 #include <memory>
 #include <mutex>
+#include <utility>
 
 #include "faster.h"
 #include "guest.h"
+#include "guest_string.h"
 #include "host.h"
+#include "lazy.h"
 
 static u32 big_endian(const u8* p) { return (u32)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
 
@@ -218,6 +221,9 @@ struct Kept {
     Image image;
     std::vector<u32> points;
 };
+static Fill unpacking(std::shared_ptr<Kept> known) {
+    return [known](void* to) { unpack_points(known->points, (u32*)to); };
+}
 static bool read_kept_png(Image& image, const u8* file, u64 size) {
     static std::list<std::shared_ptr<Kept>> kept;  // the last used one first
     static size_t used;
@@ -233,13 +239,13 @@ static bool read_kept_png(Image& image, const u8* file, u64 size) {
         const Image& from = known->image;
         image.width = from.width, image.height = from.height, image.format = from.format, image.size = from.size;
         if (from.premultiplied) image.premultiplied = true;
-        image.data = (u8*)mi_malloc((size_t)image.size);
-        unpack_points(known->points, (u32*)image.data);
-        return true;
+        image.data = (u8*)lazy_memory((size_t)image.size, unpacking(known));
+        return image.data != nullptr;
     }
     if (!read_png(image, file, size)) return false;
     if ((size_t)image.size != (size_t)image.width * image.height * 4) return true;
     known = std::make_shared<Kept>(key, image, pack_points((u32*)image.data, (size_t)image.size / 4));
+    if (void* again = lazy_memory((size_t)image.size, unpacking(known))) mi_free(std::exchange(image.data, (u8*)again));
     std::lock_guard l(lock);
     kept.push_front(known);
     for (used += known->points.size() * 4; used > kKept; kept.pop_back()) used -= kept.back()->points.size() * 4;
@@ -257,8 +263,8 @@ static void init_with_png(Cpu& c) {
         if (ours && (!theirs || a.width != b.width || a.height != b.height || a.format != b.format || a.size != b.size || a.premultiplied != b.premultiplied || memcmp(a.data, b.data, a.size)))
             die("A picture of %d x %d is not the same as with libpng", a.width, a.height);
         if (!ours) logf("a picture for libpng: %d x %d, bits %d, type %d, interlace %d, %d", b.width, b.height, file[24], file[25], file[28], theirs);
-        if (ours) mi_free(a.data);
-        if (theirs) mi_free(b.data);
+        if (ours) guest_free(a.data);
+        if (theirs) guest_free(b.data);
     }
     c.r[0] = read_kept_png(image, file, size) || (guest_call(original_reader, &image, file, size) & 1);
 }

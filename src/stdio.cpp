@@ -13,12 +13,14 @@
 #include <cstdio>
 #include <list>
 #include <mutex>
+#include <optional>
 #include <string_view>
 #include <unordered_map>
 
 #include "host.h"
 #include "libc.h"
 #include "packs.h"
+#include "tables.h"
 
 // ---- printf
 
@@ -240,6 +242,7 @@ int guest_open(const char* path, int flags) {
     std::wstring w = host_path(path);
     if (w.empty()) return fail(kENOENT);
     if (flags & 3) packs_before_writing(w);
+    else table_opened(path);
     HANDLE h = open_handle(w, flags);
     if (h == INVALID_HANDLE_VALUE && (flags & 3) == 0 && packs_fetch(path)) h = open_handle(w, flags);
     trace(flags & 3 ? "open for writing" : "open", path, h == INVALID_HANDLE_VALUE ? -1 : 0);
@@ -281,14 +284,22 @@ static u64 write_text(void* f, const char* s, u64 n) {
     return fwrite(s, 1, n, host_file(f));
 }
 
+struct Stat {
+    u64 dev, ino; u32 mode, nlink, uid, gid; u64 rdev, pad; i64 size; i32 blksize, pad2; i64 blocks;
+    i64 atime, atime_ns, mtime, mtime_ns, ctime, ctime_ns; u32 unused[2];
+};
+
 // The game opens a table again for each of its rows, 3000 times for one visit to Home, and Windows takes some 50
 // microseconds for that. So closed files of the game's data wait here to be opened again.
 static struct {
     std::mutex lock;
     std::list<std::pair<std::string, FILE*>> closed;     // the last one first
     std::unordered_map<FILE*, std::string> open;
+    std::unordered_map<std::string, std::optional<Stat>> stats;  // of archives, which the game asks for by the hundred before it binds them
+    u32 round = 0;                                               // how often all was closed, so that nothing old is written down
 } data_files;
-static bool is_data(const char* path) { return strstr(path, "/files/mst/") || std::string_view(path).ends_with(".cpk"); }
+static bool is_archive(const char* path) { return std::string_view(path).ends_with(".cpk"); }
+static bool is_data(const char* path) { return strstr(path, "/files/mst/") || is_archive(path); }
 
 static FILE* open_again(const char* path) {
     std::lock_guard l(data_files.lock);
@@ -324,7 +335,14 @@ void close_data_files() {
     std::lock_guard l(data_files.lock);
     for (auto& [path, f] : data_files.closed) fclose(f);
     data_files.closed.clear();
+    data_files.stats.clear();
+    data_files.round++;
     data_files.open.clear();  // guest_fclose really closes these, a file in use may be the old one
+}
+
+u32 data_files_round() {
+    std::lock_guard l(data_files.lock);
+    return data_files.round;
 }
 
 static void* guest_fopen(const char* path, const char* mode) {
@@ -342,11 +360,6 @@ static void* guest_fopen(const char* path, const char* mode) {
     data_files.open[f] = path;
     return f;
 }
-
-struct Stat {
-    u64 dev, ino; u32 mode, nlink, uid, gid; u64 rdev, pad; i64 size; i32 blksize, pad2; i64 blocks;
-    i64 atime, atime_ns, mtime, mtime_ns, ctime, ctime_ns; u32 unused[2];
-};
 
 static void set_time(i64& s, i64& ns, FILETIME t) {
     i64 x = (i64)((u64)t.dwHighDateTime << 32 | t.dwLowDateTime) - 116444736000000000;
@@ -371,14 +384,34 @@ static int fill_stat(Stat* s, DWORD attributes, u64 size, FILETIME a, FILETIME m
     return 0;
 }
 
-static int guest_stat(const char* path, Stat* s) {
+static bool read_stat(const char* path, Stat* s) {
     std::wstring w = host_path(path);
     WIN32_FILE_ATTRIBUTE_DATA d;
     auto read = [&] { return GetFileAttributesExW(w.c_str(), GetFileExInfoStandard, &d); };
-    if (w.empty() || !(read() || (packs_fetch(path) && read()))) return fail(kENOENT);
+    if (w.empty() || !(read() || (packs_fetch(path) && read()))) return false;
     u64 id = 1469598103934665603ull;
     for (wchar_t c : w) id = (id ^ c) * 1099511628211ull;
-    return fill_stat(s, d.dwFileAttributes, (u64)d.nFileSizeHigh << 32 | d.nFileSizeLow, d.ftLastAccessTime, d.ftLastWriteTime, d.ftCreationTime, id);
+    fill_stat(s, d.dwFileAttributes, (u64)d.nFileSizeHigh << 32 | d.nFileSizeLow, d.ftLastAccessTime, d.ftLastWriteTime, d.ftCreationTime, id);
+    return true;
+}
+static int guest_stat(const char* path, Stat* s) {
+    if (!is_archive(path)) return read_stat(path, s) ? 0 : fail(kENOENT);
+    std::optional<Stat> now;
+    u32 round;
+    {
+        std::lock_guard l(data_files.lock);
+        if (auto i = data_files.stats.find(path); i != data_files.stats.end()) {
+            if (!i->second) return fail(kENOENT);
+            *s = *i->second;
+            return 0;
+        }
+        round = data_files.round;
+    }
+    bool there = read_stat(path, s);  // may load the file first, which closes all
+    if (there) now = *s;
+    std::lock_guard l(data_files.lock);
+    if (round == data_files.round) data_files.stats[path] = now;
+    return there ? 0 : fail(kENOENT);
 }
 
 static int guest_fstat(int fd, Stat* s) {
@@ -389,7 +422,7 @@ static int guest_fstat(int fd, Stat* s) {
 }
 
 static int guest_rename(const char* from, const char* to) {
-    close_data_files();
+    if (is_data(from) || is_data(to)) close_data_files();
     std::wstring a = host_path(from), b = host_path(to);
     if (a.empty() || b.empty()) return fail(kENOENT);
     before_replacing(b);
@@ -406,7 +439,7 @@ static int guest_rename(const char* from, const char* to) {
 }
 
 static int guest_remove(const char* path) {
-    close_data_files();
+    if (is_data(path)) close_data_files();
     std::wstring w = host_path(path);
     if (w.empty()) return fail(kENOENT);
     DWORD a = GetFileAttributesW(w.c_str());

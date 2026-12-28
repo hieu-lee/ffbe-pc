@@ -3,7 +3,7 @@
 different battles, with other enemies, effects and music than the story. Starts at Home.
 events.py MINUTES [SEASON [FIRST]]   SEASON 1 to 5; FIRST: how many entries of the list to pass over"""
 import sys, time
-from game import Screen, battle, go, play, settle
+from game import Screen, battle, go, play, settle, to_depart
 
 season = int(sys.argv[2]) if len(sys.argv) > 2 else 1
 entry = int(sys.argv[3]) if len(sys.argv) > 3 else 0
@@ -54,18 +54,7 @@ while time.time() < end:
         continue
     last = name
     entry += 1
-    s = go(quests[0][5])
-    for _ in range(8):
-        if s.scene == "MissionChallengeScene":
-            s = go("Next")
-        elif s.scene == "SupportSelectScene":
-            s = go("360,430")
-        elif s.scene == "ReadyForMissionScene":
-            break
-        elif s.find("OK"):
-            s = go("OK")
-        else:
-            s = settle()
+    s = to_depart(go(quests[0][5]))
     if s.scene != "ReadyForMissionScene":
         print(f"{entry} {name}: {s}", flush=True)
         continue

@@ -9,7 +9,9 @@
 
 #include "app.h"
 #include "guest.h"
+#include "lazy.h"
 #include "libc.h"
+#include "tables.h"
 
 static const i64 kFrequency = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return f.QuadPart; }();
 static i64 ticks() { LARGE_INTEGER t; QueryPerformanceCounter(&t); return t.QuadPart; }
@@ -126,7 +128,7 @@ bool write_file(const std::wstring& path, const std::string& data) { return writ
 bool write_file_atomic(const std::wstring& path, const std::string& data) {
     std::wstring temporary = path + L".new";
     if (!write(temporary, data, true)) return false;
-    close_data_files();
+    if (path.ends_with(L".cpk") || path.find(L"\\mst\\") != path.npos) close_data_files();
     for (int i = 0; i < 20; i++) {
         if (MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
         Sleep(10);
@@ -194,6 +196,7 @@ static LONG WINAPI crashed(EXCEPTION_POINTERS* e) {
 static LONG WINAPI first_look(EXCEPTION_POINTERS* e) {
     auto* r = e->ExceptionRecord;
     DWORD code = r->ExceptionCode;
+    if (code == EXCEPTION_ACCESS_VIOLATION && (lazy_fault(r->ExceptionInformation[1]) || table_fault(r->ExceptionInformation[1], r->ExceptionInformation[0] == 1))) return EXCEPTION_CONTINUE_EXECUTION;
     if (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_ILLEGAL_INSTRUCTION && code != EXCEPTION_STACK_OVERFLOW && code != EXCEPTION_INT_DIVIDE_BY_ZERO)
         return EXCEPTION_CONTINUE_SEARCH;
     if (u64 pc = guest_address((u64)r->ExceptionAddress))

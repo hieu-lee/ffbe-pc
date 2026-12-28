@@ -179,6 +179,24 @@ extern "C" const char* formulas() {
         add(full, sizeof full), add(half, sizeof half);
     }
     line("reciprocal estimates");
+    static const u32 special[] = {0, 0x80000000, 0x7f800000, 0xff800000, 0x7fc00001, 0x7f800001, 0xffc12345, 1, 0x3f800000, 0x41efffff};
+    for (int i = 0; i < 20000; i++) {  // single numbers in registers that had more in them, and the way through memory and back
+        alignas(16) u32 in[12], out[80];
+        for (u32& x : in) x = next() % 4 ? (next() & 0x80ffffff) | (120 + next() % 16) << 23 : special[next() % 10];
+        asm("ldp q0, q1, [%0]\nldr q2, [%0, 32]\n"
+            "fadd s3, s0, s1\nfmul s4, s3, s2\nfmadd s5, s4, s0, s1\nfsub s6, s5, s2\n"
+            "stp q3, q4, [%1]\nstp q5, q6, [%1, 32]\n"
+            "ldr s3, [%0, 4]\nldr s4, [%0, 12]\nfadd s5, s3, s4\nfnmsub s6, s5, s3, s4\nfabs s7, s6\nfneg s7, s7\n"
+            "stp q5, q6, [%1, 64]\nstr q7, [%1, 96]\nstr s5, [%1, 112]\nstp s6, s7, [%1, 116]\nstr s3, [%1, 124]\n"
+            "ldp d3, d4, [%0, 8]\nfadd d5, d3, d4\nfcvt d6, s0\nfcvt s7, d6\nfsqrt s16, s7\nfmul d17, d6, d3\n"
+            "stp q5, q6, [%1, 128]\nstp q7, q16, [%1, 160]\nstr q17, [%1, 192]\nstp d3, d17, [%1, 208]\n"
+            "ldr w9, [%0, 16]\nscvtf s3, w9\nucvtf s4, w9\nscvtf d5, w9\nfadd s6, s3, s0\nfmov w10, s6\nadd w10, w10, w9\nfmov s7, w10\n"
+            "stp q3, q4, [%1, 224]\nstp q5, q6, [%1, 256]\nstr q7, [%1, 288]\n"
+            "fmov s3, s0\nmov v4.s[0], v1.s[0]\nmov v4.s[1], v3.s[0]\nfcmp s0, s1\nfcsel s5, s0, s2, gt\nstr s5, [%1, 304]\nstr d4, [%1, 312]\nstr s3, [%1, 308]\n"
+            : : "r"(in), "r"(out) : "x9", "x10", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17", "cc", "memory");
+        add(out, sizeof out);
+    }
+    line("single numbers");
 
     static u8 text[60000], packed[70000], again[60000];
     for (u64 i = 0; i < sizeof text; i++) text[i] = (u8)(i % 1000 < 700 ? "The quick brown fox "[i % 20] : next());

@@ -53,12 +53,16 @@ struct Hash {
 };
 const char* without_slash(const char* folder) { return folder && *folder == '/' ? folder + 1 : folder; }
 
-u64 hash_of(const char* folder, const char* name) {
+}
+
+u64 hash_of_path(const char* folder, const char* name) {
     Hash h;
     if (folder = without_slash(folder); folder && *folder) h.add(folder), h.add('/');
     h.add(name);
     return h.h;
 }
+
+namespace {
 
 bool same(const char* path, const char* folder, const char* name) {
     auto starts = [&](const char* s) {
@@ -82,7 +86,7 @@ int find(const Table& t, int count, const char* path) {
     if (first) {
         files.reserve((size_t)count);
         for (int i = 0; i < count; i++)
-            if (const char* name = t.text((u32)i, 1)) files.try_emplace(hash_of(t.text((u32)i, 0), name), i);
+            if (const char* name = t.text((u32)i, 1)) files.try_emplace(hash_of_path(t.text((u32)i, 0), name), i);
     }
     auto fits = [&](int i) {
         const char* name = t.text((u32)i, 1);

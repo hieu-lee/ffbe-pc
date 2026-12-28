@@ -14,6 +14,7 @@
 #include "app.h"
 #include "faster.h"
 #include "guest.h"
+#include "guest_string.h"
 #include "host.h"
 #include "zip.h"
 
@@ -210,7 +211,7 @@ static void widen_scene(Image& image, const std::string& name) {
             if (step == 4 && beside > 0) p[3] = 255;
         }
     }
-    mi_free(image.data);
+    guest_free(image.data);
     image.data = out;
     image.size = (i64)width * image.height * step;
     image.width = width;

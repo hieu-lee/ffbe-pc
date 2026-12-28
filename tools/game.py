@@ -79,6 +79,21 @@ def go(where):
     return settle()
 
 
+def to_depart(s):
+    """From the page behind a chosen quest to the one with Depart."""
+    for _ in range(8):
+        if s.scene == "ReadyForMissionScene":
+            break
+        if s.scene == "SupportSelectScene":
+            alone = s.find("Depart without companion")
+            play("tap " + (centre(alone) if alone and alone[2] < 700 else "360 430"), "wait scene ReadyForMissionScene 10")
+            s = settle()
+        else:
+            button = s.find("Next") or s.find("OK")
+            s = go(centre(button).replace(" ", ",")) if button else settle()
+    return s
+
+
 def battle(minutes=6):
     """From the page with Depart, or inside a battle, to the page after the results. Returns the scenes seen."""
     end, seen, auto = time.time() + minutes * 60, [], 0

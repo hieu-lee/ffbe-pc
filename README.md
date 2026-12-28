@@ -83,7 +83,8 @@ repository nor the release holds the APK or its data. Both are downloaded from t
 |---|---|
 | `src/cpu.cpp`, `src/guest.h` | JIT per thread, calls in both directions, import stubs (`svc #n; ret`) |
 | `src/translations.cpp` | keeps the translated code for the next start (`data\translations*.bin`) |
-| `src/faster.cpp`, `archive.cpp`, `lists.cpp`, `png.cpp`, `particles.cpp`, `frost.cpp` | native versions of a few functions of the game that cost the most time |
+| `src/faster.cpp`, `archive.cpp`, `binder.cpp`, `lists.cpp`, `sprites.cpp`, `png.cpp`, `particles.cpp`, `frost.cpp`, `server_json.cpp` | native versions of a few functions of the game that cost the most time |
+| `src/lazy.cpp`, `tables.cpp`, `lost.cpp` | memory: pictures that nobody has read take none, tables are packed until somebody reads them, objects that the game forgets are given back |
 | `src/elf.cpp` | loads and links `libgame.so`, symbol names |
 | `src/libc.cpp`, `stdio.cpp`, `threads.cpp` | bionic: memory, text, numbers, time, files, threads, futex, raw system calls |
 | `src/math/`, `phonemath` in CMake | the math functions of the phone's C library, so that results match |
@@ -96,7 +97,7 @@ repository nor the release holds the APK or its data. Both are downloaded from t
 | `src/update.cpp` | finds, loads, tries and installs new versions |
 | `src/wide.cpp`, `src/wide/` | the wide picture: `layouts.txt` moves what the tables of the game place (its language is described in `wide.cpp`), `wings_*.webp` are the sides of painted scenes |
 | `src/phone.cpp` | finds out whether a phone shows the game, and on which screen |
-| `src/control.cpp`, `selftest.cpp`, `profile.cpp` | test tools |
+| `src/control.cpp`, `selftest.cpp`, `profile.cpp`, `leaks.cpp` | test tools |
 
 ## Build and run (WSL2 Ubuntu, no root needed)
 
@@ -116,13 +117,15 @@ repository nor the release holds the APK or its data. Both are downloaded from t
     tools/play.sh start --hidden --wide --wide-files "$(wslpath -w src/wide)"   # the wide picture; the command `layouts` reads layouts.txt again
     tools/scenes.py 0 100 scenes.jpg                     # then, on a page other than Home: pictures of the painted scenes of battles, to look for seams
     tools/heavy.py                                       # frame times of a chain of 100 hits by four units
+    tools/again.py 10                                    # plays the quest that is open ten times: what stays in memory, how long the picture stands still
     tools/play.sh 'wait title' 'tap 360 1100' screen 'shot a.png'
 
 The program runs from `C:\Users\<user>\AppData\Local\ffbe-pc-dev`. With `--index FILE` (the scripts pass it) missing data files are
 fetched when the game first asks for them; FILE lists them all and is made when it does not exist. Android paths (`/data/data/com.exvius.offline.test/...`) map to `data\` beside the program,
 or to the folder given with `--data`. The log is `data\log.txt`; `--verbose` logs every file, `--trace TEXT` every import after a message with TEXT,
 `--check` compares our knowledge of the OpenGL state, our PNG reader, the index of archives and the kept bonuses of units with the originals, `--time gl` measures the imports whose names begin so (shown by the command `frames`),
-`--profile FROM TO` samples the game thread (`tools/profile.py` shows the result), `tools/disassemble.py 0xADDRESS|NAME` disassembles the library.
+`--profile FROM TO` samples the game thread (`tools/profile.py` shows where it was, `tools/tree.py` who called for that), `tools/disassemble.py 0xADDRESS|NAME` disassembles the library.
+`--leaks` writes down who takes memory: `leaks mark`, play, `leaks mark`, play on, and then `leaks` shows what was taken between the marks and is still there.
 
 `--latest FILE` takes another `latest.json` for the installation and updates, for example an older one of the Exvius Offline project; `--no-update`
 does not look for a new version. `--latest-program FILE` does the same for the `latest.json` of this program.
@@ -150,6 +153,8 @@ also holds a `latest.json` with the version, the address and the SHA-256 of the 
   `tests/original.sh` runs them in QEMU, with the same math library. The self-test compares the port with it.
 - A native version of a game function must give the same bits. `tests/run.sh` compares them with the originals on made-up input,
   `--check` does so with every picture, every OpenGL question, every file of an archive and the kept bonuses of units while playing.
+- Some addresses that the game holds have no memory behind them yet (`lazy.h`). The first look at one ends in `first_look` in `host.cpp`, which fills it.
+  So what the game gives back must go through `guest_free`, never straight to `mi_free`, and nobody may look at a table while holding the lock of `tables.cpp`.
 - WebView2 calls back on the main thread, which is the game thread. Requests of a page go to a background thread and return with `post_to_game`;
   waiting for the browser on the main thread would stop both. The command `page shot FILE` takes its picture, because `shot` holds only what OpenGL drew.
 - Programs started from WSL run in Windows session 0 without a graphics driver, so `tools/dev.sh` starts the game through a scheduled task.

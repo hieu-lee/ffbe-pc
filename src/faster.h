@@ -25,18 +25,25 @@ void set_string(void* s, std::string_view text);  // 24 bytes without a string y
 std::string string_at(const void* s);
 std::string json_text(const void* value);
 std::string server_json_text(const void* value);  // the other kind, of the built-in server
+bool read_table_row(std::string_view text, void* value);  // like the server when it reads a table that stays
 
 // lists.cpp: searches in the lists of the game
 std::vector<Faster> with_list_functions(std::vector<Faster> others);
+std::vector<Faster> with_server_functions(std::vector<Faster> others);  // server_json.cpp
 void watch_lists();
 
 void redirect(uint64_t from, uint64_t to);  // every pointer to a function of the game now goes to another one
 extern void (*const update_locator_of_particle)(void*);  // particles.cpp
 uint64_t find_file_in_archive();             // archive.cpp
 void forget_archive(const void* table);      // its memory holds another one now
+uint64_t hash_of_path(const char* folder, const char* name);  // the same for small letters and both kinds of slash
+void bind_archives_later();                  // binder.cpp
 void watch_archives();                       // calls that whenever the game reads one
 const void* paint_frost(void* fog, float seconds);  // frost.cpp
 void use_fast_png();                         // png.cpp
+void keep_sprite_lists();                    // sprites.cpp
 std::vector<uint32_t> pack_points(const uint32_t* points, size_t n);
 void unpack_points(const std::vector<uint32_t>& packed, uint32_t* to);
+void find_lost_objects();                    // lost.cpp: memory that the game takes and never gives back
+void give_back_lost_objects(uint64_t scene);  // between two frames
 void use_faster_functions();  // before the game runs and before load_translations

@@ -9,6 +9,7 @@
 
 #include "guest.h"
 #include "host.h"
+#include "profile.h"
 
 // Translated code contains addresses of the program, of the library and of itself. All of them are fixed:
 // the program has no relocations, the library and the code cache ask for these places.
@@ -155,7 +156,7 @@ static bool save() {
 
 void load_translations() {
     owner = &cpu();
-    if (!memory || owner->jit->CodeStart() != (u64)memory || !trace_after.empty() || !timed_imports.empty()) return;
+    if (!memory || owner->jit->CodeStart() != (u64)memory || !trace_after.empty() || !timed_imports.empty() || trace_memory) return;
     double start = seconds();
     key = make_key();
     HANDLE files[2];

@@ -13,6 +13,7 @@
 #include <mutex>
 
 #include "host.h"
+#include "lazy.h"
 #include "libc.h"
 
 int fail(int error) {
@@ -62,8 +63,8 @@ static int guest_munmap(u64 at, u64 size) {
 static void init_memory() {
     bind("malloc", +[](u64 n) { return mi_malloc(n); });
     bind("calloc", +[](u64 n, u64 size) { return mi_calloc(n, size); });
-    bind("realloc", +[](void* p, u64 n) { return mi_realloc(p, n); });
-    bind("free", +[](void* p) { mi_free(p); });
+    bind("realloc", +[](void* p, u64 n) { return is_lazy(p) ? lazy_realloc(p, n) : mi_realloc(p, n); });
+    bind("free", +[](void* p) { is_lazy(p) ? lazy_free(p) : mi_free(p); });
     bind("memalign", +[](u64 align, u64 n) { return mi_malloc_aligned(n, align); });
     bind("posix_memalign", +[](void** out, u64 align, u64 n) { return (*out = mi_malloc_aligned(n, align)) ? 0 : kENOMEM; });
     bind("mmap", guest_mmap);

@@ -1,5 +1,7 @@
 #include "selftest.h"
 
+#include <windows.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -9,6 +11,8 @@
 #include "guest.h"
 #include "host.h"
 #include "jni.h"
+#include "lazy.h"
+#include "tables.h"
 
 static int failures;
 static void check(bool ok, const char* what) {
@@ -201,6 +205,115 @@ static void compare_faster_functions() {
         guest_call(free_value, lists[1][0]);
     }
     check(wrong.empty() && trees > 400, ("values of the server " + wrong).c_str());
+
+    auto [read_value, fast_read_value] = of("parse_server");
+    auto [lines, fast_lines] = of("write_lines");
+    auto [compact, fast_compact] = of("write_compact");
+    struct Value { i32 type = 0; bool boolean = false; double number = 0; u8 text[24] = {}; u64 lists[6] = {}; };
+    static_assert(sizeof(Value) == 0x58);
+    std::vector<std::string> values = texts;
+    for (int depth : {63, 64, 65, 66}) values.push_back(std::string((size_t)depth, '[') + "1" + std::string((size_t)depth, ']'));
+    values.insert(values.end(), {"1.25", "0.123456789", "-12.5e-3", "3e2", "1.", ".5", "-.5", "-", "1e", "1e+", "[0.1,0.7,123.456789012345,9007199254740993,1e22]", "{\"a\":1,}", "[1 2]", "true1", "{\"long name that needs memory\":\"and a text that needs some, too\"}"});
+    wrong.clear();
+    auto same_text = [&](const Value& v, const std::string& of_what) {
+        i32 level = (i32)pick(3);
+        Text out[4] = {Text("before "), Text("before "), Text(""), Text("")};
+        guest_call(lines, &v, level, out[0].bytes), guest_call(fast_lines, &v, level, out[1].bytes);
+        guest_call(compact, &v, ", ", ": ", out[2].bytes), guest_call(fast_compact, &v, ", ", ": ", out[3].bytes);
+        for (int i = 0; i < 4; i += 2)
+            if (string_at(out[i].bytes) != string_at(out[i + 1].bytes)) wrong += "\n" + of_what + "\n  original " + string_at(out[i].bytes) + "\n  native   " + string_at(out[i + 1].bytes);
+    };
+    auto [look, fast_look] = of("find_member");
+    auto [text_of_value, fast_text_of_value] = of("text_of_value");
+    auto [text_of_member, fast_text_of_member] = of("text_of_member");
+    auto same_members = [&](const Value& v, const std::string& of_what) {
+        for (std::string_view name : {"a", "key", "Zq", "7", "", "keykey", "0123456789abcdef", "long name that needs memory"}) {
+            Text n(name), other("something else that is long"), out[2] = {Text(""), Text("")};
+            if (guest_call(look, &v, n.bytes) != guest_call(fast_look, &v, n.bytes)) wrong += "\n" + of_what + ": another member";
+            for (int fast = 0; fast < 2; fast++) cpu().r[8] = (u64)out[fast].bytes, guest_call(fast ? fast_text_of_member : text_of_member, &v, n.bytes, other.bytes);
+            if (string_at(out[0].bytes) != string_at(out[1].bytes)) wrong += "\n" + of_what + "\n  original " + string_at(out[0].bytes) + "\n  native   " + string_at(out[1].bytes);
+        }
+        Text out[2] = {Text(""), Text("")};
+        for (int fast = 0; fast < 2; fast++) cpu().r[8] = (u64)out[fast].bytes, guest_call(fast ? fast_text_of_value : text_of_value, &v);
+        if (string_at(out[0].bytes) != string_at(out[1].bytes)) wrong += "\n" + of_what + "\n  original " + string_at(out[0].bytes) + "\n  native   " + string_at(out[1].bytes);
+    };
+    for (auto& s : values) {
+        Text text(s);
+        Value a, b;
+        bool ok = guest_call(read_value, text.bytes, &a) & 1, fast_ok = guest_call(fast_read_value, text.bytes, &b) & 1;
+        if (ok != fast_ok || (ok && server_json_text(&a) != server_json_text(&b))) wrong += "\n" + s + "\n  original " + server_json_text(&a) + "\n  native   " + server_json_text(&b);
+        if (ok) same_text(a, s), same_text(b, s), same_members(a, s);
+    }
+    for (double x : {0.0, -0.5, 1.5, 1e18, 1e19, -1e19, -3.0, 2.0000001, 1 / 3.0, 100.25, 1e-9, (double)NAN}) {
+        Value v;
+        v.type = 2, v.number = x;
+        same_text(v, std::to_string(x));
+    }
+    check(wrong.empty(), ("JSON of the server " + wrong.substr(0, 3000)).c_str());
+
+    std::vector<u64> block(8192), again(8192);
+    bad = 0;
+    for (int i = 0; i < 200; i++) {
+        for (size_t k = 0; k < block.size(); k++) block[k] = i % 4 == 0 ? random() : k >= 448 && pick(20) ? block[k - 448] : pick(3) ? 0 : pick(5);
+        if (i == 1) std::fill(block.begin(), block.end(), 7);
+        auto packed = pack_block(block.data(), block.size());
+        std::fill(again.begin(), again.end(), 1);
+        unpack_block(packed.data(), again.data(), again.size());
+        bad += again != block;
+    }
+    check(!bad, "packed blocks of the tables");
+
+    // More than may stay unpacked, half of it as rows and half as copies; read, changed, given back and taken again.
+    std::vector<u64*> pieces;
+    std::vector<u64> first(6000);
+    constexpr size_t kPiece = 2048;
+    auto renew = [&](size_t i) { first[i] = random(); for (size_t k = 0; k < kPiece; k++) pieces[i][k] = k % 16 ? first[i] + k : first[i]; };
+    for (size_t i = 0; i < first.size(); i++) pieces.push_back((u64*)(i % 2 ? copy_memory(kPiece * 8) : table_memory(kPiece * 8))), renew(i);
+    table_memory_written();
+    pack_tables();
+    Sleep(500);  // for the thread that packs
+    bad = 0;
+    for (int n = 0; n < 20000; n++) {
+        size_t i = random() % first.size(), k = random() % kPiece;
+        bad += pieces[i][k] != (k % 16 ? first[i] + k : first[i]);
+        if (n % 97 == 0) renew(random() % first.size());
+        if (n % 101 == 0 && i % 2) copy_free(pieces[i]), pieces[i] = (u64*)copy_memory(kPiece * 8), renew(i);
+    }
+    for (size_t i = 0; i < first.size(); i++)
+        for (size_t k = 0; k < kPiece; k++) bad += pieces[i][k] != (k % 16 ? first[i] + k : first[i]);
+    check(!bad, "memory of the tables");
+
+    // A table of the server, read twice, in memory that is packed meanwhile.
+    std::string rows_text, path = kGuestFiles + "/test/mst_decoded/T.ndjson";
+    std::vector<std::string> table_rows;
+    for (int i = 0; i < 3000; i++) {
+        std::string r = "{";
+        for (int k = 0; k < 30; k++) r += (k ? ",\"c" : "\"c") + std::to_string(k) + "\":\"" + (pick(3) ? "0" : std::to_string(random())) + (pick(30) ? "" : " and more text than fits into it") + "\"";
+        table_rows.push_back(r + "}");
+        rows_text += table_rows.back() + (pick(9) ? "\n" : " \r\n\n");
+    }
+    make_parents(host_path(path));
+    write_file(host_path(path), rows_text);
+    wrong.clear();
+    std::vector<Value> kept[2] = {std::vector<Value>(3000), std::vector<Value>(3000)};
+    for (auto& all : kept) {
+        table_opened(path.c_str());
+        for (size_t i = 0; i < all.size(); i++) read_table_row(table_rows[i], &all[i]);
+    }
+    pack_tables();
+    Sleep(1000);
+    Text name("c7");
+    for (int round = 0; round < 3; round++)
+        for (size_t i = 0; i < 3000; i++) {
+            Value plain;
+            guest_call(read_value, Text(table_rows[i]).bytes, &plain);
+            if (round && i % 100 == 50) *(i32*)guest_call(find, &plain, name.bytes) = 9, *(i32*)guest_call(fast_find, &kept[0][i], name.bytes) = 9;  // the game changes one
+            for (auto& all : kept)
+                if (server_json_text(&plain) != server_json_text(&all[i]) || guest_call(fast_look, &all[i], name.bytes) != guest_call(look, &all[i], name.bytes)) wrong += " " + std::to_string(i);
+            guest_call(fast_free, &plain);
+        }
+    check(wrong.empty() && is_lazy((void*)kept[1][5].lists[3]), ("rows of a table " + wrong.substr(0, 300)).c_str());
+    remove_tree(host_path(kGuestFiles + "/test"));
 
     // The table of an archive: seven columns, of which only folder and name are in the rows.
     std::string names(1, 0);

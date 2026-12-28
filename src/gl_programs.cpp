@@ -141,16 +141,7 @@ static void read_binaries(const std::string& driver_name) {
     logf("%zu shader programs known", binaries.size());
 }
 
-// The next of some that were made in advance, because the game waits for the OpenGL thread each time.
-template <class F> static u32 take(std::vector<u32>& spare, F make) {
-    if (spare.empty())
-        gl_ask([&] {
-            for (int i = 0; i < 32; i++) spare.push_back(make());
-        });
-    u32 name = spare.back();
-    spare.pop_back();
-    return name;
-}
+template <u32 type> static void new_shaders(u32* all) { std::generate_n(all, 32, [] { return real::glCreateShader(type); }); }
 
 void init_gl_programs(void* (*find)(const char*)) {
     int formats = 0;
@@ -162,14 +153,12 @@ void init_gl_programs(void* (*find)(const char*)) {
     } else logf("the driver does not give shader programs out");
 
     bind("glCreateShader", +[](u32 type) -> u32 {
-        static std::map<u32, std::vector<u32>> spare;
-        u32 name = take(spare[type], [=] { return real::glCreateShader(type); });
+        u32 name = type == GL_VERTEX_SHADER ? gl_new_name<32, new_shaders<GL_VERTEX_SHADER>>() : gl_new_name<32, new_shaders<GL_FRAGMENT_SHADER>>();
         shaders[name] = {name, type, ""};
         return name;
     });
     bind("glCreateProgram", +[]() -> u32 {
-        static std::vector<u32> spare;
-        return take(spare, [] { return real::glCreateProgram(); });
+        return gl_new_name<32, +[](u32* all) { std::generate_n(all, 32, [] { return real::glCreateProgram(); }); }>();
     });
     bind("glShaderSource", +[](u32 shader, int n, const char* const* parts, const int* lengths) {
         std::string s;

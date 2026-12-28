@@ -7,6 +7,7 @@
 #include "gl_driver.h"
 #include "guest.h"
 #include "host.h"
+#include "lazy.h"
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #define STBIW_WINDOWS_UTF8
@@ -204,14 +205,8 @@ static void make_own_screen() {
     real::glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-// New names, some of them in advance.
 template <auto* F> static void new_names(int n, GLuint* out) {
-    static GLuint names[256];
-    static int left;
-    for (int i = 0; i < n; i++) {
-        if (!left) gl_ask([] { (*F)(256, names); }), left = 256;
-        out[i] = names[--left];
-    }
+    for (int i = 0; i < n; i++) out[i] = gl_new_name<256, +[](u32* all) { (*F)(256, all); }>();
 }
 
 // glUniform4fv and others: count times so many numbers.
@@ -330,7 +325,16 @@ static void init_buffers() {
 }
 
 template <class F> static void with_picture(const void* data, size_t size, F f) {
-    if (data && !size) gl_ask([=] { f(data); });
+    auto fill = is_lazy(data) ? lazy_source(data, size) : nullptr;
+    if (fill) gl_do([=, fill = new std::shared_ptr(fill)] {
+        static std::vector<u8> room;  // kept, because new memory takes as long as the picture
+        if (room.size() < size) room.resize(size);
+        (**fill)(room.data());
+        f((const void*)room.data());
+        if (size > 16 << 20) std::vector<u8>().swap(room);
+        delete fill;
+    });
+    else if (data && !size) gl_ask([=] { f(data); });
     else gl_do_with(data, size, f);
 }
 

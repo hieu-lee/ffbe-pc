@@ -15,12 +15,44 @@ Measured with the release build on a small laptop: Intel Core i7-8665U (2019, 15
 
 The first two and the story battle: `tools/measure.py --hidden`. The chain: `tools/heavy.py`, with a save of
 `tests/make_save.py FILES_FOLDER heavy`: two units cast Gemini Blade three times (chain family Bolting Strike) and two
-Summer - Radiant Sun three times (Absolute Mirror of Equity), all at the same time. Of the story battle, the slow frames are the start of each wave and the first time of each effect.
+Summer - Radiant Sun three times (Absolute Mirror of Equity), all at the same time. Of the story battle, the slow frames are the start of each wave and the first time of each effect. The table is from
+before the changes of the next section, with no other game on the PC.
 
 | Start (`tools/start_time.py`) | to the title | from the tap there to Home |
 |---|---|---|
 | first start of a new version, all code is translated anew | 10.3 s | 11.6 s |
 | later | 6.8 to 7.0 s | 11.0 to 14.2 s |
+
+## Less memory, fewer pauses
+
+Measured with a test save of 1000 units and 400 kinds of materials, while two other copies of the game ran on the same laptop. So the times
+are longer than in the table above and change by a third from run to run; only the comparison counts. Before is `378455b`.
+
+| | before | now |
+|---|---|---|
+| at Home after four rounds of a quest, memory in RAM | 1.9 GB | 0.6 GB |
+| at the end of a battle quest, memory in RAM and private | 2.1, 3.1 GB | 0.9 to 1.1, 1.8 to 1.9 GB |
+| after 18 hours of battles, private | 8 to 8.6 GB, and growing | no growth that the tests could see |
+| frames above 100 ms, sum for one round of a quest that was played before | 5.5 to 6.4 s | 2.2 to 2.4 s |
+| list of 1000 units, first time that they scroll by, time in slow frames (14 s of scrolling) | 4.4 s | 1.0 s |
+| the same list later, work for a frame, 99 % within | 15 ms | 9 to 13 ms |
+| chain of 100 hits, work for a frame, average of six casts each, in turn | 18.6 ms (14.4 to 23.6) | 16.4 ms (14.1 to 21.3) |
+| curves and rotations of the game, in translated code (`tween`, `slerp`, `createRotation`) | 13.5 million cycles | 7.6 million |
+
+- Memory that never came back: the game makes some objects with one reference too many, most of all all units of both parties for each
+  battle. `lost.cpp` writes them down and gives them back three pages later.
+- The tables of the added server are 700 MB of small objects. Now they lie in blocks of 64 KB, which are packed to a tenth and unpacked when somebody
+  reads them.
+- Pictures: a page brings up to 150 MB of them, unpacked, and hands them to OpenGL without a look. Now the OpenGL thread unpacks them, and
+  the memory for the game's copy is only taken if the game reads it.
+- Archives: for the picture of one unit the game bound all 155 archives with units and let them go again. Now only those that have the file. And the
+  game thread slept 10 ms each time while another thread closed a file.
+- The server read and wrote its JSON in translated code. Now native.
+- Which event makes a unit stronger: 15,000 rows were asked for each unit, 10 ms. Now the game gets only the rows that name the unit.
+- Lists of the pictures in a large one (`.plist`) are kept, instead of read as XML for each page.
+- Translated code: every operation with a single number went through a general register and back. Now they stay in the vector registers.
+
+`tools/again.py` measures the rounds, `--leaks` finds what stays.
 
 ## What made it faster
 
@@ -141,9 +173,9 @@ second (`frames`, 8 seconds each). After three fights in a row the program had 3
 
 ## The largest costs that are left
 
-1. The start of a mission: 4 s for the first one after a start, then 1 to 2 s, of loading while the picture stands still. The server in the library makes its answer from the whole
+1. The start of a mission: 3 to 4 s for the first one after a start, then 1 s, of loading while the picture stands still. The server in the library makes its answer from the whole
    save, and the battle reads all units at once, both in one frame of the game. To spread that would mean to change the game's logic.
-2. Memory: 1 GB and more are the tables of the game, 250,000 small objects that it keeps for its whole life.
+2. Memory: 0.5 GB are more than a million small objects that the game keeps for its whole life, most of them rows of its own tables.
 3. Particles and sprites of a battle in translated code, some 4 ms of a frame, spread over a hundred functions. No single one takes more
    than 0.6 ms, so native versions would bring little for the risk.
 

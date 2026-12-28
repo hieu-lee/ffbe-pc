@@ -13,8 +13,9 @@
 
 #include "guest.h"
 #include "host.h"
+#include "tables.h"
 
-std::string memory_report() {
+std::string memory_report(bool details) {
     u64 code = 0, heap = 0, image = 0, mapped = 0;
     MEMORY_BASIC_INFORMATION m;
     std::map<u64, u64> areas;  // private memory by allocation
@@ -30,6 +31,8 @@ std::string memory_report() {
     snprintf(b, sizeof b, "in RAM %d MB (peak %d), private %d MB; committed: translated code %d, heap and driver %d, files %d, programs %d\n", (int)(c.WorkingSetSize >> 20),
              (int)(c.PeakWorkingSetSize >> 20), (int)(c.PrivateUsage >> 20), (int)(code >> 20), (int)(heap >> 20), (int)(mapped >> 20), (int)(image >> 20));
     std::string r = b;
+    if (!details) return r;
+    r += table_report();
     // What the game thread holds, by the size of the pieces.
     struct Pieces { u64 used = 0, count = 0; };
     static std::map<u64, Pieces> pieces;
@@ -238,7 +241,17 @@ void profile_stop(const std::wstring& report, const std::string& under) {
         for (u64 a : c) once.insert(function(a - 4));
         for (auto& name : once) inclusive[name]++;
     }
-    FILE* f = _wfopen(report.c_str(), L"wb");
+    // Every sample with its callers, the outermost one first, for tools/tree.py.
+    FILE* f = _wfopen((report.substr(0, report.rfind(L'.')) + L"-stacks.txt").c_str(), L"wb");
+    for (size_t i = 0; f && i < samples.size(); i++) {
+        std::string line;
+        for (size_t k = callers[i].size(); k--;) line += function(callers[i][k] - 4) + ";";
+        u64 from = origins[i] ? origins[i] : samples[i] >= exe && samples[i] < exe_end ? samples[i] : 0;
+        fprintf(f, "%s", line.c_str());
+        from ? fprintf(f, "exe+%llx\n", (unsigned long long)(from - exe)) : fprintf(f, "\n");
+    }
+    if (f) fclose(f);
+    f = _wfopen(report.c_str(), L"wb");
     double n = std::max<double>(1, (double)samples.size()) / 100;
     fprintf(f, "%d samples: %.1f%% game code, %.1f%% exvius.exe\n%d blocks, %d KB of translated code\n", (int)samples.size(), in_guest / n, in_exe / n,
             (int)blocks.size(), (int)(size / 1024));

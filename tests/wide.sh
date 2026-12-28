@@ -48,9 +48,12 @@ swipe() { local steps=() try; for try in $(seq "$1"); do steps+=('drag 640 560 6
 first=$(units)
 swipe 2
 expect "a list in columns scrolls to other units" "$([ -n "$first" ] && [ "$first" != "$(units)" ] && echo yes)" yes
-swipe 40
-last=$(units)
-swipe 3
+for try in 1 2 3 4 5; do  # 1000 units take four
+    swipe 40
+    last=$(units)
+    swipe 3
+    [ "$last" = "$(units)" ] && break
+done
 expect "it ends" "$([ -n "$last" ] && [ "$last" = "$(units)" ] && echo yes)" yes
 expect "a unit in the second column opens" "$(scene "$(page 'tap 960 300')")" UnitDetailScene
 home

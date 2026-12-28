@@ -10,12 +10,14 @@
 
 #include "app.h"
 #include "audio.h"
+#include "faster.h"
 #include "gl.h"
 #include "guest.h"
 #include "host.h"
 #include "jni.h"
 #include "profile.h"
 #include "saves.h"
+#include "tables.h"
 #include "web.h"
 #include "wide.h"
 
@@ -355,7 +357,12 @@ static Result run(const std::vector<std::string>& w) {
     }
     if (c == "frames") { reply += frame_report() + import_time_report(); return kDone; }
     if (c == "profile" && w.size() > 1) { w[1] == "start" ? profile_start() : profile_stop(data_dir + L"\\profile.txt", w.size() > 2 ? w[2] : ""); return kDone; }
-    if (c == "memory") { reply += memory_report(); return kDone; }
+    if (c == "memory") { reply += memory_report(w.size() > 1); return kDone; }  // `memory all` for the pieces and classes
+    if (c == "leaks" && trace_memory) {  // `leaks mark` before and after some rounds of the same, some more rounds, then `leaks`; or `leaks all`
+        if (w.size() > 1 && w[1] == "mark") mark_leaks();
+        else reply += leak_report(w.size() > 1);
+        return kDone;
+    }
     if (c == "threads") { log_all_guest_threads(); return kDone; }
     if (c == "log") { logf("control: %s", w.size() > 1 ? w[1].c_str() : ""); return kDone; }
     if (c == "quit") { request_quit(); return kDone; }
@@ -389,12 +396,13 @@ bool game_is_loading() {
 }
 
 void control_frame() {
+    give_back_lost_objects(running_scene());
     if (std::string scene = scene_name(); scene != last_scene) {
         if (scene == "TitleScene" && last_scene == "ConfirmScene") renew_title();
         if (scene != "TitleScene") title_ready = false;
-        // The built-in server keeps all its tables, some 800 MB that it hardly ever reads again. Windows may
-        // now compress what is not used soon; what is needed comes back at once.
-        if (scene == "HomeScene" && last_scene == "LoginScene") SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+        // The start needs much that is hardly ever read again. Windows may now compress what is not used soon; what is
+        // needed comes back at once.
+        if (scene == "HomeScene" && last_scene == "LoginScene") pack_tables(), SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
         last_scene = scene;
     }
     if (finger.down) {

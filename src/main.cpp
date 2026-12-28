@@ -508,6 +508,7 @@ int main() {
         else if (a == "--profile") profile_from = atof(next().c_str()), profile_to = atof(next().c_str());
         else if (a == "--trace") trace_after = next();
         else if (a == "--check") check_shortcuts = true;
+        else if (a == "--leaks") trace_memory = true;
         else if (a == "--time") timed_imports = next();
     }
     if (trial) wide_screen = false;  // its script taps on the upright title
@@ -545,6 +546,7 @@ int main() {
     SDL_SetWindowsMessageHook(take_touch, nullptr);
     SetPropW(main_window(), kTouch, (HANDLE)1);
     init_libc();
+    if (trace_memory) trace_memory_calls();
     init_stdio();
     init_threads();
     init_android();

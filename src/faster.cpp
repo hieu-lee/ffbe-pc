@@ -14,62 +14,9 @@
 
 #include "android.h"
 #include "guest.h"
+#include "guest_string.h"
 #include "host.h"
 #include "libc.h"
-
-// ---- the containers of the game (libc++). Memory comes from its malloc.
-
-struct String {
-    union {
-        struct { u64 capacity; u64 size; char* data; } large;  // the lowest bit of the capacity is set
-        struct { u8 twice_size; char data[23]; } small;
-    };
-    bool is_large() const { return small.twice_size & 1; }
-    std::string_view view() const { return is_large() ? std::string_view(large.data, large.size) : std::string_view(small.data, small.twice_size >> 1); }
-    void set(std::string_view s) {  // the string has no memory yet
-        char* to = small.data;
-        if (s.size() <= 22) small.twice_size = (u8)(s.size() * 2);
-        else {
-            u64 capacity = (s.size() + 16) & ~15ull;
-            to = (char*)mi_malloc(capacity);
-            large = {capacity | 1, s.size(), to};
-        }
-        memcpy(to, s.data(), s.size());
-        to[s.size()] = 0;
-    }
-    void free() {
-        if (is_large()) mi_free(large.data);
-    }
-    void append(std::string_view s) {
-        size_t n = view().size(), room = is_large() ? (large.capacity & ~1ull) - 1 : 22;
-        if (n + s.size() > room) {
-            u64 capacity = (std::max(room * 2, n + s.size()) + 16) & ~15ull;
-            char* to = (char*)mi_malloc(capacity);
-            memcpy(to, view().data(), n);
-            free();
-            large = {capacity | 1, n, to};
-        }
-        char* to = is_large() ? large.data : small.data;
-        memcpy(to + n, s.data(), s.size());
-        to[n + s.size()] = 0;
-        if (is_large()) large.size = n + s.size();
-        else small.twice_size = (u8)((n + s.size()) * 2);
-    }
-    void replace(std::string_view s) {  // keeps its memory when that is enough
-        u64 capacity = is_large() ? (large.capacity & ~1ull) - 1 : 22;
-        if (s.size() > capacity) {
-            free();
-            set(s);
-            return;
-        }
-        char* to = is_large() ? large.data : small.data;
-        memmove(to, s.data(), s.size());
-        to[s.size()] = 0;
-        if (is_large()) large.size = s.size();
-        else small.twice_size = (u8)(s.size() * 2);
-    }
-};
-static_assert(sizeof(String) == 24);
 
 // ---- text to numbers: the game puts the text into a stringstream and reads the number from there
 
@@ -153,20 +100,20 @@ static void destroy(Node* n) {
         next = n->right;
         destroy(n->value);
         n->key.free();
-        mi_free(n);
+        guest_free(n);
     }
 }
 static void destroy(Value& v) {
     if (v.type == Type::string) {
         v.string->free();
-        mi_free(v.string);
+        guest_free(v.string);
     } else if (v.type == Type::array) {
         for (Value* x = v.array->begin; x != v.array->end; x++) destroy(*x);
-        mi_free(v.array->begin);
-        mi_free(v.array);
+        guest_free(v.array->begin);
+        guest_free(v.array);
     } else if (v.type == Type::object) {
         destroy(v.object->root);
-        mi_free(v.object);
+        guest_free(v.object);
     }
 }
 static void destroy_value(Value* v) { destroy(*v); }
@@ -214,7 +161,7 @@ static Value& member(Tree& t, std::string_view key) {
         if (!order) return parent->value;
         place = order < 0 ? &parent->left : &parent->right;
     }
-    Node* x = (Node*)mi_malloc(sizeof(Node));
+    Node* x = (Node*)guest_malloc(sizeof(Node));
     x->key.set(key);
     x->value.type = Type::null;
     insert(t, parent, *place, x);
@@ -439,7 +386,7 @@ static bool parse(Value& v, Input& in) {
             bool ok = parse_text(text, room, in);
             destroy(v);
             v.type = Type::string;
-            v.string = (String*)mi_malloc(sizeof(String));
+            v.string = (String*)guest_malloc(sizeof(String));
             v.string->set(text);
             return ok;
         }
@@ -474,192 +421,6 @@ static void value_text(Cpu& c) {
         case Type::object: out->set("object"); break;
         default: out->set("");
     }
-}
-
-// The reader for strings in the server that was added to the game: `at` is before the opening quote.
-struct Reader {
-    String* text;
-    u64 at;
-};
-static bool read_hex(Reader& r, std::string_view s, u32& x) {
-    if (r.at + 4 > s.size()) return false;
-    x = 0;
-    for (int i = 0; i < 4; i++) {
-        u8 c = (u8)s[r.at++];
-        if ((u8)(c - '0') < 10) c -= '0';
-        else if ((u8)(c - 'a') < 6) c -= 'a' - 10;
-        else if ((u8)(c - 'A') < 6) c -= 'A' - 10;
-        else return false;
-        x = x << 4 | c;
-    }
-    return true;
-}
-static bool read_string(Reader& r, std::string_view s, std::string& out) {
-    if (r.at >= s.size() || s[r.at] != '"') return false;
-    r.at++;
-    for (;;) {
-        size_t to = std::min(s.find_first_of("\"\\", r.at), s.size());
-        out.append(s, r.at, to - r.at);
-        r.at = to + 1;
-        if (to == s.size()) return r.at--, false;
-        if (s[to] == '"') return true;
-        if (r.at >= s.size()) return false;
-        char c = s[r.at++];
-        if (c == 'u') {
-            u32 x, low;
-            if (!read_hex(r, s, x)) return false;
-            if (x >> 10 == 0x36 && r.at + 6 <= s.size() && s[r.at] == '\\' && s[r.at + 1] == 'u') {
-                r.at += 2;
-                if (!read_hex(r, s, low)) return false;
-                x = low + (x << 10) + 0xfca02400;
-            }
-            char utf8[4];
-            out.append(utf8, encode_utf8(x, utf8));
-            continue;
-        }
-        static const char from[] = "\"\\/bfnrt", to_[] = "\"\\/\b\f\n\r\t";
-        const char* which = c ? strchr(from, c) : nullptr;
-        if (!which) return false;
-        out += to_[which - from];
-    }
-}
-static u32 read_server_string(Reader* r, String* out) {
-    std::string s;
-    bool ok = read_string(*r, r->text->view(), s);
-    out->append(s);
-    return ok;
-}
-
-// ---- the JSON values of that server. It copies whole trees and reads and writes its save and replies with them.
-
-struct ServerMember;
-struct ServerValue {
-    i32 type;
-    bool boolean;
-    double number;
-    String text;
-    ServerValue *items, *items_end, *items_limit;
-    ServerMember *members, *members_end, *members_limit;
-};
-struct ServerMember {
-    String name;
-    ServerValue value;
-};
-static_assert(sizeof(ServerValue) == 0x58 && sizeof(ServerMember) == 0x70);
-
-template <class T> struct ServerList { T *begin, *end, *limit; };
-static void copy_members(ServerList<ServerMember>* to, const ServerMember* from, const ServerMember* end, u64 n);
-static void copy_values(ServerList<ServerValue>* to, const ServerValue* from, const ServerValue* end, u64 n);
-static void copy(ServerValue& to, const ServerValue& from) {
-    to = from;
-    if (from.text.is_large()) to.text.set(from.text.view());
-    to.items = to.items_end = to.items_limit = nullptr;
-    to.members = to.members_end = to.members_limit = nullptr;
-    copy_values((ServerList<ServerValue>*)&to.items, from.items, from.items_end, from.items_end - from.items);
-    copy_members((ServerList<ServerMember>*)&to.members, from.members, from.members_end, from.members_end - from.members);
-}
-// Both are called with an empty list.
-static void copy_values(ServerList<ServerValue>* to, const ServerValue* from, const ServerValue* end, u64 n) {
-    if (!n) return;
-    to->begin = to->end = (ServerValue*)mi_malloc(n * sizeof(ServerValue));
-    to->limit = to->begin + n;
-    for (; from != end; from++) copy(*to->end++, *from);
-}
-static void copy_members(ServerList<ServerMember>* to, const ServerMember* from, const ServerMember* end, u64 n) {
-    if (!n) return;
-    to->begin = to->end = (ServerMember*)mi_malloc(n * sizeof(ServerMember));
-    to->limit = to->begin + n;
-    for (; from != end; from++, to->end++) {
-        to->end->name = from->name;
-        if (from->name.is_large()) to->end->name.set(from->name.view());
-        copy(to->end->value, from->value);
-    }
-}
-
-static void destroy_server_value(ServerValue* v) {
-    for (ServerMember* m = v->members; m != v->members_end; m++) {
-        m->name.free();
-        destroy_server_value(&m->value);
-    }
-    mi_free(v->members);
-    for (ServerValue* x = v->items; x != v->items_end; x++) destroy_server_value(x);
-    mi_free(v->items);
-    v->text.free();
-}
-
-// Value& Value::operator[](const std::string&)
-static ServerValue* member_of(ServerValue* v, const String* name) {
-    if (!v->type) v->type = 5;  // an object
-    std::string_view wanted = name->view();
-    for (ServerMember* m = v->members; m != v->members_end; m++)
-        if (m->name.view() == wanted) return &m->value;
-    if (v->members_end == v->members_limit) {
-        size_t n = v->members_end - v->members, room = std::max<size_t>(1, n * 2);
-        v->members = (ServerMember*)mi_realloc(v->members, room * sizeof(ServerMember));
-        v->members_end = v->members + n;
-        v->members_limit = v->members + room;
-    }
-    ServerMember* m = v->members_end++;
-    memset(m, 0, sizeof *m);
-    m->name.set(wanted);
-    return &m->value;
-}
-
-// Appends a text in quotes, everything beyond ASCII as \uXXXX.
-static void write_server_string(const String* from, String* to) {
-    static const char digits[] = "0123456789abcdef";
-    std::string_view s = from->view();
-    std::string out;
-    auto code = [&](u32 x) {
-        char b[6] = {'\\', 'u', digits[x >> 12 & 15], digits[x >> 8 & 15], digits[x >> 4 & 15], digits[x & 15]};
-        out.append(b, 6);
-    };
-    out += '"';
-    for (size_t i = 0; i < s.size(); i++) {
-        u32 c = (u8)s[i];
-        if (c >= 0x80) {
-            int more = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : 0;
-            if (more) c &= more == 3 ? 7 : more == 2 ? 15 : 31;
-            for (; more && i + 1 < s.size(); more--) c = c << 6 | ((u8)s[++i] & 63);
-            if (c >> 16) code(0xd800 + ((c - 0x10000) >> 10)), code(0xdc00 | (c & 0x3ff));
-            else code(c);
-            continue;
-        }
-        static const char special[] = "\b\t\n\f\r\"\\", names[] = "btnfr\"\\";
-        const char* which = c ? strchr(special, (int)c) : nullptr;
-        if (which) out += '\\', out += names[which - special];
-        else if (c < 32) code(c);
-        else out += (char)c;
-    }
-    out += '"';
-    to->append(out);
-}
-
-// Splits the lists of the tables, like 22:1500000152:2, 20:1209001390:100 for what a recipe costs. The server reads the
-// numbers without room for a space, and some rows have one, so that recipe failed. So this one also cuts the space around a number.
-static std::string_view without_space(std::string_view s) {
-    static constexpr char kSpace[] = " \t\n\r";
-    size_t from = s.find_first_not_of(kSpace);
-    return from == s.npos ? s.substr(0, 0) : s.substr(from, s.find_last_not_of(kSpace) + 1 - from);
-}
-enum { kKeepLast, kDropLast, kTrim };  // an empty part at the end counts, does not count, all parts are trimmed and empty ones do not count
-static void split_text(Cpu& c) {
-    std::string_view s = ((String*)c.r[0])->view();
-    char separator = (char)c.r[1];
-    int how = (int)c.r[2];
-    std::vector<std::string_view> parts;
-    for (size_t at = 0; at < s.size() || (at == s.size() && how == kKeepLast);) {
-        size_t end = std::min(s.find(separator, at), s.size());
-        std::string_view part = s.substr(at, end - at), inner = without_space(part);
-        bool number = !inner.empty() && std::all_of(inner.begin(), inner.end(), [](char x) { return (u8)(x - '0') < 10; });
-        if (how != kTrim || !inner.empty()) parts.push_back(how == kTrim || number ? inner : part);
-        if (end == s.size()) break;
-        at = end + 1;
-    }
-    auto& to = *(ServerList<String>*)c.r[8];
-    to.begin = to.end = parts.empty() ? nullptr : (String*)mi_malloc(parts.size() * sizeof(String));
-    for (auto part : parts) (to.end++)->set(part);
-    to.limit = to.end;
 }
 
 // bool ResponseData::parse(const std::string&): a table or a part of a reply, one JSON value in each line
@@ -730,19 +491,10 @@ std::string json_text(const void* value) {
     return "?";
 }
 
-std::string server_json_text(const void* value) {
-    auto& v = *(const ServerValue*)value;
-    std::string r = std::to_string(v.type) + (v.boolean ? "t" : "f") + std::to_string(v.number) + "'" + std::string(v.text.view()) + "'[";
-    for (const ServerValue* x = v.items; x != v.items_end; x++) r += server_json_text(x) + ",";
-    r += "]{";
-    for (const ServerMember* m = v.members; m != v.members_end; m++) r += std::string(m->name.view()) + ":" + server_json_text(&m->value) + ",";
-    return r + "}";
-}
-
 // ----
 
 const std::vector<Faster>& faster_functions() {
-    static const std::vector<Faster> all = with_list_functions({
+    static const std::vector<Faster> all = with_server_functions(with_list_functions({
         {"_ZN11CommonUtils8StrToIntERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind("StrToInt", number_of<i32>), 0x68fcacc2739c53b3},
         {"_ZN11CommonUtils8StrToIntEPKc", bind("StrToInt", int_of_text), 0xb5ebf4aaf3de1fec},
         {"_ZN11CommonUtils13StrToLongLongERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind("StrToLongLong", number_of<i64>), 0x094e60abb173c74f},
@@ -760,17 +512,10 @@ const std::vector<Faster>& faster_functions() {
         {"_ZNK8picojson5value6to_strEv", bind_raw("to_str", value_text), 0xc7e5d0d3d7120306},
         {"_ZN12ResponseData5parseERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind_raw("ResponseData::parse", parse_response, Runs::outside), 0xfba8d3af3778f033},
         {"_ZN2ml2bm6module17transform_locator6update7DefaultERNS1_13UpdateContextE", bind("transform_locator", update_locator_of_particle), 0x20cb9ce3fd1ac0db},
-        {"@403addc read_string", bind("read_string", read_server_string), 0x2221a070154acf45, 776, 0xa9402808d10103ff},
-        {"@403c7a0 write_string", bind("write_string", write_server_string), 0xdd6eb6e92978a205, 892, 0xa9054ff4a9ba7bfd},
-        {"@403c588 member_of", bind("member_of", member_of), 0x978a65c5e8271d5f, 536, 0xb9400008d102c3ff},
-        {"@3f14764 copy_values", bind("copy_values", copy_values), 0x2207213e7bfec511, 352, 0xf9000bfba9ba7bfd},
-        {"@3f148c4 copy_members", bind("copy_members", copy_members), 0xcc3680b0f686f162, 584, 0xf9000bfba9ba7bfd},
-        {"@3f13b94 destroy_value", bind("destroy_value", destroy_server_value), 0x9d1eb1a83c761978, 168, 0xa9024ff4a9bd7bfd},
-        {"@4080ca4 split_text", bind_raw("split_text", split_text), 0x3f1eb0aaa1b9b6cf, 816, 0xa9057bfdd102c3ff},
         {"@403546c paint_frost", bind("paint_frost", paint_frost), 0xec324c24903ef8d4, 1712, 0x2f00e401d10443ff, true},
         {"criCpkTocInfo_GetFileInfoLinearSearch", find_file_in_archive(), 0xd18adb291385efaa},
         {"criCpkTocInfo_GetFileInfoBinarySearch", find_file_in_archive(), 0xca92ef7b653fdd03},  // the same, for sorted ones
-    });
+    }));
     return all;
 }
 
@@ -919,5 +664,8 @@ void use_faster_functions() {
     page_slides_end = game_symbol("_ZN9GameScene21slideInstantOutFooterEv");
     redirect(slide_time, bind_raw("getSlideTime", page_slide_time, Runs::outside));
     watch_archives();
+    bind_archives_later();
+    find_lost_objects();
     use_fast_png();
+    keep_sprite_lists();
 }

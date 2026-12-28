@@ -6,7 +6,7 @@ tests/make_save.py FILES_FOLDER heavy.
 heavy.py [MS]   casts twice (the first time loads the effects) and shows the frame times of both.
 With MS, profile.txt has only the frames of the second time that took longer."""
 import sys
-from game import Screen, go, play, settle
+from game import Screen, go, play, settle, to_depart
 
 PANELS = ((180, 815), (180, 945), (180, 1075), (540, 815), (540, 945), (540, 1075))  # units 1, 3, 5, 2, 4, 6
 
@@ -14,20 +14,16 @@ PANELS = ((180, 815), (180, 945), (180, 1075), (540, 815), (540, 945), (540, 107
 def to_the_boss():
     """Vortex, Nemeses, Challenges, Season 5, Final Trial Rush."""
     settle()
-    for step in ("655,890", "360,860", "500,190", "360,360", "500,100", "460,372", "360,650", "330,395"):
+    play("sleep 1")
+    if go("360,860").scene == "AreaScene":  # the map has a button to the vortex
+        go("525,222")
+    for step in ("500,190", "360,360", "500,100", "460,372", "360,650", "330,395"):
         go(step)
         play("sleep 1.5")
-    while True:
-        s = settle()
-        if s.scene == "MissionChallengeScene":
-            go("Next")
-        elif s.scene == "SupportSelectScene":
-            go("360,430")
-        elif s.scene == "ReadyForMissionScene":
-            play("tap 360 1085", "wait scene WaveBattleScene 60", "sleep 5")
-            return
-        else:
-            sys.exit(f"not on the way to the boss: {s}")
+    s = to_depart(settle())
+    if s.scene != "ReadyForMissionScene":
+        sys.exit(f"not on the way to the boss: {s}")
+    play("tap 360 1085", "wait scene WaveBattleScene 60", "sleep 5")
 
 
 def tap_skill(name, times):

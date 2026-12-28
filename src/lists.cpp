@@ -4,9 +4,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <map>
 #include <mutex>
-#include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "faster.h"
 #include "guest.h"
@@ -122,24 +123,95 @@ std::vector<bool> running_events() {
     return r;
 }
 
+bool is_new_vision(u64 unit) { return (u32)number_at(unit, 0x210) - 1 < 2; }
+
+// SeasonEventGroupAbilityMst::isTargetUnit
+bool is_target(u64 unit, i32 what, i32 number) {
+    switch (what) {
+    case 1: return number_at(unit, 0xec) == number;
+    case 2: return number_at(unit, 0x134) == number;
+    case 3: return number_at(unit, 0x80) == number;
+    case 6: return *(u8*)(unit + 0x84) == number && !is_new_vision(unit);
+    case 7: return number_at(unit, 0x1dc) == number;
+    case 8: return std::find(*(i32**)(unit + 0x1f8), *(i32**)(unit + 0x200), number) != *(i32**)(unit + 0x200);
+    case 9: return number_at(unit, 0x210) == number;
+    default: return false;
+    }
+}
+
+// What the running events make stronger: rows of SeasonEventGroupAbilityMstList. Outside of missions only some of them count.
+struct Strengthened { u64 row; i32 group, first, first_number, second, second_number; bool both; };
+std::vector<Strengthened> strengthened_by(const std::vector<bool>& running, bool in_mission) {
+    static const u64 schedule = game_symbol("_ZN26SeasonEventScheduleMstList6sharedEv"), groups = game_symbol("_ZN23SeasonEventGroupMstList6sharedEv"),
+                     abilities = game_symbol("_ZN30SeasonEventGroupAbilityMstList6sharedEv");
+    std::unordered_set<i32> wanted;
+    auto& events = **(Items**)(guest_call(schedule) + 0x30);
+    u64 all_groups = guest_call(groups);
+    for (size_t i = 0; i < running.size(); i++)
+        if (running[i])
+            for (u64 group : rows_with<List::groups, 0x28>(all_groups, number_at(events.at[i], 0x28))) wanted.insert(number_at(group, 0x24));
+    std::vector<Strengthened> r;
+    auto& rows = **(Items**)(guest_call(abilities) + 0x30);
+    for (i64 i = 0; i < (i32)rows.count; i++) {
+        u64 row = rows.at[i];
+        if (wanted.count(number_at(row, 0x24)) && (in_mission || *(u8*)(row + 0x39)))
+            r.push_back({row, number_at(row, 0x24), number_at(row, 0x28), number_at(row, 0x2c), number_at(row, 0x30), number_at(row, 0x34), *(bool*)(row + 0x38)});
+    }
+    return r;
+}
+
+bool is_named(const Strengthened& r, u64 unit, i32 level) {
+    if (r.first == 5) return r.both && r.first_number == level && is_target(unit, r.second, r.second_number);
+    if (r.both && r.second == 5) return r.second_number == level && is_target(unit, r.first, r.first_number);
+    return is_target(unit, r.first, r.first_number) && (!r.both || is_target(unit, r.second, r.second_number));
+}
+
+// The original asks each of some 15000 rows, 10 ms for every unit. So it gets only those that name the unit.
+thread_local const std::vector<Strengthened>* only;
+u64 look_up_rows;  // the original of SeasonEventGroupAbilityMstList::getListWithGroupId
+u64 rows_of_group(u64 list, i32 group) {
+    if (!only) return guest_call(look_up_rows, list, group);
+    std::vector<u64> rows;
+    for (auto& r : *only)
+        if (r.group == group) rows.push_back(r.row);
+    return filled(new_array(), rows);
+}
+
 bool effect_of_unit(i32 unit, i32 level, i32* kinds, i32* highest, i32* sum, bool challenge) {
     auto original = [&] { return (bool)(guest_call(look_up_effect, unit, level, kinds, highest, sum, challenge) & 1); };
     if (challenge) return original();  // depends on the player, too
-    static std::unordered_map<u64, Effect> known;
+    static const u64 units = game_symbol("_ZN11UnitMstList6sharedEv"), find = game_symbol("_ZN7cocos2d12__Dictionary12objectForKeyEl");
+    static std::map<std::pair<i32, i32>, std::unordered_map<u64, Effect>> known;
     static std::vector<bool> running;
-    static std::tuple<u32, i32, i32> place;
+    static std::map<bool, std::vector<Strengthened>> strengthened;  // in missions, and outside
     static double looked = -1;
-    std::tuple now{version.load(), **(i32**)(game.base + 0x3974258), **(i32**)(game.base + 0x3974458)};  // the mission and the event
-    if (now != place) known.clear(), place = now;
-    if (seconds() - looked > 1) {
+    std::pair now{**(i32**)(game.base + 0x3974258), **(i32**)(game.base + 0x3974458)};  // the mission and the event
+    u32 lists = version;
+    static u32 of = 0;
+    if (seconds() - looked > 1 || of != lists) {
         auto events = running_events();
-        if (events != running) known.clear(), running = events;
-        looked = seconds();
+        if (events != running || of != lists) known.clear(), strengthened.clear(), running = events;
+        looked = seconds(), of = lists;
     }
-    auto [i, first] = known.try_emplace((u64)unit << 32 | (u32)level);
+    if (known.size() > 1000) known.clear();
+    auto [i, first] = known[now].try_emplace((u64)unit << 32 | (u32)level);
     Effect& e = i->second;
-    if (first) e = {original(), *kinds, *highest, *sum};
-    else if (check_shortcuts && (original() != e.any || *kinds != e.kinds || *highest != e.highest || *sum != e.sum)) die("the effect of unit %d has changed", unit);
+    if (first) {
+        bool in_mission = (now.first & now.second) != -1;
+        auto [rows, is_new] = strengthened.try_emplace(in_mission);
+        if (is_new) rows->second = strengthened_by(running, in_mission);
+        u64 list = guest_call(units), u = guest_call(find, list, (i64)unit);
+        if (u && is_new_vision(u)) u = shifted_unit(list, number_at(u, 0x1dc), 0);
+        std::vector<Strengthened> named;
+        if (u) std::copy_if(rows->second.begin(), rows->second.end(), std::back_inserter(named), [&](auto& r) { return is_named(r, u, level); });
+        if (!named.empty()) {
+            only = &named;
+            bool any = original();
+            only = nullptr;
+            e = {any, *kinds, *highest, *sum};
+        }
+    }
+    if (check_shortcuts && (original() != e.any || *kinds != e.kinds || *highest != e.highest || *sum != e.sum)) die("the effect of unit %d has changed", unit);
     *kinds = e.kinds, *highest = e.highest, *sum = e.sum;
     return e.any;
 }
@@ -176,4 +248,6 @@ void watch_lists() {
     watch<4>("_ZN15UnitMstResponse13onReadStartedEv");
     look_up_effect = known_function("_ZN15SeasonEventUtil14isSpEffectUnitEiiRiS0_S0_b", 0x8341ed0f6c69dc96);
     redirect(look_up_effect, bind("isSpEffectUnit", effect_of_unit, Runs::outside));
+    look_up_rows = game_symbol("_ZN30SeasonEventGroupAbilityMstList18getListWithGroupIdEi");
+    redirect(look_up_rows, bind("getListWithGroupId", rows_of_group, Runs::outside));
 }

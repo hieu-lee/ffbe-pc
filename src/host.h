@@ -43,6 +43,7 @@ void make_parents(const std::wstring& path);
 void remove_tree(const std::wstring& path);
 void copy_tree(const std::wstring& from, const std::wstring& to);
 void close_data_files();  // stdio.cpp: before a file that the game may keep open is replaced or removed
+uint32_t data_files_round();  // changes with each call of that
 
 // Called before a file is replaced by a finished new version. Saves are flushed and the old
 // version is kept as a backup.

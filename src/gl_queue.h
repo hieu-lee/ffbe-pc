@@ -3,11 +3,13 @@
 #pragma once
 #include <mimalloc.h>
 
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <new>
 #include <optional>
 #include <type_traits>
+#include <utility>
 
 struct SDL_Window;
 void gl_start_thread(SDL_Window* window);  // takes the OpenGL context of this thread. Before it, everything runs at once.
@@ -42,6 +44,26 @@ template <class F> void gl_do_with(const void* data, size_t size, F f) {
     void* p = gl_queue::room([](void* p) { (*(F*)p)((const void*)((uint8_t*)p + start)); }, start + size);
     new (p) F(f);
     memcpy((uint8_t*)p + start, data, size);
+}
+
+// New names of OpenGL objects, made in advance: the game would have to wait for all that is in the queue each time.
+template <int kNames, void (*make)(uint32_t*)> uint32_t gl_new_name() {
+    struct Names { uint32_t all[kNames]; int left = 0; bool asked = false; std::atomic<bool> there = false; };
+    static Names now, next;
+    static Names *names = &now, *spare = &next;
+    auto ask = [] {
+        spare->asked = true;
+        gl_do([n = spare] { make(n->all), n->there = true; });
+    };
+    if (!names->left) {
+        if (!spare->asked) ask();
+        if (!spare->there) gl_finish();
+        std::swap(names, spare);
+        names->left = kNames;
+        spare->asked = spare->there = false;
+    }
+    if (names->left < kNames / 2 && !spare->asked) ask();
+    return names->all[--names->left];
 }
 
 template <class F> auto gl_ask(F f) {
