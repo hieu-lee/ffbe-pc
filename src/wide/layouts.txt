@@ -800,14 +800,14 @@ enemy_area              0 -18 640 339
 party_panel             -2000 0
 Image_18                -2000 0
 battle_com_bg           -2000 0
-cmd_baloon              22 333
-cmd_mini                19 332
-unit_thum               80 330
-unit_name               77 366 138 24
+cmd_baloon              3 305
+cmd_mini                0 304
+unit_thum               34 344
+unit_name               90 354 148 28
 unit_limit_gage         217 363
-status_left             200 327
-status_center           240 327
-status_right            280 327
+status_left             216 327
+status_center           249 327
+status_right            282 327
 unit_hp_gage            31 394
 unit_barrier_gage       23 394
 unit_hp_now             72 391
@@ -1859,7 +1859,7 @@ gacha_droprate_info_ticket_label 1127 78
 gacha_droprate_info_ticket_offset* 1118 64
 gacha_ticket_info_offset 900 66
 gacha_step_up_bg        320 -140
-gacha_step_up_bg_banner 0 146
+gacha_step_up_bg_banner 160 560
 
 # ---- Enhancing a unit: the unit on the left, what can be done on the right
 
