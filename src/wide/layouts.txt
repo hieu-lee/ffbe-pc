@@ -1394,7 +1394,7 @@ line_top                -
 item_clip_area*         . . . x2
 item_scrl_area*         . . . x2
 
-{NVShopItemListScene_sg}
+{NVShopItemListScene_sg|ShopExchangeItemListScene_sg|sgSummonCoinStoreItemListScene}
 columns 3 -6 128
 
 [shop/layout_shopList@]
@@ -1409,8 +1409,9 @@ shopList_reward_window_offset 328 20
 bg_line                 -
 clip_area*exchange      . . . x2
 scrl_area*exchange      . . . x2
-clip_area               . . . x2
-scrl_area               . . . x2
+clip_area               0 296 1280 620
+scrl_area               0 296 1280 620
+scrl_bar                1264 298 16 306
 
 {sgShopSummonCoinTopScene}
 columns 2 -8 170
@@ -1421,6 +1422,43 @@ bg_line_sc              -
 sc_store_banner_list_offset 0
 clip_area_sc            . . . x2
 scrl_area_sc            . . . x2
+
+[town/layout_town_store_detial_item2@]
+town_store_detail_item_window_offset 320 105
+town_store_detail_common_buy_info_offset1 320 415
+town_store_detail_equip_window_offset 320 88
+town_store_detail_common_buy_info_offset2 320 614
+town_store_detail_common_buy_info_offset 320 614
+
+[town/layout_town_store_detail_equip2]
+town_store_detail_equip_window . . . 704
+town_store_detail_equip_caption . . . 260
+>=396 *                 . +-63
+town_store_detail_equip_unit_bg 116 . 484
+town_store_detail_equip_unit_label 127 . 116 . 18
+
+[town/layout_town_store_detail_common2]
+town_store_detail_common_buy . . 124
+town_store_detail_common_total_gil 322 . 100
+town_store_detail_common_total_gil_icon 428
+town_store_detail_common_total_gil_num 465 . 107
+
+[shop/layout_shopList_point_desc]
+point_desc_exchange_banner . 0
+point_desc_exchange_text_bg . 118 . 30
+point_desc_exchange_text . 121
+point_desc_exchange_bg_bottom . 154
+point_desc_exchange_markbg . 94
+
+[shop/layout_shopList_sc@]
+full
+point_desc_offset_sc    320 184
+btn_point_detail_offset_sc 890 70
+btn_point_coin_sc       927 99
+btn_point_detail_label_sc 960 105
+town_store_item_list_scroll_area 0 301 1280 610
+town_store_item_list_scroll_bar 1264 303 16 301
+town_store_item_list_offset 0 222
 
 {ShopBundlesScene}
 columns 5 -8 280 258
@@ -1941,6 +1979,10 @@ move 114 440 250 24 32  195 0
 113 -196 0
 move 114 296 350 20 325  212 0
 move 114 708 350 24 325  42 0
+
+[unit/layout_unit_enhance_class_up_material_obj]
+unit_enhance_class_up_material_obj_frame_offset +640
+unit_enhance_class_up_material_obj_line_* +640
 
 [unit/layout_unit_enhance_class_up_window]
 unit_enhance_class_up_window_frame . -190
@@ -2838,5 +2880,5 @@ move 111 560 -200 100 200  0 208
 
 # ---- Pages that need the whole height of an upright screen
 
-[alliance/layout_alliance_ready@|arena/layout_arenaRewardBoard@|menu/layout_dictionarydetail_*@|expedition/layout_expedition_result_reward@|expedition/layout_expedition_result_unit_exp@|explore/layout_explore_party_list@|explore/layout_explore_top@|parade/layout_paradeWinning@|grandmission/layout_grand_mission_challenge@|slot/layout_slot_event_top@|slot/layout_slot_result_reward@|town/layout_town_store_detial_item*@|uniqjob/layout_uniqjob_board@|unit/layout_unit_classup@|unit/layout_unit_classup_transform@|unit/layout_unit_sp_classup_transform@|unit/layout_unitNewGet@|unit/layout_beastNewGet@|unit/layout_unit_mix_result_status@|visioncard/layout_visioncardNewGet@|visioncard/layout_visionCardClassUp@|visioncard/layout_vision_card_mix_result_status@|colosseum/clsmVsCpu_select_*@|colosseum/clsmVsCpu_start@|mission/layout_mission_result_reward@|rmdungeonmenu/layout_rm_dungeon_menu@|rankingbattle/layout_rb_result@|rankingbattle/layout_rb_result_point@|colosseum/clsmVsCpu_result@]
+[alliance/layout_alliance_ready@|arena/layout_arenaRewardBoard@|menu/layout_dictionarydetail_*@|expedition/layout_expedition_result_reward@|expedition/layout_expedition_result_unit_exp@|explore/layout_explore_party_list@|explore/layout_explore_top@|parade/layout_paradeWinning@|grandmission/layout_grand_mission_challenge@|slot/layout_slot_event_top@|slot/layout_slot_result_reward@|uniqjob/layout_uniqjob_board@|unit/layout_unit_classup@|unit/layout_unit_classup_transform@|unit/layout_unit_sp_classup_transform@|unit/layout_unitNewGet@|unit/layout_beastNewGet@|unit/layout_unit_mix_result_status@|visioncard/layout_visioncardNewGet@|visioncard/layout_visionCardClassUp@|visioncard/layout_vision_card_mix_result_status@|colosseum/clsmVsCpu_select_*@|colosseum/clsmVsCpu_start@|mission/layout_mission_result_reward@|rmdungeonmenu/layout_rm_dungeon_menu@|rankingbattle/layout_rb_result@|rankingbattle/layout_rb_result_point@|colosseum/clsmVsCpu_result@]
 small

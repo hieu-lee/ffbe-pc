@@ -1329,6 +1329,25 @@ static void summon_price(int number, bool confirm, bool paid_page) {
     }
 }
 
+// Keep the shop's page indicators inside the 640-point strip, with two rows for long catalogues.
+static void fit_shop_pages() {
+    for (auto [c, end] = children_of(layer_of(5)); c < end; c++) {
+        auto [first, last] = children_of(*c);
+        if (first == last || last - first < 18 || class_name(*c) != "N7cocos2d4NodeE") continue;
+        if (size_of(*first).width != 24 || size_of(*first).height != 24) continue;
+        int count = (int)(last - first), rows = count > 36 ? 2 : 1, columns = (count + rows - 1) / rows;
+        float step = std::min(36.0f / (float)rows, 608.0f / (float)columns);
+        float k = step / (rows == 1 ? 36 : 30);
+        if (scale_of(*first) == k) continue;
+        for (int i = 0; i < count; ++i) {
+            float x = 640 + ((float)(i % columns) - (float)(columns - 1) * 0.5f) * step;
+            float y = 311 + ((float)(i / columns) - (float)(rows - 1) * 0.5f) * 14;
+            scale(first[i], k, k);
+            place(first[i], x, kHeight - y);
+        }
+    }
+}
+
 static void fit_things(const Fit& f, u64 node) {
     auto [from, to] = children_of(node);
     for (; from < to; from++) {
@@ -1968,6 +1987,7 @@ static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projectio
     u64 ribbon = layer_of(101);
     *(float*)(ribbon + 0x4ac) = position_of(ribbon).x < -400 ? 1 : kWidth;
     if (name == "HomeScene") arrange_home(scene);
+    if (name == "NVShopItemListScene_sg") fit_shop_pages();
     if (name == "AreaScene" || name == "ParadeAreaScene") centre_narrow_map(scene, 1);
     if (name == "WorldScene") centre_narrow_map(scene, 2);
     // also below a window that is open over it
