@@ -393,7 +393,10 @@ btn_unit_gillshop_text  1086 569 164 24 20
 
 {ParadeReadyForMissionScene|ParadePartyEditScene}
 base 1
-move    20 1070 460 160 140  -192 -424
+# Copy Party, Select Multiple and Load sit one button apart to the left of Save.
+move    20 1070 460 160 140  -268 -414
+move    4 1010 22 80 84  -32 20
+move    4 1112 40 80 84  -22 0
 move    20 1228 485 40 40  0 -11
 move    16 300 200 360 200  0 -3000
 picture 4 -1 wide/map_92005_3.webp 0 0 1280 510      0 120 1280 510
@@ -406,6 +409,9 @@ fill    4 -1 0 509 1280 1                            D9B66A 190
 
 {ParadeReadyForMissionScene}
 base 1
+# Requirements, on a quest for some units only: between the title and the name of the party.
+move    4 780 134 171 70  -427 -60
+move    10 780 134 171 70  -427 -60
 move    4 638 358 4 4  0 -3000
 
 [parade/layout_parade_party_edit@]
@@ -433,7 +439,7 @@ btn_all                 650 160
 parade_party_unit_bg_*  . -3000 1280
 parade_party_unit_bg    0 0 1280 300
 parade_party_unit_scroll_area_smn . . 1280
-parade_party_unit_stand 43 -20
+parade_party_unit_stand 43 4
 parade_party_unit_smn_line -
 parade_party_beast_icon 104 216
 parade_party_beast_frame 104 216
@@ -460,11 +466,6 @@ mission_start_unit_offset 0 150
 mission_start_friend_offset 40 526
 mission_start_btn_offset 772 604
 mission_start_stamina_info_offset 832 520
-mission_start_option_btn 1018 74
-mission_start_option_btn_sub_header 1018 74
-mission_start_cond_btn  1163 54
-mission_start_party_slot_load_btn 973 54
-mission_start_party_slot_save_btn 1068 54
 
 [parade/layout_parade_mission_start_btn]
 parade_mission_start_btn_item_off 296 -86
@@ -536,12 +537,15 @@ mission_start_friend_offset 0 475
 mission_start_btn_offset 775 590
 mission_start_stamina_info_offset 775 595
 mission_start_use_item_confirm_offset 320 220
+mission_start_party_change_btn 1106 478 126 126
+
+# Both tables can supply the shared party controls, depending on which page opened first.
+[mission/layout_mission_start@|parade/layout_parade_mission_start@]
 mission_start_cond_btn  880 54
 mission_start_option_btn 996 56
 mission_start_option_btn_sub_header 996 56
 mission_start_party_slot_load_btn 1073 54
 mission_start_party_slot_save_btn 1163 54
-mission_start_party_change_btn 1106 478 126 126
 
 # ---- Home: the courtyard in full width, round icons above, the party in the middle, all places to go to in one row
 
@@ -1360,11 +1364,17 @@ unit_notice_text        60 520
 
 # ---- Lists of items, shops and friends: two columns
 
-{ItemListScene}
-columns 3 -4 116
+{ItemListScene|ItemCarrySelectScene}
+base 1
+columns 3 -4 116 624 108
+3 7 0
 
 {ItemAbilityListScene}
 columns 3 -4 116
+
+{ItemCarrySelectScene}
+base 1
+move 5 1036 70 130 84  117 0
 
 [item/layout_itemList@]
 full
@@ -1372,9 +1382,10 @@ shadow_top              -
 btn_*                   . 83
 disp_order              . 84
 disp_kind               . 103
-item_clip_area          0 164 1280 438
-item_scrl_area          0 164 1280 438
-item_scrl_bar           1262 168 16 430
+item_quantity           540 92
+item_clip_area          0 146 1280 470
+item_scrl_area          0 146 1280 470
+item_scrl_bar           1262 150 16 462
 item_clip_area_ability  0 246 1280 360
 item_scrl_area_ability  0 246 1280 360
 item_scrl_bar_ability   1262 250 16 352
@@ -2539,12 +2550,31 @@ sort_filter_scroll_bar  944 100 16 514
 [sortfilter/layout_sort_filter_cmn@]
 sort_filter_ui_offset   323 114
 
-[item/sortfilter/layout_itemSortFilter@]
+[item/sortfilter/layout_itemSortFilter@|craft/layout_craftSortFilter@]
 sort_filter_top_offset  320 0
 sort_filter_btm_offset  320 500
 sort_filter_scroll_area 320 98 640 402
 sort_filter_scroll_bar  944 98 16 402
-sort_filter_btn_area    320
+sort_filter_btn_area    320 98 640 402
+
+[item/sortfilter/layout_itemSort_base]
+sort_btn_asc            19 151
+Image_5                 35 169
+sort_btn_desc           340 151
+Image_6                 356 169
+
+[item/sortfilter/layout_itemFilter_item]
+filter_area             . . . 402
+filter_btn_heal         . 27
+filter_btn_stheal       . 27
+Image_39                . 45
+Image_40                . 45
+filter_btn_support      . 151
+filter_btn_attack       . 151
+Image_41                . 169
+Image_42                . 169
+filter_btn_other        . 275
+Image_43                . 293
 
 [item/sortfilter/layout_itemSortFilter_noFooter@]
 sort_filter_top_offset  320 0

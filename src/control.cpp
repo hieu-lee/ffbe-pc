@@ -189,6 +189,15 @@ static std::string scene_name() {
     return s ? class_of(s).name : "";
 }
 
+// A battle remains on the director's stack while its menus and target pickers cover it.
+static bool battle_open() {
+    u64 d = director();
+    if (!d) return false;
+    for (u64 p = pointer(d + 0x178), end = pointer(d + 0x180); p < end; p += sizeof(u64))
+        if (u64 scene = pointer(p); scene && class_of(scene).name.ends_with("BattleScene")) return true;
+    return false;
+}
+
 static std::string describe_items(const std::vector<Item>& items) {
     std::string r = "scene " + scene_name() + "\n";
     for (auto& i : items) {
@@ -397,7 +406,7 @@ bool game_is_loading() {
 }
 
 void control_frame() {
-    give_back_lost_objects(running_scene());
+    if (!battle_open()) give_back_lost_objects(running_scene());  // its menus count as pages, and it may still know a unit that left
     if (std::string scene = scene_name(); scene != last_scene) {
         if (scene == "TitleScene" && last_scene == "ConfirmScene") renew_title();
         if (scene != "TitleScene") title_ready = false;

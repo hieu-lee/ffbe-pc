@@ -40,7 +40,8 @@ are longer than in the table above and change by a third from run to run; only t
 | curves and rotations of the game, in translated code (`tween`, `slerp`, `createRotation`) | 13.5 million cycles | 7.6 million |
 
 - Memory that never came back: the game makes some objects with one reference too many, most of all all units of both parties for each
-  battle. `lost.cpp` writes them down and gives them back three pages later.
+  battle. `lost.cpp` writes them down and gives them back three pages later, outside of battles. The icons of buffs are lost, too, but stay (some
+  10 KB for each battle): their unit can hold the last reference, and giving that one back ended the program.
 - The tables of the added server are 700 MB of small objects. Now they lie in blocks of 64 KB, which are packed to a tenth and unpacked when somebody
   reads them.
 - Pictures: a page brings up to 150 MB of them, unpacked, and hands them to OpenGL without a look. Now the OpenGL thread unpacks them, and

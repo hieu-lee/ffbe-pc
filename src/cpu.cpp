@@ -108,6 +108,8 @@ void die(const char* format, ...) {
     if (dying.exchange(true)) Sleep(5000);
     logf("FATAL: %s", text);
     log_guest_state();
+    // A restart truncates log.txt. Preserve the stack before showing the error.
+    if (log_file) CopyFileW((data_dir + L"\\log.txt").c_str(), (data_dir + L"\\last-crash.txt").c_str(), FALSE);
     fatal_message(text);
     logf("end after a fatal error");
     TerminateProcess(GetCurrentProcess(), 3);

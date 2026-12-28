@@ -46,6 +46,7 @@ To play on Linux or on a phone, see "Linux" and "Play on a phone" at https://git
 Saves are in data\files\exvius\state, older versions in data\backups. "Manage save" on the title screen
 exports and imports saves; the files are the same as those of the Android version.
 If something goes wrong, the file data\log.txt says what happened.
+After a fatal error, data\last-crash.txt keeps the crash log across restarts.
 
 The licenses of the libraries in the program are in the folder licenses. This software is based in part on the
 work of the FreeType Team.

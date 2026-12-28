@@ -943,7 +943,13 @@ static void find_view(const std::string& name, const std::vector<u64>& scenes) {
         if (from != to && to - from > below[(size_t)layer] * 2 && std::find(std::begin(kFrame), std::end(kFrame), layer) == std::end(kFrame)) page_layers.push_back(layer);
     }
     used[scenes.back()] = now;
-    if (above && !ruled.count(name) && !name.starts_with("Battle")) {
+    // The windows that sort and filter share tables with rules, which only the first of them reads. The others are in their
+    // place, too: their choices outside of the screen must not shrink them.
+    auto sorts = [&] {
+        auto names = class_names(scenes.back());
+        return std::find(names.begin(), names.end(), "SortFilterSettingScene") != names.end();
+    };
+    if (above && !ruled.count(name) && !name.starts_with("Battle") && !sorts()) {
         Box box;
         for (int number : page_layers) {
             u64 layer = layers[number];
@@ -1186,7 +1192,10 @@ bool wide_touch(const char* method, float& x, float& y, const std::string& scene
 // To the game such a list stays upright, with the clip area as high as all columns below each other (see the tables): so it makes and
 // hides the right rows and knows how far it can scroll. Its rows are put beside each other here, and move only a part of the way.
 
-struct InColumn { Point from, to, own; };  // own: how far the place that a button keeps for itself was moved
+struct InColumn {
+    Point from, to, own;  // own: how far the place that a button keeps for itself was moved
+    bool above = false;   // it is above the first row, like a field to search
+};
 static std::unordered_map<u64, InColumn> in_columns;
 static constexpr int kColumns = 2;
 struct Listed {
@@ -1212,27 +1221,37 @@ static bool holds_others(u64 node) {
 }
 
 // Sorting reuses the same nodes. A new upright position can equal the previous
-// wide one, so undo the column offsets before the game lays out the units again.
-static void restore_unit_rows(u64 layer) {
+// wide one, so undo the column offsets before the game lays out units or items again.
+static void restore_list_rows(u64 layer) {
     auto [from, to] = children_of(layer);
     for (; from < to; from++) {
         u64 node = *from;
-        if (holds_others(node)) { restore_unit_rows(node); continue; }
-        if (auto* m = moved_before(node)) {
-            if (m->own.x || m->own.y) {
-                auto& at = *(Point*)(node + 0x2f8);
-                at.x -= m->own.x, at.y += m->own.y;
-            }
-            place(node, m->from.x, m->from.y);
-            in_columns.erase(node);
+        if (holds_others(node)) { restore_list_rows(node); continue; }
+        auto* m = moved_before(node);
+        if (!m) continue;
+        // The game does not place anew what is above the rows. It stays in the middle, and only the scrolling is undone:
+        // when the new list is empty, nothing here moves it again.
+        float x = m->above ? m->to.x - m->from.x : 0, own_x = m->above ? m->own.x : 0;
+        if (m->own.x || m->own.y) {
+            auto& at = *(Point*)(node + 0x2f8);
+            at.x -= m->own.x - own_x, at.y += m->own.y;
         }
+        place(node, m->from.x + x, m->from.y);
+        if (m->above) m->to = position_of(node), m->own = {own_x, 0};
+        else in_columns.erase(node);
     }
 }
 
 static u64 draw_unit_list;
 static u64 redraw_units(u64 list, u64 units, int number, int sort, u32 refresh) {
-    if (u64 layer = layer_of(number)) restore_unit_rows(layer);
+    if (u64 layer = layer_of(number)) restore_list_rows(layer);
     return guest_call(draw_unit_list, list, units, number, sort, refresh);
+}
+
+static u64 draw_item_list;
+static u64 redraw_items(u64 list, int number, int bar, u32 first, u32 second) {
+    if (u64 layer = layer_of(number)) restore_list_rows(layer);
+    return guest_call(draw_item_list, list, number, bar, first, second);
 }
 
 // UnitListScene culls by the original five-unit rows. At either edge a visible
@@ -1389,11 +1408,12 @@ static void put_into_column(const Columns& c, Rows& rows, u64 node, float shift)
     }
     int row = rows.row_at(middle_of(node, m->from).y);
     Point by{0, -shift};
+    m->above = row < 0;
     if (row >= 0) {
         rows.last = std::max(rows.last, row + 1);
         by.x = (float)(row % kColumns) * c.width;
         by.y += rows.begin(row) - rows.line(row / kColumns);
-    } else if (c.width == 640) by.x = 320;  // what is above the rows, like a field to search, in the middle
+    } else if (c.width >= 624) by.x = c.width / 2;  // what is above the rows, like a field to search, in the middle: only if they fill the screen
     if (class_name(node).ends_with("SpriteButton")) {
         auto& at = *(Point*)(node + 0x2f8);
         at.x += by.x - m->own.x, at.y -= by.y - m->own.y;
@@ -2049,6 +2069,8 @@ void init_layouts() {
     redirect(draw_scene, bind("Scene::render", draw_wide_scene, Runs::outside));
     draw_unit_list = game_symbol("_ZN14UnitListCommon12drawUnitListEP12GenericArrayIP12UserUnitInfoEiib");
     redirect(draw_unit_list, bind("drawUnitList", redraw_units, Runs::outside));
+    draw_item_list = game_symbol("_ZN14ItemListCommon12drawItemListEiibb");
+    redirect(draw_item_list, bind("drawItemList", redraw_items, Runs::outside));
     set_visible_units = game_symbol("_ZN13UnitListScene25setVisibleClipInnerObjectEv");
     redirect(set_visible_units, bind("setVisibleClipInnerObject", show_unit_pairs, Runs::outside));
     update_bar = game_symbol("_ZN9GameScene15updateScrollBarEifbb");

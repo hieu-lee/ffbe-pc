@@ -23,6 +23,7 @@ be started, too, and does not replace itself. All this needs a folder that the p
 It needs Windows 10 or 11 (64 bit), a graphics chip with OpenGL ES 2 or OpenGL 4.1, and about 20 GB of free space. Windows may warn about
 an unknown publisher, because the program is not signed. Saves are in `data\files\exvius\state`, older versions in `data\backups`;
 "Manage saves" on the title screen exports and imports the same files as the Android version.
+After a fatal error, `data\last-crash.txt` keeps the log from the crash even after you restart.
 The keys 1 to 6 tap the six units of a battle (1 2 above, 3 4 in the middle, 5 6 below; in the wide picture 1 2 3 above, 4 5 6 below), also
 several at once, for chains.
 F1 opens the settings, F11 is full screen, Escape is the back button of the phone. [PERF.md](PERF.md) has the speed on a small laptop.

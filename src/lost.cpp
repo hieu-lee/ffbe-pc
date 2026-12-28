@@ -2,6 +2,8 @@
 // they hold: after 18 hours of battles these were 5 GB, most of all the units that it makes to work out what a companion
 // can do. Here such objects are written down when they are made. Once only the reference that nobody knows of is left, and
 // three pages later still, it is given back.
+// Only for objects whose owners all hold a reference of their own. The icons of the buffs stay lost: the last reference to
+// one can be that of the list in its unit (BattleUnit + 0x628), and the unit still draws it.
 #include <array>
 #include <atomic>
 #include <deque>
@@ -62,16 +64,6 @@ void add_unit_to_party(Cpu& c) {
         if (caller >= from && caller < to) write_down(unit);
 }
 
-// BattleUnitBuff::~BattleUnitBuff(). Its two pictures got a reference from `new` and one from the buff, which now goes.
-// Some have lost the other one, too, while they were shown.
-u64 end_buff;
-void end_buff_and_icons(u64 buff) {
-    u64 icon = *(u64*)(buff + 0x78), panel_icon = *(u64*)(buff + 0x80);
-    write_down(icon);
-    write_down(panel_icon);
-    guest_call(end_buff, buff);
-}
-
 // GameScene::setMapSubHeader: the page before a battle writes its title twice, and the first one is forgotten.
 u64 set_title;
 void set_title_of_page(Cpu& c) {
@@ -102,8 +94,6 @@ void find_lost_objects() {
         if (u64 from = known_function(party.symbol, party.code)) forgetful.push_back({from, from + party.size});
     add_unit = game_symbol("_ZN11BattleParty13addBattleUnitEP10BattleUnit");
     redirect(add_unit, bind_raw("addBattleUnit", add_unit_to_party, Runs::outside));
-    end_buff = known_function("_ZN14BattleUnitBuffD2Ev", 0xd138436daef931e6);
-    redirect(end_buff, bind("~BattleUnitBuff", end_buff_and_icons, Runs::outside));
     set_title = known_function("_ZN9GameScene15setMapSubHeaderENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEffiibb", 0xe7da0579d10ae969);
     redirect(set_title, bind_raw("setMapSubHeader", set_title_of_page, Runs::outside));
     end_page = known_function("_ZN20ReadyForMissionSceneD2Ev", 0x62dd1a9cfb753cf6);
