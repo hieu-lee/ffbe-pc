@@ -167,7 +167,7 @@ header_dia_icon         1018 18 26 26
 header_dia_num          1095 20 80 . 20
 header_dia_shrink_label 1176 22
 header_menu_bg          1202 12 62 48
-header_menu_button      1217 23
+header_menu_button      1215 17
 header_touch_rank_area  298 8 180 44
 header_touch_stamina_area 533 8 220 44
 header_touch_menu_area  1200 6 72 58
@@ -487,6 +487,8 @@ parade_mission_start_scroll_bar . . . 154
 mission_start_unit_bg_*  . -3000 1280
 mission_start_unit_bg   0 0 1280 300
 mission_start_unit_scroll_area_smn . . 1280
+mission_start_beast_*   . +-38
+mission_start_unit_smn_line . +-38
 mission_start_unit_stand 87 2
 mission_start_party_name 542 -71
 party_name_btn          530 -75
@@ -566,6 +568,10 @@ home_ornament_vision_card_offset 52 103
 home_unit_offset        0 0
 home_grandmission_offset 498 140
 home_info_message       506 96
+[home/layout_home_ornament_vision_card]
+home_ornament_vision_card_bgm_change_button_touch_area -10 350 114 68
+home_ornament_vision_card_bgm_label 42 376 300 24 22
+
 [home/layout_home_unit]
 home_unit_1             347 279
 home_unit_2             521 259
@@ -634,6 +640,25 @@ item_count_offset       440 90
 clip_area               . . . x2
 scrl_area               . . . x2
 
+gateDungeon_raid_info_offset 320 145
+clip_area_raid          0 380 1280 660
+scrl_area_raid          0 380 1280 660
+scrl_bar_raid           1264 386 14 318
+
+[gate/layout_gateDungeon_wave_info]
+wave_frame_top          -
+wave_frame_bottom       -
+wave_remain_time_bg     -300 76
+wave_remain_time_guide* +-300 +50
+wave_remain_time_label  +-300 +50
+wave_point_info_bg      690 68
+wave_item_icon          719 78
+wave_item_count_label   790 94
+wave_point_icon         729 131
+wave_point_count_label  790 137
+wave_mogking            604 -94
+wave_notice             482 -94
+
 {GateMissionScene|DungeonScene}
 base 1
 columns 5 -8 168
@@ -672,7 +697,7 @@ base 1
 
 {SupportSelectScene}
 base 1
-columns 7 -12 168
+columns 7 -2 168 640 168
 
 [reinforcement/layout_reinforcement_list@]
 reinforcement_sort_bg   -
@@ -700,6 +725,7 @@ reinforcement_list_tab_5 960
 
 {ReadyForMissionScene}
 base 2
+move 4  52 478 1200 32  0 -58
 move 4  638 298 4 4  0 -3000
 picture 2 11 battlebg:battle_bg_0003_01.jpg 0 0 1280 459  0 190 1280 459
 fill    2 12 0 0 1280 459                             001127 95
@@ -742,8 +768,8 @@ item_count_offset       440 90
 fade    3 -9 0 400 1280 92                           000517 0 245
 fill    3 -9 0 492 1280 228                          000517 245
 
-fit     19 117 104 120
-fit     22 117 104 120
+fit     19 117 102 120
+fit     22 117 102 120
 move    19 1078 507 116 80  -16 0
 move    19 1196 507 116 80  -32 0
 move    22 1321 507 116 80  -354 114
@@ -753,24 +779,31 @@ fill    +17 -9 0 380 664 340                         000517 235
 move    3 490 24 142 38  610 0
 move    4 490 24 142 38  610 0
 
+{BattleAbilityMenuScene|Battle*TargetSelectScene}
+fill    +17 -8 674 18 240 434                        000517 245
+fill    +18 -8 934 18 336 434                        000517 245
+
+{BattleItemMenuScene}
+fill    +27 -9 0 92 664 492                           000517 220
+
 [battle/layout_battle@]
 main_canvas             0 168
 info_canvas             0 4
 
 [battle/layout_battle_common]
 field_area              0 -28 1280 560
-enemy_area              0 -18 640 440
+enemy_area              0 -18 640 339
 party_panel             -2000 0
 Image_18                -2000 0
 battle_com_bg           -2000 0
-cmd_baloon              11 297
-cmd_mini                8 296
-unit_thum               20 348
-unit_name               75 351
+cmd_baloon              22 333
+cmd_mini                19 332
+unit_thum               80 330
+unit_name               77 366 138 24
 unit_limit_gage         217 363
-status_left             220 327
-status_center           253 327
-status_right            286 327
+status_left             200 327
+status_center           240 327
+status_right            280 327
 unit_hp_gage            31 394
 unit_barrier_gage       23 394
 unit_hp_now             72 391
@@ -836,10 +869,10 @@ magic_menu_scrl_area     0 -72 664 484
 magic_menu_touch_area    0 -76 664 490
 magic_menu_scrl_bar      644 -66 8 472
 magic_menu_return        486 410
-magic_unit_thum          300 452
-magic_unit_mp_base       366 460
-magic_unit_mp_gage       369 480
-magic_unit_mp_num        408 458
+magic_unit_thum          719 452
+magic_unit_mp_base       785 460
+magic_unit_mp_gage       788 480
+magic_unit_mp_num        827 458
 
 [battle/layout_battle_item_menu]
 *                       +12 +-594
@@ -855,10 +888,10 @@ sp_menu_list_base     -2000
 sp_menu_scrl_area     0 -72 664 484
 sp_menu_scrl_bar      644 -66 8 472
 sp_menu_return        486 410
-sp_unit_thum          300 452
-sp_unit_mp_base       366 460
-sp_unit_mp_gage       369 480
-sp_unit_mp_num        408 458
+sp_unit_thum          719 452
+sp_unit_mp_base       785 460
+sp_unit_mp_gage       788 480
+sp_unit_mp_num        827 458
 
 [battle/layout_battle_summon_menu]
 *                       +12 +-594
@@ -869,6 +902,15 @@ summon_menu_return        486 410
 [battle/layout_battle_unit_status_window*]
 enemy_status_*          +655
 player_status_*         +652
+
+[battle/layout_battle_unit_status_window_common]
+enemy_status_clum_title 687 137 122 22 16
+enemy_status_clum_value 816 137 75 22 18
+
+[battle/layout_battle_unit_status_window@]
+enemy_status_window     . . . 454
+player_status_window    . . . 454
+player_status_next_unit* 1238
 
 [battle/layout_battle_menu_top]
 *                       +320
@@ -883,6 +925,22 @@ battle_menu_top_return  1090 566
 battle_menu_top_guide   330 645
 battle_menu_top_location_name -
 battle_menu_top_tab*    . 622
+
+# ---- Story dialogue on the map
+
+{MapScene|EventPauseScene}
+fit 40 639 1280 640
+fit 49 639 1280 640
+move 41 1246 902 28 20  0 -224
+
+[field/layout_event_pause@]
+skip                    16 16
+setting                 160 16
+fast_forward_button     1096 16
+playback                1184 16
+pause_icon              600 330
+pause_bg                0 287 1280
+pause_label             576 287
 
 [map/layout_mapMenu_unit]
 unit_frame1             0 0
@@ -1185,14 +1243,27 @@ columns 5 -6 168
 
 [spchallenge/layout_sp_challenge_list@]
 full
-sp_challenge_list_clip_area 0 152 1280 480
-sp_challenge_list_scrl_area 0 152 1280 480
-sp_challenge_list_scrl_bar 1264 156 14 472
+sp_challenge_list_clip_area 0 160 1280 498
+sp_challenge_list_scrl_area 0 160 1280 498
+sp_challenge_list_scrl_bar 1264 164 14 490
+sp_challenge_list_frame_offset 0 158
 sp_challenge_list_category_offset 320 40
-sp_challenge_list_footer_offset 320 650
+sp_challenge_list_footer_offset 320 665
 sp_challenge_list_num_bg 1090 654
 *_clip_area             . . . x2
 *_scrl_area             . . . x2
+
+[spchallenge/layout_dq_list@]
+dq_coinshop_banner      0 166
+dq_panel_claimall       640 166
+dq_list_category_position_bg -
+dq_list_category_refresh_label 919 77
+dq_list_category_time_label 1094 75
+dq_list_clip_area       0 334 1280 720
+dq_list_scrl_area       0 334 1280 720
+dq_list_scrl_bar        1264 334 14 360
+dq_list_frame_offset    8 340
+dq_list_bottom_line     -
 
 {MailTopScene}
 columns 2 -6 95
@@ -1216,7 +1287,7 @@ mail_list_btn_*         +640
 
 {*UnitListScene|*UnitChangeScene|*UnitSelectListScene|UnitEnhanceListScene|UnitConditionListScene|UnitWareHouse*Scene|UnitSellTransformListScene}
 base 1
-columns 3 -4 180
+columns 3 2 180 640 168
 
 [unit/layout_unitList@]
 full
@@ -1479,7 +1550,7 @@ RewardInfo_window_area  363 86
 RewardInfo_window_area_2 363 200
 
 {BeastTopScene}
-columns 2 -8 222
+columns 2 0 223
 
 [beast/layout_beastTop@]
 full
@@ -1487,6 +1558,31 @@ shadow_*                -
 bottomline              -
 scrl_area               . . . x2
 clip_area               . . . x2
+
+[beast/layout_beastDetail@]
+bottomline              -
+summon_board_bg         -138 -56
+summon_image            0 118
+beast_arrow_l           600 362
+beast_arrow_r           16 362
+status_bg               624 147
+status_frame            647 230
+label_*                 +620 +-466
+rare_star               664 92
+lv_bg                   650 116
+lv_label                672 118
+cp_area                 858 97
+label_cp                916 107
+btn_reset               1104 93
+btn_elem                1104 169
+btn_magic               1104 257
+btn_ability             1104 345
+unit_icon               664 162
+skill_bg                624 445
+skill_name_label        866 453
+skill_desc_label        642 489 604 40
+btn_powerup             648 565
+btn_board               956 565
 
 # ---- Equipment Enhancement
 
@@ -1781,10 +1877,13 @@ unit_option_top_party_unit_select_btn 334 26
 [menu/layout_menu_top@]
 menu_top_backtotitle_offset 1100 76
 menu_top_line_offset    320 420
-menu_top_whatsnews_offset 158 470
+menu_top_whatsnews_offset 160 458
 
 [menu/layout_menu_top_menu_02]
 menu_top_termsofuse*    +640 +-160
+menu_top_help*          +160
+menu_top_contact*       +160
+menu_top_recommend*     . +-1
 
 [menu/layout_menu_top_menu_01]
 menu_top_line           -320 20 1280
@@ -1851,7 +1950,7 @@ unit_menu_leader_skill_dec 932 91 330
 {ChangeEquipListScene|ChangeMateriaListScene}
 base 23
 move 101 310 100 60 45  631 -19
-columns 26 -4 116
+columns 26 0 108 640 108
 
 [unit/layout_unit_detail_equip_list@]
 unit_detail_equip_list_scroll_area 0 150 1280 552
@@ -1875,6 +1974,7 @@ unit_equip_list_sort_bg -
 {VisionCardListScene|VisionCardEquipListScene}
 base 1
 columns 5 -4 272
+move 7 596 55 12 12 210 47
 
 {LibraryVisionCardScene}
 base 1
@@ -1885,7 +1985,7 @@ main_frame_offset       0 0
 cardlist_scrl_area      0 146 1280 460
 cardlist_clip_area      0 146 1280 460
 cardlist_scrl_bar       1262 150 16 452
-cardlist_quantity       1088 568
+cardlist_quantity       518 93
 cardlist_header_offset  640 64
 cardlist_scrl_area      . . . x2
 cardlist_clip_area      . . . x2

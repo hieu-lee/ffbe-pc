@@ -151,6 +151,7 @@ struct Reader {
             line += b;
             if (pointer(node + 0x178) == pointer(node + 0x180)) return;
         }
+        if (c.name == "EdgeAnime") line += " cgs " + std::to_string((int)guest_call(game_symbol("_ZN9EdgeAnime14getActiveCgsIDEv"), node));
         if (int tag = at<i32>(node + 0x1a0); tag != -1) line += " tag " + std::to_string(tag);
         if (at<u8>(node + 0x218) < 255) line += " alpha " + std::to_string(at<u8>(node + 0x218));
         if (c.label) line += " \"" + std_string(node + 0x328) + "\"";

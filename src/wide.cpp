@@ -276,9 +276,10 @@ static void read_wide_image(Cpu& c) {
 //     12  640 -20                       layer 12: moves by 640, -20
 //
 //     cut 4 640                         layer 4 is seen only left of 640: the game has a second page beside the first
-//     columns 5 -8 180 [640]            a list with rows of 180, the first 8 above its first frame: every second one goes beside the one
+//     columns 5 -8 180 [640 [168]]            a list with rows of 180, the first 8 above its first frame: every second one goes beside the one
 //                                       before, 640 to the right; -180 for rows of up to 180; the areas for the list in the table must be as
-//                                       high as both columns together; what is above the rows goes to the middle
+//                                       high as both columns together; what is above the rows goes to the middle.
+//                                       An optional touch height anchors rows whose portraits can extend above their frames.
 //     move 19  1310 530 120 84  -354 88  things that the code puts there: what has its middle in 1310, 530, 120 x 84 moves by -354, 88
 //     fit 7 700 596 [720]               what is wider than 700 (and up to 720) becomes 596 wide: the code made it as wide as the screen
 //     shorten 7 440                     layer 7 scrolls less far by 440: what was below other things was moved beside them
@@ -301,7 +302,7 @@ struct Rule { std::string name; char side = 0; float y = 0; bool away = false; C
 struct Table { std::string name; std::vector<Rule> rules; };
 struct LayerRule { int layer; float x, y; };
 struct Extra { std::string kind, name; int layer, order; bool together; float at[4], part[4]; u32 colour; int above, below; };
-struct Columns { int layer; float top, row, width = 640; bool uneven = false; };
+struct Columns { int layer; float top, row, width = 640; bool uneven = false; float anchor_height = 0; };
 struct Fit { int layer; float wider, width, most = 1e6f; };
 struct Cut { int layer; float right; };
 struct Hide { int layer; float wider; };
@@ -381,6 +382,7 @@ static void read_rules(const std::string& text) {
             if (w[0] == "columns") {
                 Columns c{(int)number(1), number(2), number(3)};
                 if (w.size() > 4) c.width = number(4);
+                c.anchor_height = number(5);
                 if (c.row < 0) c.row = -c.row, c.uneven = true;
                 if (c.row < 1) die("layouts: %s", line.c_str());
                 pages.back().columns.push_back(c);
@@ -816,6 +818,24 @@ static void change(u64 node, Point to, float k) {
     scale(node, before_view.back().across * k, before_view.back().up * k);
 }
 
+static Point middle_of(u64 node, Point p) {  // counted from above
+    Point anchor = *(Point*)(node + 0x78);
+    Size s = size_of(node);
+    return {p.x + (0.5f - anchor.x) * s.width * scale_of(node), kHeight - p.y - (0.5f - anchor.y) * s.height * *(float*)(node + 0x48)};
+}
+
+static View card_view;
+static bool choosing_target, mission_leader;
+static void change_layer(u64 layer, View v) {
+    Point p = position_of(layer);
+    change(layer, {p.x * v.k + v.by.x, p.y * v.k - v.by.y}, v.k);  // it gets smaller around its middle
+    auto* clip = (float*)(layer + 0x4a4);
+    if (clip[2] >= kWidth && clip[3] >= kHeight) return;
+    clips_before_view.push_back({clip, {clip[0], clip[1], clip[2], clip[3]}});
+    Point corner = v.there({clip[0], kHeight - clip[1]});
+    clip[0] = corner.x, clip[1] = kHeight - corner.y, clip[2] *= v.k, clip[3] *= v.k;
+}
+
 void wide_view(bool on) {
     if (!on) {
         for (; !before_view.empty(); before_view.pop_back()) {
@@ -826,7 +846,20 @@ void wide_view(bool on) {
         for (; !clips_before_view.empty(); clips_before_view.pop_back()) memcpy(clips_before_view.back().first, clips_before_view.back().second.data(), 16);
         return;
     }
-    if (view.plain() || !before_view.empty()) return;
+    if (!before_view.empty()) return;
+    if (mission_leader) change_layer(layer_of(5), {1, {0, -58}});
+    if (choosing_target) {
+        // Only Back belongs to both the command list and target selection.
+        for (auto [c, end] = children_of(layer_of(30)); c < end; c++) {
+            float x = middle_of(*c, position_of(*c)).x;
+            if (x < 486 || x > 664) change(*c, {-2000, 0}, 1);
+        }
+    }
+    if (!card_view.plain()) {
+        change_layer(layer_of(4), card_view);
+        change_layer(layer_of(12), card_view);  // the music title scrolls on its own layer
+    }
+    if (view.plain()) return;
     for (int number : page_layers) {
         u64 layer = layer_of(number);
         if (!layer) continue;
@@ -836,13 +869,7 @@ void wide_view(bool on) {
             Point p = position_of(*from), q = view.back({p.x, kHeight - p.y});
             change(*from, {q.x, kHeight - q.y}, 1 / view.k);
         }
-        Point p = position_of(layer);
-        change(layer, {p.x * view.k + view.by.x, p.y * view.k - view.by.y}, view.k);  // it gets smaller around its middle
-        auto* clip = (float*)(layer + 0x4a4);
-        if (clip[2] >= kWidth && clip[3] >= kHeight) continue;
-        clips_before_view.push_back({clip, {clip[0], clip[1], clip[2], clip[3]}});
-        Point corner = view.there({clip[0], kHeight - clip[1]});
-        clip[0] = corner.x, clip[1] = kHeight - corner.y, clip[2] *= view.k, clip[3] *= view.k;
+        change_layer(layer, view);
     }
 }
 
@@ -892,7 +919,8 @@ static void find_view(const std::string& name, const std::vector<u64>& scenes) {
     bool above = scenes.size() > 1;
     static std::unordered_map<std::string, bool> ruled;  // pages that are where their tables say; these are read only once
     if (!above && shrink < 1) views[name] = {shrink, {}};
-    if (above && placed) ruled[name] = true;
+    // The card window keeps its upright geometry even when it loads a ruled subtable.
+    if (above && placed && name != "VisionCardDetailScene") ruled[name] = true;
     shrink = 1, placed = false;
     if (!above) used.clear();
     std::array<int, kLayers> now{}, below{};
@@ -932,7 +960,8 @@ static void find_view(const std::string& name, const std::vector<u64>& scenes) {
 // other, below the party. Which is which tells the name of its picture.
 
 static constexpr const char* kPlaces[] = {"craft", "espers", "arena", "world", "vortex", "expedition", "equipment"};
-static constexpr int kPlaceTags[] = {0, 0, 1, 0, 13, 0, 6};  // for HomeScene::touchEnded
+static constexpr int kVisionCard = std::size(kPlaces), kCardMusic = kVisionCard + 1, kFirstUnitTag = 23;
+static constexpr int kPlaceTags[] = {0, 0, 1, 0, 13, 0, 6, 14, 15};  // for HomeScene::touchEnded
 static constexpr float kFirst = 112, kStep = 176, kFloor = 607;
 
 static struct {
@@ -1003,6 +1032,14 @@ static void arrange_home(u64 scene) {
     bool here = home.shown[0] && std::all_of(std::begin(home.shown), std::end(home.shown), [&](u64 n) { return std::find(from, to, n) != to && is_ours(n); });
     if (!here) home = {}, home.scene = scene, find_places(layer);
     if (!home.row) return;
+    // A displayed card and its music control fit between the shortcuts and the row.
+    // Keep the empty diamond at its original size.
+    card_view = {};
+    for (auto [c, end] = children_of(layer_of(4)); c < end; c++) {
+        if (*(int*)(*c + 0x1a0) != kPlaceTags[kVisionCard]) continue;
+        if (size_of(*c).height > 200) card_view = {0.6f, {-180, -34}};
+        break;
+    }
     bool leaving = is_leaving(scene);
     for (int i = 0; i < 7; i++) {
         float k = place_size(i);
@@ -1013,7 +1050,7 @@ static void arrange_home(u64 scene) {
     auto arena = home.moved[home.shown[2]];
     for (u64* c = from; c < to; c++) {
         std::string kind = class_name(*c);
-        if (kind == "N7cocos2d6SpriteE") show(*c, false);  // the band
+        if (kind == "N7cocos2d6SpriteE" || kind == "TouchObject" || kind == "SpriteButton") show(*c, false);  // the band and its old controls
         if (kind != "GameSprite") continue;
         Size s = size_of(*c);
         if (s.width > 300 && s.height > 200) { show(*c, false); continue; }  // the old pictures behind the new ones
@@ -1039,7 +1076,7 @@ static void open_place(int i) {
         guest_call(game_symbol("_ZN9GameScene15changeStepSceneEPS_b"), scene, next, 0);
     } else if (i < 2) guest_call(game_symbol("_ZN9GameScene22changeSceneWithSceneIDEi"), scene, i ? 1100 : 1000);
     else {
-        static u64 buttons[7];  // it asks what the finger is on for its tag
+        static u64 buttons[std::size(kPlaceTags)];  // it asks what the finger is on for its tag
         if (!buttons[i]) {
             buttons[i] = guest_call(game_symbol("_ZN7cocos2d4Node6createEv"));
             guest_call(game_symbol("_ZN7cocos2d3Ref6retainEv"), buttons[i]);
@@ -1057,6 +1094,7 @@ static void open_place(int i) {
 static u64 is_touched;  // BaseScene::isTouchObject(node, layer, touch)
 static u32 is_touched_or_pressed(u64 scene, u64 node, i32 layer, u64 touch) {
     if (home.pressed && node == home.pressed) return 1;
+    if (home.row && scene == home.scene && (layer == 13 || layer == 4)) return 0;
     return (u32)guest_call(is_touched, scene, node, layer, touch) & 1;
 }
 
@@ -1071,6 +1109,42 @@ static bool is_on_frame(float x, float y) {
     return open_scenes().size() == 1 && ((y < 64 && shown(104)) || (y > 620 && shown(106)) || (x < 424 && y < 150 && shown(101)));
 }
 
+// The original carousel still tests its old rectangles above the row. Resolve the actual
+// targets there first, from the same nodes that HomeScene::setUnitDot and the card placed.
+static int home_target(float x, float y) {
+    for (int layer : {3, 4}) {
+        u64 parent = layer_of(layer);
+        if (!parent || !*(u8*)(parent + 0x1f9)) continue;
+        Point tap = layer == 4 ? card_view.back({x, y}) : Point{x, y};
+        for (auto [c, end] = children_of(parent); c < end; c++) {
+            if (!*(u8*)(*c + 0x1f9)) continue;
+            int tag = *(int*)(*c + 0x1a0);
+            int target = tag;
+            if (layer == 4) {
+                if (tag == kPlaceTags[kVisionCard]) target = kVisionCard;
+                else if (tag == kPlaceTags[kCardMusic]) target = kCardMusic;
+                else continue;
+            } else if (tag < kFirstUnitTag || tag >= kFirstUnitTag + 5) continue;
+            Point centre = middle_of(*c, position_of(*c));
+            Size size = size_of(*c);
+            if (std::abs(tap.x - centre.x) <= size.width * scale_of(*c) / 2 && std::abs(tap.y - centre.y) <= size.height * *(float*)(*c + 0x48) / 2)
+                return target;
+        }
+    }
+    int i = (int)std::floor((x - kFirst) / kStep + 0.5f);
+    if (i < 0 || i > 6 || y < kFloor - 280 * place_size(i) + 12) return -1;
+    return i;
+}
+
+static void tap_home_unit(int tag) {
+    if (!(guest_call(game_symbol("_ZN9GameScene13isTouchEnableEv"), home.scene) & 1)) return;
+    // HomeScene::touchEnded alternates the idle and victory animations for tags 23..27.
+    u64 unit = ((u64*)(home.scene + 0x5e8))[tag - kFirstUnitTag];
+    if (!unit) return;
+    int active = (int)guest_call(game_symbol("_ZN9EdgeAnime14getActiveCgsIDEv"), unit);
+    guest_call(game_symbol("_ZN9EdgeAnime12setActiveCgsEii"), unit, active == 1 ? 11 : 1, 0);
+}
+
 // A tap on one of the places. The game does not hear of it: the band would turn.
 bool wide_touch(const char* method, float& x, float& y, const std::string& scene) {
     static View at;  // for the whole way of a finger, else it would jump where it comes to a bar
@@ -1082,14 +1156,17 @@ bool wide_touch(const char* method, float& x, float& y, const std::string& scene
     if (!strcmp(method, "nativeTouchesBegin")) {
         down = -1;
         if (scene != "HomeScene" || !home.row || y > kFloor + 4) return false;
-        int i = (int)std::floor((x - kFirst) / kStep + 0.5f);
-        if (i < 0 || i > 6 || y < kFloor - 280 * place_size(i) + 12) return false;
-        down = i, from_x = x, from_y = y;
+        down = home_target(x, y);
+        if (down < 0) return false;
+        from_x = x, from_y = y;
         return true;
     }
     if (down < 0) return false;
     if (!strcmp(method, "nativeTouchesEnd")) {
-        if (std::hypot(x - from_x, y - from_y) < 24) open_place(down);
+        if (scene == "HomeScene" && home.row && std::hypot(x - from_x, y - from_y) < 24) {
+            if (down >= kFirstUnitTag) tap_home_unit(down);
+            else open_place(down);
+        }
         down = -1;
     }
     return true;
@@ -1107,7 +1184,7 @@ struct Listed {
     float head;  // what is above the first row, like a field to search, moves all of the way
     float shown(float scrolled) const { return scrolled < head ? scrolled : head + (scrolled - head) / kColumns; }
     float scrolled(float shown) const { return shown < head ? shown : head + (shown - head) * kColumns; }
-    float end = 0;  // some pages set theirs again in each frame
+    float end = 0, original_end = 0;  // some pages set theirs again in each frame
 };
 static std::unordered_map<u64, Listed> lists;  // the layers of the page with such a list
 static InColumn* moved_before(u64 node) {  // null when the game has placed it since
@@ -1117,11 +1194,6 @@ static InColumn* moved_before(u64 node) {  // null when the game has placed it s
 }
 
 static bool holds_others(u64 node) { return position_of(node).x == 0 && position_of(node).y == 0; }
-static Point middle_of(u64 node, Point p) {  // counted from above
-    Point anchor = *(Point*)(node + 0x78);
-    Size s = size_of(node);
-    return {p.x + (0.5f - anchor.x) * s.width * scale_of(node), kHeight - p.y - (0.5f - anchor.y) * s.height * *(float*)(node + 0x48)};
-}
 
 static void move_things(const Move& m, u64 node) {
     auto [from, to] = children_of(node);
@@ -1141,7 +1213,14 @@ static void fit_things(const Fit& f, u64 node) {
     auto [from, to] = children_of(node);
     for (; from < to; from++) {
         float width = size_of(*from).width * scale_of(*from);
-        if (width > f.wider && width <= f.most) scale(*from, scale_of(*from) * f.width / width, *(float*)(*from + 0x48));
+        if (width > f.wider && width <= f.most) {
+            // Battle command pictures shrink around their centre. Their hit boxes use the left edge.
+            if (f.width < width && class_name(*from) == "TouchObject") {
+                Point p = position_of(*from);
+                place(*from, p.x + (width - f.width) / 2, p.y);
+            }
+            scale(*from, scale_of(*from) * f.width / width, *(float*)(*from + 0x48));
+        }
         fit_things(f, *from);
     }
 }
@@ -1154,7 +1233,10 @@ static void find_rows(const Columns& c, u64 node, std::vector<float>& begins) {
         float height = size_of(*from).height * *(float*)(*from + 0x48);
         if (height < c.row * 0.6f || height > c.row * 1.05f) continue;
         std::string kind = class_name(*from);
-        if (c.uneven ? kind != "TouchObject" : kind == "TouchObject" || kind.find("Button") != kind.npos) continue;
+        if (c.anchor_height && height != c.anchor_height) continue;
+        if (c.uneven || c.anchor_height) {
+            if (kind != "TouchObject") continue;
+        } else if (kind == "TouchObject" || kind.find("Button") != kind.npos) continue;
         InColumn* m = moved_before(*from);
         begins.push_back(middle_of(*from, m ? m->from : position_of(*from)).y - height / 2 + c.top);
     }
@@ -1204,8 +1286,16 @@ static void put_into_column(const Columns& c, Rows& rows, u64 node, float shift)
     InColumn* m = moved_before(node);
     if (!m) {  // the game has just placed it
         m = &in_columns[node];
-        *m = {position_of(node), {}, {}};
-        make_ours(node);
+        Point p = position_of(node);
+        // SupportSelectScene sets only Y on its final buttons every frame. Keep the original
+        // X and the button's horizontal offset or they move another column each time.
+        if (is_ours(node) && p.x == m->to.x && p.y != m->to.y) {
+            m->from.y = p.y;
+            m->own.y = 0;
+        } else {
+            *m = {p, {}, {}};
+            make_ours(node);
+        }
     }
     int row = rows.row_at(middle_of(node, m->from).y);
     Point by{0, -shift};
@@ -1246,6 +1336,7 @@ static void arrange_columns(const Columns& c) {
     if (end != known.second) known.first = end;
     float below = rows.line((rows.last + kColumns - 1) / kColumns) + 28 - (kHeight - clip[1]);
     known.second = std::clamp(list.scrolled(below), known.first, known.first + c.row * kColumns);
+    list.original_end = known.first;
     list.end = known.second;
     if (end == known.second) return;
     end = known.second;
@@ -1257,6 +1348,17 @@ static void shorten(const Shorten& s, u64 layer) {
     float &end = *(float*)(layer + 0x350), &known = ends[layer];
     if (end == known) return;
     end = known = std::max(*(float*)(layer + 0x348), end - s.by);
+}
+
+// The companion page refreshes the scrollbar before it draws. Use the adjusted end there
+// too, or its native clamp cuts off the unpaired final row before arrange_columns runs.
+static u64 update_bar;
+static void update_column_bar(u64 scene, int number, float end, u32 vertical, u32 reverse) {
+    if (vertical && !reverse) {
+        auto i = lists.find(layer_of(number));
+        if (i != lists.end() && end == i->second.original_end) end = i->second.end;
+    }
+    guest_call(update_bar, scene, number, end, vertical, reverse);
 }
 
 static u64 scroll_layer;  // ScrlLayer::scrlLayer: a finger or its swing moves the list by so much
@@ -1272,7 +1374,32 @@ static void scroll_columns(u64 layer, Point* by) {
     ((Point*)(layer + 0x3c4))->y -= more;  // where it believes the finger is
 }
 
+// Both the tag and node forms of BaseScene::isTouchObject finish here. A list can still have
+// rows behind the header or footer. Test the finger against the same clip used for drawing.
+static u64 touch_object;
+static u32 touch_in_view(u64 node, float x, float y, float dx, float dy, float ex, float ey) {
+    if (node && (!lists.empty() || choosing_target)) {
+        u64 parent = *(u64*)(node + 0x190);
+        if (choosing_target && parent == layer_of(30) && x < 970) return 0;
+        if (lists.contains(parent)) {
+            const float* clip = (float*)(parent + 0x4a4);
+            if (x < clip[0] || x >= clip[0] + clip[2] || y < kHeight - clip[1] - clip[3] || y >= kHeight - clip[1]) return 0;
+        }
+    }
+    return (u32)guest_call(touch_object, node, x, y, dx, dy, ex, ey) & 1;
+}
+
 // ---- battles
+
+// Only the two menu drag handlers use the bottom of the field as the top of the list.
+// Other callers need the full field for monster and effect placement.
+static u64 field_rect;
+static void menu_field(Cpu& c) {
+    u64 caller = c.r[30] - game.base;
+    float* rect = (float*)c.r[8];
+    guest_run(c, field_rect);
+    if (caller == 0x20130a0 || caller == 0x202a208) rect[1] = rect[3] = 0;
+}
 
 // Painted scenes have an animation on them that was made for the 960 points of the original, or only for the 640 of an upright screen (some
 // parts are a little wider); all are in the middle now. Most paint the scene once more, in slabs of that size with things that move in
@@ -1616,12 +1743,47 @@ static void arrange_layers(u64 scene, const std::string& name) {
     }
 }
 
+// The offline client adds a requirement after the effect description without giving it
+// any space. Use the free end of that effect's heading, before the next ability starts.
+static void card_requirements(u64 layer) {
+    std::vector<Point> headings;
+    for (auto [c, end] = children_of(layer); c < end; c++) {
+        u64 label = *c;
+        if (class_name(label) == "StringLabelList") {
+            auto [first, last] = children_of(label);
+            if (first == last) continue;
+            label = *first;
+        }
+        if (is_ours(*c) || class_name(label) != "StringLabel") continue;
+        auto text = ((String*)(label + 0x328))->view();
+        Point p = position_of(label), centre = middle_of(label, p);
+        if (text.starts_with("Effect ")) {
+            headings.push_back({centre.x + size_of(label).width / 2, centre.y});
+        } else if (text.starts_with("Requirement:")) {
+            Point heading{};
+            for (Point h : headings)
+                if (h.y < centre.y && h.y > heading.y) heading = h;
+            float room = 520 - heading.x;
+            if (!heading.y || room < 150) continue;
+            float k = std::min(1.0f, room / size_of(label).width);
+            scale(label, k, k);
+            Point now = middle_of(label, p);
+            Point list = position_of(*c);
+            place(*c, list.x + 536 - k * size_of(label).width / 2 - now.x, list.y + now.y - heading.y);
+            make_ours(*c);
+        } else if (text == "Unit Requirement") {
+            place(label, p.x, p.y + 13);
+            make_ours(label);
+        }
+    }
+}
+
 static u64 draw_scene;  // Scene::render: after the page has moved everything for this frame
 static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projection, u32 count) {
     std::string name = class_name(scene);
     // A page that others only lie on keeps its things where they are. The name counts, too: the next page may get the address of the one before.
     static std::vector<std::pair<u64, std::string>> open;
-    static bool equipment_window;
+    static bool equipment_window, recipe_window;
     std::vector<u64> scenes = open_scenes();
     decltype(open) now;
     for (u64 s : scenes) now.emplace_back(s, class_name(s));
@@ -1630,13 +1792,24 @@ static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projectio
         std::vector<u64> stay;
         for (auto& o : open)
             if (std::find(now.begin(), now.end(), o) != now.end()) stay.push_back(o.first);
+        if (home.scene && std::find(stay.begin(), stay.end(), home.scene) == stay.end()) home = {}, card_view = {};
         remove_added(stay);
         open = now;
         // The equipment confirmations reach behind the status bar, even under a second prompt.
+        recipe_window = std::any_of(open.begin(), open.end(), [](auto& entry) { return entry.second == "CraftRecipeConfirmScene"; });
         equipment_window = std::any_of(open.begin(), open.end(), [](auto& entry) {
             const auto& page = entry.second;
             return page.starts_with("EquipGrow") && page.ends_with("ConfirmScene");
         });
+    }
+    // The scrolling leader text shares a table with the taller six-unit Parade formation.
+    // Move it with its clip only on the ordinary five-unit page, including under dialogs.
+    mission_leader = !open.empty() && open.front().second == "ReadyForMissionScene" && *(float*)(layer_of(5) + 0x4b0) == 20;
+    bool target = name.starts_with("Battle") && name.ends_with("TargetSelectScene");
+    if (target || choosing_target) {
+        move_layer(layer_of(29), target ? Point{946, 140} : Point{});
+        move_layer(layer_of(30), target ? Point{472, 10} : Point{});
+        choosing_target = target;
     }
     lists.clear();
     arrange_layers(scene, name);
@@ -1653,14 +1826,18 @@ static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projectio
         for (int layer = 2; layer < 14; layer++)
             if (u64 l = layer_of(layer)) widen_flashes(l, 1, 0);
     }
+    if (name == "VisionCardDetailScene") card_requirements(layer_of(113));
     find_view(name, scenes);
-    u64 header = equipment_window ? layer_of(104) : 0;
+    u64 header = equipment_window || recipe_window ? layer_of(104) : 0;
+    bool hide_ribbon = recipe_window && *(u8*)(ribbon + 0x1f9) == 1;
+    if (hide_ribbon) show(ribbon, false);
     bool restore = header && *(u8*)(header + 0x1f9) == 1;
     if (restore) show(header, false);
     wide_view(true);
     guest_call(draw_scene, scene, renderer, matrices, projection, count);
     wide_view(false);
     if (restore) show(header, true);
+    if (hide_ribbon) show(ribbon, true);
 }
 
 void wide_show_scene(int id) {
@@ -1727,10 +1904,16 @@ void init_layouts() {
     redirect(game_symbol("_ZN9GameScene12setBaseLayerEi"), bind("setBaseLayer", lay_ground, Runs::outside));
     make_sprite = game_symbol("_ZN11LayoutUtils33createGameSpriteBySpriteFrameNameERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiffi");
     redirect(make_sprite, bind("createGameSpriteBySpriteFrameName", make_wider_sprite, Runs::outside));
+    field_rect = game_symbol("_ZN13BattleManager12getFieldRectEv");
+    redirect(field_rect, bind_raw("getFieldRect", menu_field, Runs::outside));
+    touch_object = game_symbol("_ZN11CommonUtils13isTouchObjectEPN7cocos2d4NodeEffffff");
+    redirect(touch_object, bind("isTouchObjectInView", touch_in_view, Runs::outside));
     is_touched = game_symbol("_ZN9BaseScene13isTouchObjectEPN7cocos2d4NodeEiPNS0_5TouchE");
     redirect(is_touched, bind("isTouchObject", is_touched_or_pressed, Runs::outside));
     draw_scene = game_symbol("_ZN7cocos2d5Scene6renderEPNS_8RendererEPKNS_4Mat4ES5_j");
     redirect(draw_scene, bind("Scene::render", draw_wide_scene, Runs::outside));
+    update_bar = game_symbol("_ZN9GameScene15updateScrollBarEifbb");
+    redirect(update_bar, bind("updateScrollBar", update_column_bar, Runs::outside));
     scroll_layer = game_symbol("_ZN9ScrlLayer9scrlLayerEN7cocos2d4Vec2E");
     redirect(scroll_layer, bind("scrlLayer", scroll_columns, Runs::outside));
     set_ranking_length = game_symbol("_ZN15TfaRankingScene13setLayoutClipEib");
