@@ -1881,7 +1881,7 @@ unit_sell_clip_area     0 146 1280 396
 unit_sell_scroll_bar    1262 150 16 388
 unit_sell_*_area_enable_unit_box_tab 0 194 1280 348
 unit_sell_scroll_bar_enable_unit_box_tab 1262 198 16 340
-unit_sell_quantity      1088 508
+unit_sell_quantity      706 92
 unit_sell_info_bg       0 542
 unit_sell_confirm_offset 320 0
 *_scroll_area*          . . . x2
@@ -1889,10 +1889,68 @@ unit_sell_confirm_offset 320 0
 
 {UnitEnhanceMainScene}
 base 1
-cut     4 640
+cut 4 640
+# EX Bonus slides between the material and ability layers.
+cut 46 640 640
+cut 47 640 640
+47 640 0
+3 0 70
+move 3  20 470 60 110  324 -64
+move 3  600 470 65 110  -18 -64
+# The game hard-codes the Back and action buttons below the portrait list.
+# Align them with the bottom area at y=606, keeping the scrollbar in place.
+move 11 0 800 110 340  640 -387
+move 11 640 800 640 340  0 -387
+move 21 0 800 110 340  640 -387
+move 21 640 800 640 340  0 -387
+move 26 0 800 110 340  640 -387
+move 26 500 800 280 340  320 -387
+move 32 0 800 110 340  640 -387
+move 32 500 800 280 340  320 -387
+move 38 0 800 110 340  640 -387
+move 38 500 800 280 340  320 -387
 alone
 move 5  0 4 640 52  640 0
 fill 2 0 640 0 640 720 000814 120
+
+{UnitEnhanceAblityClassUpScene}
+base 61
+move 67 500 890 300 190 -320 0
+
+[unit/layout_unit_enhance_exbonus_p1]
+unit_enhance_exbonus_arrow_* . 341
+
+# Keep the rewards and their scrollbar between the title and the confirmation text.
+{UeClassUpConfirmScene}
+fit 111 1200 864 1260
+fit 114 1200 844 1250
+move 111 440 280 24 60  188 0
+112 285 -190
+move 114 440 250 24 32  195 0
+113 -196 0
+move 114 296 350 20 325  212 0
+move 114 708 350 24 325  42 0
+
+[unit/layout_unit_enhance_class_up_window]
+unit_enhance_class_up_window_frame . -190
+unit_enhance_class_up_window_bar   . -184
+
+{UnitExClassUpStatusScene}
+base 1
+fit 5 1200 640 1280
+move 5 300 -188 740 185 0 705
+move 6 518 -110 98 92 20 705
+move 6 822 -110 98 92 20 705
+move 6 300 -188 680 185 0 705
+move 6 560 420 160 160 0 -62
+move 5 820 540 130 170 270 0
+7 667 44
+move 8 -155 155 430 126  440 0
+# The same Brave Shift animation is used even for Super Limit Bursts.
+# Show the unit-specific unlock text above the portrait.
+move 9 620 -45 40 32  0 -3000
+move 9 508 30 264 42  0 46
+move 10 620 -45 40 32  0 86
 
 [unit/layout_unit_enhance_common@]
 unit_enhance_common_*   +640

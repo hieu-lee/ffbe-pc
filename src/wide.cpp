@@ -825,6 +825,8 @@ static Point middle_of(u64 node, Point p) {  // counted from above
 }
 
 static View card_view;
+static constexpr auto kAbilityWindow = "UnitEnhanceAblityClassUpScene";
+static int covered_ability;
 static bool choosing_target, mission_leader;
 static void change_layer(u64 layer, View v) {
     Point p = position_of(layer);
@@ -858,6 +860,13 @@ void wide_view(bool on) {
     if (!card_view.plain()) {
         change_layer(layer_of(4), card_view);
         change_layer(layer_of(12), card_view);  // the music title scrolls on its own layer
+    }
+    // The materials and skill dialogs can cover the ability tree. Keep its
+    // own scale and position underneath them while the top dialog takes input.
+    if (covered_ability) {
+        auto i = views.find(kAbilityWindow);
+        if (i != views.end())
+            for (int offset = 3; offset <= 6; offset++) change_layer(layer_of(covered_ability + offset), i->second);
     }
     if (view.plain()) return;
     for (int number : page_layers) {
@@ -919,8 +928,8 @@ static void find_view(const std::string& name, const std::vector<u64>& scenes) {
     bool above = scenes.size() > 1;
     static std::unordered_map<std::string, bool> ruled;  // pages that are where their tables say; these are read only once
     if (!above && shrink < 1) views[name] = {shrink, {}};
-    // The card window keeps its upright geometry even when it loads a ruled subtable.
-    if (above && placed && name != "VisionCardDetailScene") ruled[name] = true;
+    // These windows keep their upright geometry even when they load a ruled subtable.
+    if (above && placed && name != "VisionCardDetailScene" && name != kAbilityWindow && name != "UnitClassUpConversionConfirmResultScene") ruled[name] = true;
     shrink = 1, placed = false;
     if (!above) used.clear();
     std::array<int, kLayers> now{}, below{};
@@ -1226,6 +1235,27 @@ static u64 redraw_units(u64 list, u64 units, int number, int sort, u32 refresh) 
     return guest_call(draw_unit_list, list, units, number, sort, refresh);
 }
 
+// UnitListScene culls by the original five-unit rows. At either edge a visible
+// row can have its other half one row outside that range. Keep both halves
+// loaded without changing the rendered clip, touch area or scroll limits.
+static u64 set_visible_units;
+static void show_unit_pairs(u64 scene) {
+    u64 area = *(u64*)(scene + 0x6e8);
+    if (!area) {
+        guest_call(set_visible_units, scene);
+        return;
+    }
+    float row = *(float*)(scene + 0x6a4);
+    float& y = *(float*)(area + 0x28);
+    float& height = *(float*)(area + 0x30);
+    float top = y, size = height;
+    y -= row;
+    height += 2 * row;
+    guest_call(set_visible_units, scene);
+    y = top;
+    height = size;
+}
+
 static void move_things(const Move& m, u64 node) {
     auto [from, to] = children_of(node);
     for (; from < to; from++) {
@@ -1379,6 +1409,12 @@ static void arrange_columns(const Columns& c) {
     if (from == to) return;
     static std::unordered_map<u64, float> heights;  // what we made of the clip areas
     auto* clip = (float*)(layer + 0x4a4);
+    // Empty unit tabs reset the clip but retain the previous tab's touch
+    // objects. Do not treat their empty-state message as another unit.
+    if (c.anchor_height == 168 && c.row == 180 && !clip[1] && clip[3] == kHeight) {
+        move_things({c.layer, 638, 604, 4, 4, 0, -196}, layer);
+        return;
+    }
     if (clip[3] != heights[layer] && (clip[1] || clip[3] != kHeight)) {  // not when it is the whole screen
         float height = clip[3] / kColumns;
         clip[1] += clip[3] - height;
@@ -1434,14 +1470,15 @@ static void scroll_columns(u64 layer, Point* by) {
     ((Point*)(layer + 0x3c4))->y -= more;  // where it believes the finger is
 }
 
-// Both the tag and node forms of BaseScene::isTouchObject finish here. A list can still have
-// rows behind the header or footer. Test the finger against the same clip used for drawing.
+// Both the tag and node forms of BaseScene::isTouchObject finish here. Rows behind a
+// footer and panels that slide out of their column must stop receiving taps there.
+static std::vector<u64> cut_layers;
 static u64 touch_object;
 static u32 touch_in_view(u64 node, float x, float y, float dx, float dy, float ex, float ey) {
-    if (node && (!lists.empty() || choosing_target)) {
+    if (node && (!lists.empty() || !cut_layers.empty() || choosing_target)) {
         u64 parent = *(u64*)(node + 0x190);
         if (choosing_target && parent == layer_of(30) && x < 970) return 0;
-        if (lists.contains(parent)) {
+        if (lists.contains(parent) || std::find(cut_layers.begin(), cut_layers.end(), parent) != cut_layers.end()) {
             const float* clip = (float*)(parent + 0x4a4);
             if (x < clip[0] || x >= clip[0] + clip[2] || y < kHeight - clip[1] - clip[3] || y >= kHeight - clip[1]) return 0;
         }
@@ -1793,6 +1830,7 @@ static void arrange_layers(u64 scene, const std::string& name) {
                 auto* clip = (float*)(layer + 0x4a4);
                 if (c.left >= 0) clip[0] = c.left;
                 clip[2] = c.width;
+                cut_layers.push_back(layer);
             }
         for (auto& f : page.fits)
             if (u64 layer = layer_of(at(f.layer))) fit_things(f, layer);
@@ -1859,6 +1897,9 @@ static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projectio
         if (home.scene && std::find(stay.begin(), stay.end(), home.scene) == stay.end()) home = {}, card_view = {};
         remove_added(stay);
         open = now;
+        covered_ability = 0;
+        for (auto& [window, type] : open)
+            if (type == kAbilityWindow && window != scene) covered_ability = *(i32*)(window + 0x46c);
         // The equipment confirmations reach behind the status bar, even under a second prompt.
         recipe_window = std::any_of(open.begin(), open.end(), [](auto& entry) { return entry.second == "CraftRecipeConfirmScene"; });
         equipment_window = std::any_of(open.begin(), open.end(), [](auto& entry) {
@@ -1876,6 +1917,7 @@ static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projectio
         choosing_target = target;
     }
     lists.clear();
+    cut_layers.clear();
     arrange_layers(scene, name);
     // The ribbon of a page leaves to the left, by its own 424 points. What stands beside it at the right here leaves with it.
     u64 ribbon = layer_of(101);
@@ -2007,6 +2049,8 @@ void init_layouts() {
     redirect(draw_scene, bind("Scene::render", draw_wide_scene, Runs::outside));
     draw_unit_list = game_symbol("_ZN14UnitListCommon12drawUnitListEP12GenericArrayIP12UserUnitInfoEiib");
     redirect(draw_unit_list, bind("drawUnitList", redraw_units, Runs::outside));
+    set_visible_units = game_symbol("_ZN13UnitListScene25setVisibleClipInnerObjectEv");
+    redirect(set_visible_units, bind("setVisibleClipInnerObject", show_unit_pairs, Runs::outside));
     update_bar = game_symbol("_ZN9GameScene15updateScrollBarEifbb");
     redirect(update_bar, bind("updateScrollBar", update_column_bar, Runs::outside));
     scroll_layer = game_symbol("_ZN9ScrlLayer9scrlLayerEN7cocos2d4Vec2E");

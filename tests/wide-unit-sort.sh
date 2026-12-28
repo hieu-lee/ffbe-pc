@@ -12,13 +12,22 @@ for order in Rarity Level Rarity; do
         "tap $x 178" 'sleep 0.5' 'tap 640 548' 'wait scene UnitListScene 10' 'sleep 1' >/dev/null
     grep -Eq "^t .* $order$" <<< "$(play screen)"
     # A stale unit can occupy a neighbour's cell, leaving only its rarity label behind.
-    play tree | python3 -c '
-import re, sys
-tree = sys.stdin.read()
-slots = re.findall(r"TouchObject (-?\d+),(-?\d+) 118x168 ", tree)
+    python3 - <<'PY'
+import re, subprocess, sys
+# A large roster is laid out in batches of ten. Offscreen targets can still
+# occupy their old slots when the first row has already appeared.
+for attempt in range(9):
+    tree = subprocess.check_output(["tools/play.sh", "tree"], text=True)
+    slots = re.findall(r"TouchObject (-?\d+),(-?\d+) 118x168 ", tree)
+    if len(set(slots)) == len(slots):
+        break
+    visible = [(x, y) for x, y in slots if int(y) < 606]
+    if attempt == 8 or len(set(visible)) != len(visible):
+        sys.exit("Duplicate unit positions")
+    subprocess.run(["tools/play.sh", "sleep 0.5"], check=True, stdout=subprocess.DEVNULL)
 stands = re.findall(r"GameSprite (-?\d+),(-?\d+) 148x168 .*?unit_charastand[.]png", tree)
-if len(slots) < 10 or len(set(slots)) != len(slots):
-    sys.exit("Missing or duplicate unit positions")
+if len(slots) < 10:
+    sys.exit("Missing unit positions")
 # The game can omit art below the clip. Compare every position on the first row.
 top = min(int(y) for x, y in slots)
 row = [6, 133, 260, 387, 514, 646, 773, 900, 1027, 1154]
@@ -26,6 +35,6 @@ if sorted(int(x) for x, y in slots if int(y) == top) != row:
     sys.exit("Missing first-row tap targets")
 if sorted(int(x) + 15 for x, y in stands if int(y) == top) != row:
     sys.exit("Unit stands and tap targets do not match")
-'
+PY
     echo "ok     unit positions after sorting by $order"
 done
