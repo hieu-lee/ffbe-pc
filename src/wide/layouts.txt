@@ -694,6 +694,7 @@ mission_result_challenge_list 0 0 1280 468
 mission_result_challenge_list_top 0 0 1280
 mission_result_challenge_list_bottom -
 mission_result_challenge_label 800 10
+mission_result_challenge_mail_info 20 190
 
 {MissionChallengeScene}
 base 1
@@ -981,7 +982,10 @@ shorten 7 492
 columns 6 -6 163
 
 {ResultChallengeScene}
+# The cards and their animated stars are on separate layers.
 move    5 0 362 600 460  640 -180
+move    7 20 370 10 325  640 -180
+move    6 0 620 225 100  290 0
 
 # The result of Dark Visions: one window, the chart with the total at its left, the points at its right
 
@@ -1071,7 +1075,7 @@ mission_result_unit_exp_next_btn 568 622
 
 [mission/layout_mission_result_challenge@]
 mission_result_challenge_subtitle_offset 528 84
-mission_result_challenge_btn_next_offset 568 622
+mission_result_challenge_btn_next_offset 533 612
 mission_result_challenge_list_offset 0 140 1280 470
 mission_result_challenge_item_first_offset 0 184
 mission_result_challenge_scroll_clip_area 640 184 640 424
@@ -1422,6 +1426,23 @@ bg_line_sc              -
 sc_store_banner_list_offset 0
 clip_area_sc            . . . x2
 scrl_area_sc            . . . x2
+
+[town/layout_town_store_top@]
+town_store_message_window_offset 320 166
+town_store_top_btn_offset 320 414
+
+{StoreItemListScene}
+base 1
+columns 3 -3 128
+
+[town/layout_town_store_item_list@]
+full
+town_store_item_list_sort_offset 0 84
+town_store_item_list_scroll_area 0 166 1280 1024
+town_store_item_list_scroll_bar 1264 166 16 512
+town_store_item_list_offset 0 166
+town_store_item_list_scroll_shadow_top 0 164 1280
+town_store_item_list_scroll_shadow_bottom 0 662 1280
 
 [town/layout_town_store_detial_item2@]
 town_store_detail_item_window_offset 320 105
@@ -2072,11 +2093,16 @@ columns 4 -4 140
 
 [craft/layout_craftRecipe@]
 full
+# The store adds 20 above its 580 x 572 window. Keep the bottom clear of the footer at 618.
+craft_recipe_list_conf_area 350 20
 craft_recipe_list_clip_area 0 282 1280 420
 craft_recipe_list_scrl_area 0 282 1280 420
 craft_recipe_list_scrl_bar 1264 286 14 410
 *_clip_area             . . . x2
 *_scrl_area             . . . x2
+
+[craft/layout_craftRecipe_Confirm_Store]
+craft_recipe_conf_gil 260 . 110
 
 # ---- What to do with a unit of the party: under it, as wide as the screen
 

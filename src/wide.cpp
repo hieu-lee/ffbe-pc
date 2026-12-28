@@ -824,6 +824,35 @@ static Point middle_of(u64 node, Point p) {  // counted from above
     return {p.x + (0.5f - anchor.x) * s.width * scale_of(node), kHeight - p.y - (0.5f - anchor.y) * s.height * *(float*)(node + 0x48)};
 }
 
+// MapDrawManager moves the terrain, scenery and actors together. Keep the dialogue
+// and screen effects at native size. Very small maps get equal margins instead of a deep crop.
+static View story_map;
+static View story_framing() {
+    u64 manager = game.base + 0x3a6ebf0;  // MapManager::shared
+    if (!*(u64*)(manager + 0x2578)) return {};  // MapDrawManager::isStartEvent
+    // Some maps are padded with transparent map_obj_basic tiles. Measure
+    // the painted floor, which can change partway through the same event.
+    u64 floor = layer_of(2);
+    float left = kWidth, right = 0;
+    int painted = 0;
+    for (auto [batch, end] = children_of(floor); batch < end; batch++) {
+        auto [tile, last] = children_of(*batch);
+        if (tile == last || class_name(*tile) != "GameSprite" || !picture_of(*tile).starts_with("mapchip_")) continue;
+        for (; tile < last; tile++) {
+            float x = middle_of(*tile, position_of(*tile)).x + position_of(floor).x;
+            float half = size_of(*tile).width / 2;
+            left = std::min(left, x - half);
+            right = std::max(right, x + half);
+            ++painted;
+        }
+    }
+    float width = right - left;
+    // Ignore sparse decoration and maps that already cover the viewport.
+    if (width <= 0 || width >= kWidth || painted * 58 < 12 * width) return {};
+    float k = width >= 20 * 58 ? kWidth / width : 1;
+    return {k, {(kWidth - left - right) * k / 2, 0}};
+}
+
 static View card_view;
 static constexpr auto kAbilityWindow = "UnitEnhanceAblityClassUpScene";
 static int covered_ability;
@@ -849,6 +878,10 @@ void wide_view(bool on) {
         return;
     }
     if (!before_view.empty()) return;
+    if (!story_map.plain()) {
+        for (int number : {2, 3, 5, 7, 9, 11, 12, 14, 15, 17, 18, 20, 21})
+            change_layer(layer_of(number), story_map);
+    }
     if (summon_detail) {
         // Step-Up art is centred at (640, 330) between the title ribbon and the cost button.
         for (auto [c, end] = children_of(layer_of(3)); c < end; c++) {
@@ -1965,12 +1998,15 @@ static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projectio
         for (auto& [window, type] : open)
             if (type == kAbilityWindow && window != scene) covered_ability = *(i32*)(window + 0x46c);
         // The equipment confirmations reach behind the status bar, even under a second prompt.
-        recipe_window = std::any_of(open.begin(), open.end(), [](auto& entry) { return entry.second == "CraftRecipeConfirmScene"; });
+        recipe_window = std::any_of(open.begin(), open.end(), [](auto& entry) {
+            return entry.second == "CraftRecipeConfirmScene" || entry.second == "StoreRecipeDetailScene";
+        });
         equipment_window = std::any_of(open.begin(), open.end(), [](auto& entry) {
             const auto& page = entry.second;
             return page.starts_with("EquipGrow") && page.ends_with("ConfirmScene");
         });
     }
+    story_map = !open.empty() && open.front().second == "MapScene" ? story_framing() : View{};
     // The scrolling leader text shares a table with the taller six-unit Parade formation.
     // Move it with its clip only on the ordinary five-unit page, including under dialogs.
     mission_leader = !open.empty() && open.front().second == "ReadyForMissionScene" && *(float*)(layer_of(5) + 0x4b0) == 20;
