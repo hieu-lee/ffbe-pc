@@ -302,7 +302,7 @@ struct Rule { std::string name; char side = 0; float y = 0; bool away = false; C
 struct Table { std::string name; std::vector<Rule> rules; };
 struct LayerRule { int layer; float x, y; };
 struct Extra { std::string kind, name; int layer, order; bool together; float at[4], part[4]; u32 colour; int above, below; };
-struct Columns { int layer; float top, row, width = 640; bool uneven = false; float anchor_height = 0; };
+struct Columns { int layer; float top, row, width = 640; bool uneven = false; float anchor_height = 0; bool banners = false; };
 struct Fit { int layer; float wider, width, most = 1e6f; };
 struct Cut { int layer; float width, left; };
 struct Hide { int layer; float wider; };
@@ -827,7 +827,7 @@ static Point middle_of(u64 node, Point p) {  // counted from above
 static View card_view;
 static constexpr auto kAbilityWindow = "UnitEnhanceAblityClassUpScene";
 static int covered_ability;
-static bool choosing_target, mission_leader;
+static bool choosing_target, mission_leader, summon_detail;
 static void change_layer(u64 layer, View v) {
     Point p = position_of(layer);
     change(layer, {p.x * v.k + v.by.x, p.y * v.k - v.by.y}, v.k);  // it gets smaller around its middle
@@ -849,6 +849,17 @@ void wide_view(bool on) {
         return;
     }
     if (!before_view.empty()) return;
+    if (summon_detail) {
+        // Step-Up art is centred at (640, 330) between the title ribbon and the cost button.
+        for (auto [c, end] = children_of(layer_of(3)); c < end; c++) {
+            float height = size_of(*c).height * *(float*)(*c + 0x48);
+            if (height <= 240 || class_name(*c) != "GameSprite") continue;
+            Point p = position_of(*c), centre = middle_of(*c, p);
+            if (std::abs(centre.x - 640) > 1 || std::abs(centre.y - 330) > 1) continue;
+            float k = 240 / height;
+            change(*c, {centre.x + (p.x - centre.x) * k, kHeight - centre.y + (p.y - kHeight + centre.y) * k}, k);
+        }
+    }
     if (mission_leader) change_layer(layer_of(5), {1, {0, -45}});
     if (choosing_target) {
         // Only Back belongs to both the command list and target selection.
@@ -1340,7 +1351,10 @@ static void find_rows(const Columns& c, u64 node, std::vector<float>& begins) {
     for (; from < to; from++) {
         if (holds_others(*from)) { find_rows(c, *from, begins); continue; }
         float height = size_of(*from).height * *(float*)(*from + 0x48);
-        if (height < c.row * 0.6f || height > c.row * 1.05f) continue;
+        // Summon art varies in height. Each full-width touch box starts one entry.
+        if (c.banners) {
+            if (size_of(*from).width != c.width) continue;
+        } else if (height < c.row * 0.6f || height > c.row * 1.05f) continue;
         std::string kind = class_name(*from);
         if (c.anchor_height && height != c.anchor_height) continue;
         if (c.uneven || c.anchor_height) {
@@ -1355,6 +1369,7 @@ struct Rows {
     float top, row;
     int last = 0;
     bool found = false;
+    float banner_bottom = 0;
     std::vector<float> begins, lines;  // of uneven rows: where each begins, and where the lines of the columns do
     int row_at(float y) const {
         if (begins.empty()) return (int)std::floor((y - top) / row);
@@ -1374,7 +1389,7 @@ static Rows rows_of(const Columns& c, u64 layer) {
     r.top = all[0];
     if (!c.uneven) return r;
     for (float y : all)
-        if (r.begins.empty() || y > r.begins.back() + c.row / 2) r.begins.push_back(y);
+        if (r.begins.empty() || y > r.begins.back() + (c.banners ? 0 : c.row / 2)) r.begins.push_back(y);
     float y = r.top;
     for (size_t i = 0; i <= r.begins.size(); i += kColumns) {
         r.lines.push_back(y);
@@ -1414,7 +1429,10 @@ static void put_into_column(const Columns& c, Rows& rows, u64 node, float shift)
         by.x = (float)(row % kColumns) * c.width;
         by.y += rows.begin(row) - rows.line(row / kColumns);
     } else if (c.width >= 624) by.x = c.width / 2;  // what is above the rows, like a field to search, in the middle: only if they fill the screen
-    if (class_name(node).ends_with("SpriteButton")) {
+    auto kind = class_name(node);
+    if (c.banners && row >= 0 && kind == "TouchObject")
+        rows.banner_bottom = std::max(rows.banner_bottom, rows.line(row / kColumns) - c.top + size_of(node).height);
+    if (kind.ends_with("SpriteButton")) {
         auto& at = *(Point*)(node + 0x2f8);
         at.x += by.x - m->own.x, at.y -= by.y - m->own.y;
         m->own = by;
@@ -1451,7 +1469,9 @@ static void arrange_columns(const Columns& c) {
     auto& known = ends[layer];
     if (end != known.second) known.first = end;
     float below = rows.line((rows.last + kColumns - 1) / kColumns) + 28 - (kHeight - clip[1]);
-    known.second = std::clamp(list.scrolled(below), known.first, known.first + c.row * kColumns);
+    // Each banner pair uses the taller entry. The accumulated difference can exceed a full row.
+    if (c.banners) known.second = std::max(0.0f, list.scrolled(rows.banner_bottom + 28 - (kHeight - clip[1])));
+    else known.second = std::clamp(list.scrolled(below), known.first, known.first + c.row * kColumns);
     list.original_end = known.first;
     list.end = known.second;
     if (end == known.second) return;
@@ -1844,7 +1864,11 @@ static void arrange_layers(u64 scene, const std::string& name) {
         const Page& page = *one;
         auto at = [&](int layer) { return page.base < 0 || (layer >= 100 && layer <= 107) ? layer : layer + base - page.base; };  // those are of the frame of all pages
         add_extras(scene, page, at);
-        for (auto c : page.columns) c.layer = at(c.layer), arrange_columns(c);
+        for (auto c : page.columns) {
+            c.layer = at(c.layer);
+            c.banners = name == "GachaTopScene";
+            arrange_columns(c);
+        }
         for (auto& c : page.cuts)
             if (u64 layer = layer_of(at(c.layer))) {
                 auto* clip = (float*)(layer + 0x4a4);
@@ -1917,6 +1941,7 @@ static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projectio
         if (home.scene && std::find(stay.begin(), stay.end(), home.scene) == stay.end()) home = {}, card_view = {};
         remove_added(stay);
         open = now;
+        summon_detail = !open.empty() && open.front().second == "GachaDetailScene";
         covered_ability = 0;
         for (auto& [window, type] : open)
             if (type == kAbilityWindow && window != scene) covered_ability = *(i32*)(window + 0x46c);
