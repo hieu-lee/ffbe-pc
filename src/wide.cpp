@@ -1256,7 +1256,10 @@ static void summon_price(int number, bool confirm, bool paid_page) {
             if (confirm) {
                 move_things({number, centre.x - 34, centre.y - 92, 80, 8, 0, 111}, layer);
                 move_things({number, centre.x + 16, centre.y + 18, 6, 8, -51, 0}, layer);
-            } else move_things({number, centre.x - 72, centre.y - 7, 68, 8, 33, 26}, layer);
+            } else {
+                move_things({number, centre.x - 88, centre.y - 7, 8, 8, 51, 26}, layer);
+                move_things({number, centre.x - 72, centre.y - 7, 68, 8, 33, 26}, layer);
+            }
         } else if (centre.x >= 588 && centre.x <= 591 && picture_of(node).find("gacha_btns_gold_free_") != std::string::npos) {
             // Free is already printed on the art. Remove the leftover ticket count.
             if (confirm) move_things({number, 637, 335, 6, 10, 0, -3000}, layer);
@@ -1890,11 +1893,11 @@ static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projectio
     if (name == "GachaPayDetailScene") summon_price(22, false, true);
     if (name == "GachaDetailScene") summon_price(4, false, false);
     if (std::any_of(open.begin(), open.end(), [](auto& o) { return o.second == "GachaPayDetailScene"; })) {
-        // The rarity note scrolls on the navigation layer, even during preview movies.
+        // The two-line ticket balance ends at y=90. Keep the note below it, including during preview movies.
         auto [from, to] = children_of(layer_of(106));
         for (; from < to; from++)
             if (size_of(*from).width > 400 && class_name(*from) == "StringLabelList")
-                place(*from, 780 - size_of(*from).width / 2, 521);
+                place(*from, (kWidth - size_of(*from).width) / 2, 477);
     }
     if (name == "GachaConfirmScene" && open.size() >= 2) {
         auto& parent = open[open.size() - 2].second;

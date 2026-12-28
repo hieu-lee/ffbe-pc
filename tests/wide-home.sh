@@ -70,6 +70,7 @@ check ' Refresh in:$' "$daily" quests
 rookie=$(play 'tap 855 89' 'wait text "Rookie Quests" 10' 'sleep 0.6' screen)
 check '^b +1124 +552 +1236 +632 ' "$rookie" "third row details"
 page SpChallengeWebViewScene 'tap 1180 590' >/dev/null
+check 'GameSprite 0,49 1280x80 .*image/ui/common/common.png' "$(play tree)" "full-width quest divider"
 check 'Use a limit burst on a quest!' "$(play page)" "Rookie quest objective"
 page SpChallengeListScene back >/dev/null
 page HomeScene back >/dev/null

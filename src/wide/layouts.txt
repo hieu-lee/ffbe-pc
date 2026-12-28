@@ -1760,6 +1760,8 @@ common_area             . . . x2
 common_scrl_clip        . . . x2
 
 {GachaPayDetailScene}
+fill    17 -9 0 40 1280 80                           000618 165
+fade    17 -9 0 120 1280 64                          000618 165 0
 fade    17 -9 0 400 1280 130                         000618 0 205
 fill    17 -9 0 530 1280 106                         000618 205
 13      320 -146
@@ -1796,6 +1798,8 @@ gacha_pay_field_arrow_l 24 300
 gacha_pay_field_arrow_r 1220 300
 gacha_pay_return_btn    24 420
 gacha_pay_next_btn      1188 420
+gacha_droprate_info_offset* 993 90
+gacha_droprate_info_label 1002 104
 gachapay_droprate_info_ticket_offset  1020 100
 gachapay_droprate_info_ticket_offset_on 1020 100
 gachapay_droprate_info_ticket_label 1025 114
@@ -2078,6 +2082,7 @@ cardlist_*              -
 
 [web/layout_webView*]
 webview_area            160 150 960 456
+webview_header_bg       0 . 1280
 info_bg                 -
 webview_icon_btn        1168 50
 

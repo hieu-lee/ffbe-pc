@@ -38,7 +38,7 @@ settings. A proxy that opens the encryption needs its certificate among the trus
 lists have two or more columns, a unit stands beside its skills, the maps fill the screen, and battles have the field in full width with the six
 units below it. It is the same game with the same saves; the switch back is in the same place. `--wide` and `--upright` do the same for one
 start. The painted scenes of the original are upright. What is to be seen at their sides was painted for this program with an image model, from
-the originals. Keep the upright picture for a phone and for ffbe-cli.
+the originals. Keep the upright picture for a phone. The latest ffbe-cli works with both the upright and wide pictures.
 
 ## Linux
 
