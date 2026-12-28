@@ -95,7 +95,7 @@ repository nor the release holds the APK or its data. Both are downloaded from t
 | `src/web.cpp` | web pages of the game in Microsoft Edge WebView2, outside links, bug report |
 | `src/host.cpp`, `packs.cpp`, `settings.cpp`, `main.cpp` | paths, crash log, download of the data, settings, window and frame loop |
 | `src/update.cpp` | finds, loads, tries and installs new versions |
-| `src/wide.cpp`, `src/wide/` | the wide picture: `layouts.txt` moves what the tables of the game place (its language is described in `wide.cpp`), `wings_*.webp` are the sides of painted scenes |
+| `src/wide.cpp`, `src/wide/` | the wide picture: `layouts.txt` moves what the tables of the game place (its language is described in `wide.cpp`), `wings_*.webp` are the sides of painted scenes, `map_*.webp` the maps of Dark Visions and World of Visions as landscapes, and the hall of Clash of Wills |
 | `src/phone.cpp` | finds out whether a phone shows the game, and on which screen |
 | `src/control.cpp`, `selftest.cpp`, `profile.cpp`, `leaks.cpp` | test tools |
 

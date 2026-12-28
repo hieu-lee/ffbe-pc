@@ -90,6 +90,7 @@ static void rotate(u64 node, float degrees) {
     call_slot(node, slot, degrees);
 }
 struct Size { float width, height; };
+struct Point { float x, y; };
 static Size size_of(u64 node) { return *(Size*)(node + 0x80); }
 
 // The cloth behind all pages is upright. It has no up and down, so it lies on its side here.
@@ -122,6 +123,23 @@ static u64 make_wider_frame(void* name, const float* middle) {
     return guest_call(make_frame, name, middle);
 }
 
+// The stars of a unit stand on the lower edge of its picture, and below them its level. In a larger picture only the level gets larger,
+// so it would lie on the stars.
+struct Picture { float x, y, width, height; };
+static Picture above_level(Picture p) {
+    if (p.height > 200) p.y -= 14;
+    return p;
+}
+static u64 make_stars, make_ex_stars;  // UnitUI::setThumUnitRarity(layer, order, picture, most, stars, kind), setThumNvExLv(unit, layer, order, picture, level, most, scale)
+static void make_stars_above_level(u64 ui, i32 layer, i32 order, const Picture* p, i32 most, i32 stars, i32 kind) {
+    Picture higher = above_level(*p);
+    guest_call(make_stars, ui, layer, order, &higher, most, stars, kind);
+}
+static void make_ex_stars_above_level(u64 ui, u64 unit, i32 layer, i32 order, const Picture* p, i32 level, i32 most, float size) {
+    Picture higher = above_level(*p);
+    guest_call(make_ex_stars, ui, unit, layer, order, &higher, level, most, size);
+}
+
 // An instruction in the official part of the library, which is the same in every version.
 static void patch(u64 address, u32 old, u32 now) {
     u32& at = *(u32*)(game.base + address);
@@ -141,7 +159,7 @@ struct Image {  // cocos2d::Image, see png.cpp
     i32 width, height;
 };
 static constexpr int kStrip = 80;
-static constexpr int kWingsFrom = 168;  // the row of the scene that the wings begin at; a battle shows none above it
+static constexpr int kWingsFrom = 168;  // the row of the scene that the wings begin at; a battle shows none above it, and those below them only under its panels
 
 // The part of a scene that is painted: some have black margins.
 static std::pair<int, int> painted(const Image& image, int step) {
@@ -247,6 +265,10 @@ static void read_wide_image(Cpu& c) {
 //
 // The rules of a table count one after the other, each on what the one before gave.
 //
+//     map 92002_2.png 92002_2 at  370 417  930 417          a map of an event that was painted anew, as map_92002_2.webp, and where its
+//                                                           places are now, in their order
+//     map dungeon_95701_1.png 95701 box  192 768 288 202    what is written on the original there is at the bottom of the new one, too
+//
 // Every page is spread over some of the 186 layers of the game, which can be moved:
 //
 //     {UnitTopScene}                    the class of the page, or several: {A|B|*C}
@@ -258,7 +280,7 @@ static void read_wide_image(Cpu& c) {
 //                                       before, 640 to the right; -180 for rows of up to 180; the areas for the list in the table must be as
 //                                       high as both columns together; what is above the rows goes to the middle
 //     move 19  1310 530 120 84  -354 88  things that the code puts there: what has its middle in 1310, 530, 120 x 84 moves by -354, 88
-//     fit 7 700 596                     what is wider than 700 becomes 596 wide: the code made it as wide as the screen
+//     fit 7 700 596 [720]               what is wider than 700 (and up to 720) becomes 596 wide: the code made it as wide as the screen
 //     shorten 7 440                     layer 7 scrolls less far by 440: what was below other things was moved beside them
 //     hide 1 600                        parts of the animations in layer 1 that are at least 600 wide are not to be seen
 //     base 3                            the numbers of layers are for a page that begins at layer 3; the same page may begin elsewhere
@@ -280,11 +302,12 @@ struct Table { std::string name; std::vector<Rule> rules; };
 struct LayerRule { int layer; float x, y; };
 struct Extra { std::string kind, name; int layer, order; bool together; float at[4], part[4]; u32 colour; int above, below; };
 struct Columns { int layer; float top, row, width = 640; bool uneven = false; };
-struct Fit { int layer; float wider, width; };
+struct Fit { int layer; float wider, width, most = 1e6f; };
 struct Cut { int layer; float right; };
 struct Hide { int layer; float wider; };
 struct Shorten { int layer; float by; };
 struct Move { int layer; float x, y, width, height, right, down; };
+struct EventMap { std::string name, painting; std::vector<Point> places; std::vector<Picture> boxes; };
 struct Page { std::string name; std::vector<LayerRule> layers; std::vector<Extra> extras; std::vector<Columns> columns; std::vector<Move> moves; std::vector<Fit> fits; std::vector<Shorten> shortens; std::vector<Hide> hides; std::vector<Cut> cuts; bool alone = false; int base = -1; };
 
 static bool like(const char* pattern, const char* text) {  // capitals or not: the game itself does not care
@@ -320,14 +343,36 @@ static std::vector<std::string> words_of(const std::string& line) {
 
 static std::vector<Table> tables;
 static std::vector<Page> pages;
+static std::vector<EventMap> event_maps;
+static const EventMap* event_map(const std::string& name) {
+    auto i = std::find_if(event_maps.begin(), event_maps.end(), [&](const EventMap& m) { return m.name == name; });
+    return i == event_maps.end() ? nullptr : &*i;
+}
+
 static u32 rules_read;  // how often
 
 static void read_rules(const std::string& text) {
     bool page = false;
-    tables.clear(), pages.clear(), rules_read++;
+    tables.clear(), pages.clear(), event_maps.clear(), rules_read++;
     for (const std::string& line : lines_of(text)) {
         std::vector<std::string> w = words_of(line);
         if (w.empty()) continue;
+        if (w[0] == "map" && w.size() > 2) {
+            EventMap map{w[1], w[2], {}, {}};
+            size_t i = 3;
+            auto numbers = [&](const char* what) {
+                std::vector<float> r;
+                if (i < w.size() && w[i] == what)
+                    for (i++; i < w.size() && isdigit((u8)w[i][0]); i++) r.push_back((float)atof(w[i].c_str()));
+                return r;
+            };
+            std::vector<float> at = numbers("at"), box = numbers("box");
+            if (i < w.size() || at.size() % 2 || box.size() % 4) die("layouts: %s", line.c_str());
+            for (size_t k = 0; k < at.size(); k += 2) map.places.push_back({at[k], at[k + 1]});
+            for (size_t k = 0; k < box.size(); k += 4) map.boxes.push_back({box[k], box[k + 1], box[k + 2], box[k + 3]});
+            event_maps.push_back(map);
+            continue;
+        }
         if (w[0][0] == '{') pages.push_back({w[0].substr(1, w[0].size() - 2), {}});
         if (w[0][0] == '{' || w[0][0] == '[') page = w[0][0] == '{';
         if (page) {
@@ -346,7 +391,7 @@ static void read_rules(const std::string& text) {
             if (w[0] == "cut") { pages.back().cuts.push_back({(int)number(1), number(2)}); continue; }
             if (w[0] == "hide") { pages.back().hides.push_back({(int)number(1), number(2)}); continue; }
             if (w[0] == "shorten") { pages.back().shortens.push_back({(int)number(1), number(2)}); continue; }
-            if (w[0] == "fit") { pages.back().fits.push_back({(int)number(1), number(2), number(3)}); continue; }
+            if (w[0] == "fit") { pages.back().fits.push_back({(int)number(1), number(2), number(3), w.size() > 4 ? number(4) : 1e6f}); continue; }
             if (w[0] == "move") {
                 pages.back().moves.push_back({(int)number(1), number(2), number(3), number(4), number(5), number(6), number(7)});
                 continue;
@@ -641,7 +686,6 @@ static void make_ours(u64 node) {
 
 static std::pair<u64*, u64*> children_of(u64 node) { return {*(u64**)(node + 0x178), *(u64**)(node + 0x180)}; }
 
-struct Point { float x, y; };
 static Point& position_of(u64 node) { return *(Point*)(node + 0x50); }
 static float scale_of(u64 node) { return *(float*)(node + 0x44); }
 static void place(u64 node, float x, float y) {
@@ -1097,7 +1141,7 @@ static void fit_things(const Fit& f, u64 node) {
     auto [from, to] = children_of(node);
     for (; from < to; from++) {
         float width = size_of(*from).width * scale_of(*from);
-        if (width > f.wider) scale(*from, scale_of(*from) * f.width / width, *(float*)(*from + 0x48));
+        if (width > f.wider && width <= f.most) scale(*from, scale_of(*from) * f.width / width, *(float*)(*from + 0x48));
         fit_things(f, *from);
     }
 }
@@ -1350,7 +1394,7 @@ static void centre_narrow_map(u64 scene, int number) {
         if (auto a = added.find((const void*)*from); a != added.end() && is_ours(*from)) { a->second.keep(); continue; }
         if (is_ours(*from) || size_of(*from).width >= kWidth) continue;
         std::string file = picture_of(*from);
-        if (file.ends_with(".jpg") && !file.starts_with("wide/")) tiles.push_back(*from);
+        if (file.ends_with(".jpg") && !file.starts_with("wide/") && !event_map(file.substr(file.rfind('/') + 1))) tiles.push_back(*from);
     }
     if (std::any_of(tiles.begin(), tiles.end(), [&](u64 tile) { return position_of(tile).x != position_of(tiles[0]).x; })) return;  // beside each other
     for (u64 tile : tiles) {
@@ -1361,9 +1405,9 @@ static void centre_narrow_map(u64 scene, int number) {
         for (float side : {-s.width, s.width}) {
             float part[] = {0, 0, s.width, s.height};
             u64 copy = guest_call(game_symbol("_ZN11LayoutUtils23createGameSpriteByImageEPN7cocos2d9Texture2DERKNS0_4RectEiffiRKNS0_4Vec2E"),
-                                  *(u64*)(tile + 0x368), part, number, -1, tile + 0x78, 0.0f, 0.0f);
+                                  *(u64*)(tile + 0x368), part, number, 1, tile + 0x78, 0.0f, 0.0f);
             const float at[] = {0, 0, s.height, (kWidth - s.width) / 2};
-            u64 dark = add_picture("wide/fade.png", number, -1, at, nullptr);  // lying on its side
+            u64 dark = add_picture("wide/fade.png", number, 1, at, nullptr);  // lying on its side
             if (!copy || !dark) continue;
             guest_call(game_symbol("_ZN7cocos2d6Sprite11setFlippedXEb"), copy, 1);
             place(copy, position_of(tile).x + side, position_of(tile).y);
@@ -1373,6 +1417,165 @@ static void centre_narrow_map(u64 scene, int number) {
             add_own(a, copy), add_own(a, dark);
         }
     }
+}
+
+// ---- the maps of Dark Visions and World of Visions
+//
+// Their places go up an upright map in a zigzag. Here they go from the left to the right, in the same order, and nothing scrolls. The tables
+// of the game keep them: a place that we changed has the original beside it, because the game may read its tables again.
+
+static constexpr float kBoxesEnd = 606;
+static Point place_of(const EventMap& map, int i, int n) {  // what stands there ends about 75 lower, and has its name below it
+    if (int all = (int)map.places.size(); all >= n) return map.places[(size_t)(n == 1 ? all - 1 : (i * (all - 1) * 2 + n - 2) / ((n - 1) * 2))];  // with fewer some are left out, never the last
+    if (!map.boxes.empty() && n < 4) {  // two beside the box, the last one behind it
+        if (i < 2 && n > 1) return {i ? 1080.0f : 200.0f, 470};
+        return {kWidth / 2, kBoxesEnd - map.boxes[0].height - 126};
+    }
+    if (n < 4) return {kWidth / 2 + ((float)i - (float)(n - 1) / 2) * (n == 2 ? 520 : 380), 430};
+    return {165 + 950 * (float)i / (float)(n - 1), (n - 1 - i) % 2 ? 480.0f : 300.0f};
+}
+
+static void show_painting(const EventMap& map) {  // over the upright one, below everything else on the map
+    static constexpr int kLayer = 1, kOrder = 1;
+    const float all[] = {0, 0, kWidth, kHeight};
+    add_picture("wide/map_" + map.painting + ".webp", kLayer, kOrder, all, nullptr);
+    float step = kWidth / (float)map.boxes.size();
+    for (size_t i = 0; i < map.boxes.size(); i++) {
+        const Picture& box = map.boxes[i];
+        const float at[] = {step * ((float)i + 0.5f) - box.width / 2, kBoxesEnd - box.height, box.width, box.height};
+        add_picture(map.name, kLayer, kOrder, at, &box.x);
+    }
+}
+
+static std::vector<u64> objects_of(u64 array) {  // cocos2d::__Array
+    if (!array) return {};
+    u64 list = *(u64*)(array + 0x30);
+    u64* first = *(u64**)(list + 16);
+    return {first, first + *(i64*)list};
+}
+
+static bool scroll_nowhere;  // the map that is made now has the size of the screen
+static u64 set_scroll_width, set_scroll_height;  // of ScrlLayer: (from, to)
+static void scroll_width_set(u64 layer, float from, float to) { guest_call(set_scroll_width, layer, scroll_nowhere ? 0 : from, scroll_nowhere ? 0 : to); }
+static void scroll_height_set(u64 layer, float from, float to) { guest_call(set_scroll_height, layer, scroll_nowhere ? 0 : from, scroll_nowhere ? 0 : to); }
+
+// Made for the places on the upright map: things that move over it, and points of ways.
+static u64 make_map_animation, make_map_way;  // ParadeUtil::createAnime(name, x, y, layer, order), AreaMapManager::setRoute(layer, order, way, world, land)
+static u64 map_animation_made(u64 name, i32 x, i32 y, i32 layer, i32 order) { return scroll_nowhere ? 0 : guest_call(make_map_animation, name, x, y, layer, order); }
+static u64 map_way_made(u64 maps, i32 layer, i32 order, i32 way, i32 world, i32 land) { return scroll_nowhere ? 0 : guest_call(make_map_way, maps, layer, order, way, world, land); }
+
+static u64 make_area_map;  // AreaMapManager::setLayoutAreaMap(scene)
+static void make_wide_area_map(u64 maps, u64 scene) {
+    static const u64 list = guest_call(game_symbol("_ZN11AreaMstList6sharedEv")), dungeons = guest_call(game_symbol("_ZN14DungeonMstList6sharedEv"));
+    i32 id = *(i32*)(maps + 0x9c);
+    u64 area = guest_call(game_symbol("_ZN11AreaMstList17getObjectByAreaIdEi"), list, id);
+    const EventMap* map = area ? event_map(string_at((void*)guest_call(game_symbol("_ZN7AreaMst6getImgEb"), area, 0))) : nullptr;
+    if (map) {
+        static std::unordered_map<i32, std::pair<Point, Point>> changed;  // by the number of the dungeon: what it was, and what it is now
+        std::vector<std::pair<Point*, Point*>> places;
+        for (u64 dungeon : objects_of(guest_call(game_symbol("_ZN14DungeonMstList24getDungeonListWithAreaIdEi"), dungeons, id))) {
+            auto& at = *(Point*)(dungeon + 0x38);
+            auto& [was, is] = changed[*(i32*)(dungeon + 0x24)];
+            if (at.x != is.x || at.y != is.y) was = is = at;
+            if (was.x != 150 || was.y != 720) places.push_back({&at, &is});  // there is the one that holds the story; it is not on the map
+        }
+        for (size_t i = 0; i < places.size(); i++) *places[i].first = *places[i].second = place_of(*map, (int)i, (int)places.size());
+    }
+    scroll_nowhere = map;
+    guest_call(make_area_map, maps, scene);
+    scroll_nowhere = false;
+    if (map) show_painting(*map);
+}
+
+// A monster has its middle at its place, and its name below that by half of its width. The upright maps leave each as much room as it needs.
+// Here all names are equally far below their places, and the monsters stand on them.
+static constexpr float kBelow = 109;
+static bool painted_quests;  // the map of quests has a painting
+static bool on_name;         // a monster of it is made now
+static float lower;          // by how much the last monster was moved
+static u64 size_asked;       // EdgeAnime::getSize(), which gives its result at x8
+static void monster_size(Cpu& c) {
+    u64 from = c.r[30] - game.base;
+    if (painted_quests && (from == 0x23af5b8 || from == 0x23af5c8)) *(Size*)c.r[8] = {2 * kBelow, 2 * kBelow};  // for the name: ParadeDungeonMapManager::drawMission
+    else guest_call(size_asked, c.r[0]);
+}
+
+static u64 make_monster;  // ParadeUtil::createMonsterIcon(quest, layer, order, tag, x, y, where)
+static u64 make_monster_on_name(u64 quest, i32 number, i32 order, i32 tag, i32 x, i32 y, u64 where) {
+    u64 monster = guest_call(make_monster, quest, number, order, tag, x, y, where);
+    if (!on_name || !monster) return monster;
+    Size size;
+    cpu().r[8] = (u64)&size;
+    guest_call(size_asked, monster);
+    lower = kBelow - size.width / 2;
+    ((Point*)(monster + 0x2f8))->y += lower;
+    auto [from, to] = children_of(layer_of(number));
+    if (from != to) place(to[-1], position_of(to[-1]).x, position_of(to[-1]).y - lower);  // where it can be touched
+    return monster;
+}
+
+static u64 make_quest_monster;  // ParadeDungeonMapManager::setMonsterIcon(quest, layer, tag, x, y): also what moves around it
+static u64 make_wide_quest_monster(u64 maps, u64 quest, i32 number, i32 tag, i32 x, i32 y) {
+    on_name = painted_quests, lower = 0;
+    size_t before = objects_of(*(u64*)(maps + 0xd8)).size();
+    u64 monster = guest_call(make_quest_monster, maps, quest, number, tag, x, y);
+    std::vector<u64> around = objects_of(*(u64*)(maps + 0xd8));
+    for (size_t i = before; i < around.size(); i++) place(around[i], position_of(around[i]).x, position_of(around[i]).y - lower);
+    on_name = false;
+    return monster;
+}
+
+static std::vector<std::string> split(const std::string& text, char at) {
+    std::vector<std::string> r(1);
+    for (char c : text)
+        if (c == at) r.emplace_back();
+        else r.back() += c;
+    return r;
+}
+
+// A quest has a text for this: what stands there, its place, where the way to it begins and ends, and an effect.
+static u64 make_quest_map;  // ParadeDungeonMapManager::setLayoutAreaMap(scene)
+static void make_wide_quest_map(u64 maps, u64 scene) {
+    static const u64 dungeons = guest_call(game_symbol("_ZN14DungeonMstList6sharedEv")), list = guest_call(game_symbol("_ZN14MissionMstList6sharedEv"));
+    i32 id = *(i32*)(maps + 0x80);
+    u64 dungeon = guest_call(game_symbol("_ZN20SeekableMstCacheListIi10DungeonMstE12objectForKeyERKi"), dungeons, &id);
+    const EventMap* map = dungeon ? event_map(string_at((void*)(dungeon + 0xa8))) : nullptr;
+    if (map) {
+        static std::unordered_map<i32, std::pair<std::string, std::string>> changed;
+        std::vector<u64> quests = objects_of(guest_call(game_symbol("_ZN14MissionMstList27getMissionListWithDungeonIdEi"), list, id));
+        for (size_t i = 0; i < quests.size(); i++) {
+            auto* text = (String*)(quests[i] + 0x100);
+            auto& [was, is] = changed[*(i32*)(quests[i] + 0x24)];
+            if (text->view() != is) was = text->view();
+            std::vector<std::string> parts = split(was, ',');
+            if (parts.size() < 4) continue;
+            auto at = [&](size_t k) { Point p = place_of(*map, (int)k, (int)quests.size()); return std::to_string((int)p.x) + ":" + std::to_string((int)p.y - 29); };  // the names hang lower here
+            bool way = parts[2] != parts[3] && i > 0;
+            parts[1] = at(i), parts[2] = at(way ? i - 1 : i), parts[3] = at(i);
+            is.clear();
+            for (const std::string& part : parts) is += (is.empty() ? "" : ",") + part;
+            text->replace(is);
+        }
+    }
+    scroll_nowhere = painted_quests = map;
+    guest_call(make_quest_map, maps, scene);
+    scroll_nowhere = false;
+    if (map) show_painting(*map);
+}
+
+// The own result in Clash of Wills counts as long only with the challenges below it. On an upright page the rest fits.
+static u64 set_ranking_length;  // TfaRankingScene::setLayoutClip(where it ends, whether it is the own result)
+static void ranking_length_set(u64 scene, i32 end, bool own) { guest_call(set_ranking_length, scene, own ? std::max(end, 900) : end, own); }
+
+// Monsters that stand at the front of an upright field have their feet under the gauge here. They come nearer to the others, in the same order.
+static u64 set_y, set_default_y;  // BattleUnit::setY(y), setDefaultY(y)
+static void default_y_set(u64 unit, float y) {
+    static constexpr float kFront = 290;
+    if (cpu().r[30] - game.base == 0x1ae2ac4 && y > kFront) {  // MonsterParty::entryMonster
+        y = kFront + (y - kFront) * 0.4f;
+        guest_call(set_y, unit, y);
+    }
+    guest_call(set_default_y, unit, y);
 }
 
 static void arrange_layers(u64 scene, const std::string& name) {
@@ -1435,10 +1638,12 @@ static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projectio
     u64 ribbon = layer_of(101);
     *(float*)(ribbon + 0x4ac) = position_of(ribbon).x < -400 ? 1 : kWidth;
     if (name == "HomeScene") arrange_home(scene);
-    if (name == "AreaScene") centre_narrow_map(scene, 1);
+    if (name == "AreaScene" || name == "ParadeAreaScene") centre_narrow_map(scene, 1);
     if (name == "WorldScene") centre_narrow_map(scene, 2);
-    if (name.ends_with("BattleScene") || name.starts_with("sgExpd") || name.starts_with("Clsm") || name == "GachaPayDetailScene" || show_scene) widen_scene_animations();
-    if (name.ends_with("BattleScene")) {
+    // also below a window that is open over it
+    bool battle = std::any_of(open.begin(), open.end(), [](auto& o) { return o.second.ends_with("BattleScene") && o.second != "ParadeResultBattleScene"; });
+    if (battle || name.starts_with("sgExpd") || name.starts_with("Clsm") || name == "GachaPayDetailScene" || show_scene) widen_scene_animations();
+    if (battle) {
         for (int layer = 2; layer < 14; layer++)
             if (u64 l = layer_of(layer)) widen_flashes(l, 1, 0);
     }
@@ -1456,7 +1661,7 @@ void wide_show_scene(int id) {
     }
     guest_call(game_symbol("_ZN8CriUtils12groupBindCpkEPKcb"), "battlebg", 0);
     show_scene = true;
-    guest_call(game_symbol("_ZN12BattleBgUtil11setBattleBgEiiffi"), id, kLayer, 0, 0.0f, -168.0f);
+    guest_call(game_symbol("_ZN12BattleBgUtil11setBattleBgEiiffi"), id, kLayer, 0, 0.0f, -291.0f);
 }
 
 void reload_wide_layouts() {
@@ -1499,6 +1704,30 @@ void use_wide_screen() {
     redirect(draw_scene, bind("Scene::render", draw_wide_scene, Runs::outside));
     scroll_layer = game_symbol("_ZN9ScrlLayer9scrlLayerEN7cocos2d4Vec2E");
     redirect(scroll_layer, bind("scrlLayer", scroll_columns, Runs::outside));
+    set_ranking_length = game_symbol("_ZN15TfaRankingScene13setLayoutClipEib");
+    redirect(set_ranking_length, bind("setLayoutClip", ranking_length_set, Runs::outside));
+    set_scroll_width = game_symbol("_ZN9ScrlLayer14setScrollWidthEff");
+    redirect(set_scroll_width, bind("setScrollWidth", scroll_width_set, Runs::outside));
+    set_scroll_height = game_symbol("_ZN9ScrlLayer15setScrollHeightEff");
+    redirect(set_scroll_height, bind("setScrollHeight", scroll_height_set, Runs::outside));
+    make_stars = game_symbol("_ZN6UnitUI17setThumUnitRarityEiiRKN7cocos2d4RectEiii");
+    redirect(make_stars, bind("setThumUnitRarity", make_stars_above_level, Runs::outside));
+    make_ex_stars = game_symbol("_ZN6UnitUI13setThumNvExLvEP12UnitInfoBaseiiRKN7cocos2d4RectEiif");
+    redirect(make_ex_stars, bind("setThumNvExLv", make_ex_stars_above_level, Runs::outside));
+    make_map_animation = game_symbol("_ZN10ParadeUtil11createAnimeENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiiii");
+    redirect(make_map_animation, bind("createAnime", map_animation_made, Runs::outside));
+    make_map_way = game_symbol("_ZN14AreaMapManager8setRouteEiiiii");
+    redirect(make_map_way, bind("setRoute", map_way_made, Runs::outside));
+    make_area_map = game_symbol("_ZN14AreaMapManager16setLayoutAreaMapEP9GameScene");
+    redirect(make_area_map, bind("setLayoutAreaMap", make_wide_area_map, Runs::outside));
+    size_asked = game_symbol("_ZN9EdgeAnime7getSizeEv");
+    redirect(size_asked, bind_raw("getSize", monster_size, Runs::outside));
+    make_monster = game_symbol("_ZN10ParadeUtil17createMonsterIconEP10MissionMstiiiiiRNS_8POS_DATAE");
+    redirect(make_monster, bind("createMonsterIcon", make_monster_on_name, Runs::outside));
+    make_quest_monster = game_symbol("_ZN23ParadeDungeonMapManager14setMonsterIconEP10MissionMstiiii");
+    redirect(make_quest_monster, bind("setMonsterIcon", make_wide_quest_monster, Runs::outside));
+    make_quest_map = game_symbol("_ZN23ParadeDungeonMapManager16setLayoutAreaMapEP9GameScene");
+    redirect(make_quest_map, bind("setLayoutAreaMap of quests", make_wide_quest_map, Runs::outside));
     list_faint = game_symbol("_ZN9GameLayer22setTransParentNodeListEi");
     redirect(list_faint, bind("setTransParentNodeList", list_faint_things, Runs::outside));
     make_frame = game_symbol("_ZN16GameScale9Sprite25createWithSpriteFrameNameERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEERKN7cocos2d4RectE");
@@ -1506,9 +1735,27 @@ void use_wide_screen() {
     // The tables of battles place monsters for the upright field, which is as wide as half of this one and higher.
     patch(0x1ae2a70, 0x2a0003f3, 0x1101b813);  // MonsterParty::entryMonster: 110 to the right
     patch(0x1ae2a84, 0x2a0003f4, 0x51019014);  // 100 up
+    set_y = game_symbol("_ZN10BattleUnit4setYEf"), set_default_y = game_symbol("_ZN10BattleUnit11setDefaultYEf");
+    redirect(set_default_y, bind("setDefaultY", default_y_set, Runs::outside));
+    // The fighters stand higher than on an upright field. The scene goes up as far, so that they stand on its ground (MissionBattleManager::setBackGround).
+    patch(0x1af87e8, 0x51054018, 0x51072c18);  // 459 above the canvas instead of 336
     // A party of five: 125 points from one unit to the next, and pictures of the size of an upright page.
     patch(0x26d0a8c, 0x52a85f48, 0x52a86c88);  // UnitPartyScrlObj::addObject: 228
     patch(0x1feec70, 0xbd423002, 0x1e2eb002);  // PartyUnitUI::setLayout without a size: 1.3125
+    patch(0x23e2a28, 0x72a85a88, 0x72a86908);  // and one of six in Dark Visions, 106.25: 200.5 (ParadeUnitPartyScrlObj::addObject)
+    patch(0x23d29ec, 0x72a85a9a, 0x72a8691a);  // the lines to their espers (ParadePartyCommonScene::setLayoutUnitBg)
+    // The same in Clash of Wills, from 100 to 200, and pictures of 1.317 instead of 0.85.
+    patch(0x24aade4, 0x52a85908, 0x52a86908);  // TfaUnitPartyScrlObj::addObject
+    patch(0x24aae10, 0x72a7eb28, 0x72a7f508);
+    patch(0x2497ff8, 0x52a8591a, 0x52a8691a);  // TfaReadyForMissionScene::setLayoutUnitBg
+    patch(0x2492c2c, 0x52a8591a, 0x52a8691a);  // TfaReadyForMissionScene::updateBeastLines
+    patch(0x2497240, 0x72a78469, 0x72a77ea9);  // the boss below: 0.0075 instead of 0.01 (TfaReadyForMissionScene::setLayoutBossAnimation)
+    // The boss in the lower part of the page of Dark Visions has three quarters of its size: its scale is 3/100 instead of 1/100 of a number, in quarters.
+    patch(0x23c489c, 0x72aa3d6a, 0x72a7ae2a);  // ParadeReadyForMissionScene::drawBossAnimation
+    patch(0x23c48ac, 0x9365fd08, 0x9363fd08);
+    patch(0x23c48b8, 0x1e220100, 0x1e02f900);
+    // The menu of a unit without Brave Shift moves up what is below that. Here that is beside it, and stays.
+    for (u64 at : {0x23dcbd8, 0x23dfbfc, 0x26ab6ac, 0x26ac640}) patch(at, 0x52b85b88, 0x52a00008);  // ParadeUnitMenuScene and UnitMenuScene: -110 in setLayout, setLayoutLeaderSkill
     patch(0x1a4ae94, 0x52800205, 0x52800265);  // the text on a medium button: 19 points instead of 16
     read_image = game_symbol("_ZN7cocos2d5Image17initWithImageDataEPKhlRKNSt6__ndk112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE");
     redirect(read_image, bind_raw("initWithImageData", read_wide_image, Runs::outside));

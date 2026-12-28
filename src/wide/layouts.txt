@@ -1,5 +1,131 @@
 # Where things are in a wide picture, 1280 x 720; see wide.cpp.
 
+# ---- maps of events that were painted anew (see wide.cpp)
+
+map map920_1.jpg map920_1 at  170 482  510 352  865 477  1085 272
+map map920_2.jpg map920_2 at  215 482  350 307  685 487  685 307  1090 487  1045 302
+map map920_3.jpg map920_3 at  175 292  260 482  475 287  610 477  780 287  1015 477  1090 287
+map map962_1.jpg map962_1 at  370 397  860 387
+map map980_1.jpg map980_1 at  225 482  320 282  600 477  690 282  960 477  1045 312
+map map2502_1.jpg map2502_1 at  175 347  310 472  470 344  590 477  765 317  990 482  1085 337
+map 92001_1.png 92001_1 at  195 287  420 482  620 287  900 477  1080 292
+map 92002_1.png 92002_1 at  195 282  425 487  640 277  905 487  1075 297
+map 92003_1.png 92003_1 at  195 287  385 472  640 287  900 472  1080 287
+map 92004_1.png 92004_1 at  215 482  465 292  795 482  1040 272
+map 92002_2.png 92002_2 at  370 417  930 417
+map 92003_2.png 92003_2 at  400 407  885 407
+map 92005_1.png 92005_1 at  390 452  870 452
+map 92005_2.png 92005_2
+map 92005_3.png 92005_3
+map 96301_1.png 96301_1 at  760 377
+map 93701_1.png 93701_1 at  640 442
+map 98001_1.png 98001_1 at  290 442  890 432
+map 98002_1.png 98002_1 at  400 427  890 427
+map 250201_1.png 250201_1
+map map937_1.jpg map980_1 at  225 482  320 282  600 477  690 282  960 477  1045 312
+map 92002_2_1.png 92002_2 at  370 417  930 417
+map 92003_2_1.png 92003_2 at  400 407  885 407
+map 98003_1.png 98002_1 at  400 427  890 427
+map 98004_1.png 98001_1 at  290 442  890 432
+map 98005_1.png 98001_1 at  290 442  890 432
+map 98006_1.png 93701_1 at  640 442
+map 250202_1.png 250201_1
+map 250203_1.png 250201_1
+map 250204_1.png 250201_1
+map 250205_1.png 250201_1
+map 250206_1.png 250201_1
+map 250207_1.png 250201_1
+map map94301_1.png 94301
+map map94302_1.png 94302
+map map94303_1.png 94303
+map map94304_1.png 94304
+map map94305_1.png 94305
+map map94306_1.png 94306
+map map94307_1.png 94307
+map map94308_1.png 94308 box  18 920 468 86
+map map94309_1.png 94309
+map dungeon_95101_1.png 95101 at  230 430  1010 430  640 286 box  14 802 264 194
+map dungeon_95102_1.png 95102 at  230 430  1010 430  640 286 box  14 802 264 194
+map dungeon_95103_1.png 95103 at  230 430  1010 430  640 286 box  14 802 264 194
+map dungeon_95104_1.png 95104 at  110 308  530 308  320 238  750 308  1150 308  950 238 box  14 1560 264 192  362 752 264 192
+map dungeon_95105_1.png 95105 at  230 430  1010 430  640 286 box  14 802 264 194
+map dungeon_95106_1.png 95105 at  230 430  1010 430  640 406 box  18 808 306 74
+map dungeon_95401_1.png 95401 box  188 768 426 206
+map dungeon_95402_1.png 95401 box  188 768 426 206
+map dungeon_95403_1.png 95401 box  188 768 426 206
+map dungeon_95404_1.png 95404 box  188 768 426 206
+map dungeon_95405_1.png 95404 box  188 768 440 140
+map dungeon_95406_1.png 95401 box  188 768 426 206
+map dungeon_95407_1.png 95407 box  188 768 440 140
+map dungeon_95701_1.png 95701 box  192 768 288 202
+map dungeon_95702_1.png 95702 box  192 768 288 202
+map dungeon_95703_1.png 95703 box  192 768 288 202
+map dungeon_95704_1.png 95704 box  192 768 288 202
+map dungeon_95705_1.png 95705 box  192 768 288 202
+map dungeon_95706_1.png 95706 box  192 768 284 132
+map dungeon_96101_1.png 96101 box  116 768 412 108
+map dungeon_96102_1.png 96102 box  116 768 436 134
+map dungeon_96103_1.png 96103 box  116 768 496 166
+map dungeon_96104_1.png 96103 box  116 768 378 174
+map dungeon_96105_1.png 96105 box  116 768 390 172
+map dungeon_96106_1.png 96106 box  116 768 390 172
+map dungeon_96107_1.png 96107 box  114 768 392 172
+map dungeon_96108_1.png 96108 box  116 770 312 102
+map dungeon_94701_1.png 94701 box  86 824 468 110
+map dungeon_94702_1.png 94702 box  86 824 468 110
+map dungeon_94703_1.png 94703 box  86 824 468 110
+map dungeon_94704_1.png 94704 box  86 824 468 110
+map dungeon_94705_1.png 94705 box  86 824 468 110
+map dungeon_94706_1.png 94706 at  140 340  500 340  320 260  960 318 box  86 582 468 162  86 1324 468 110
+map dungeon_94707_1.png 94707 box  86 797 468 104
+map dungeon_96501_1.png 96501 box  18 746 492 242
+map dungeon_96502_1.png 96502 box  18 746 492 242
+map dungeon_96503_1.png 96502 box  18 746 492 242
+map dungeon_96504_1.png 96504 box  18 746 492 242
+map dungeon_96505_1.png 96505 box  18 746 492 242
+map dungeon_96506_1.png 96506 box  18 746 492 242
+map dungeon_96507_1.png 96507 box  16 744 496 188
+map dungeon_97001_1.png 97001 box  18 744 502 204
+map dungeon_97002_1.png 97002 box  18 744 502 204
+map dungeon_97003_1.png 97003 box  18 744 502 204
+map dungeon_97004_1.png 97004 box  18 744 502 204
+map dungeon_97005_1.png 97004 box  18 744 502 204
+map dungeon_97006_1.png 97003 box  18 744 502 204
+map dungeon_97007_1.png 97007 box  18 744 502 204
+map dungeon_97301_1.png 97301 box  20 746 396 188
+map dungeon_97302_1.png 97301 box  20 746 396 188
+map dungeon_97303_1.png 97301 box  20 746 396 188
+map dungeon_97304_1.png 97301 box  20 746 396 188
+map dungeon_97305_1.png 97301 box  20 746 396 188
+map dungeon_97306_1.png 97301 box  20 746 396 188
+map dungeon_97307_1.png 97307 box  18 748 406 130
+map dungeon_97501_1.png 95701 box  20 746 476 204
+map dungeon_97502_1.png 95702 box  20 746 476 204
+map dungeon_97503_1.png 95703 box  20 746 476 204
+map dungeon_97504_1.png 95704 box  20 746 476 204
+map dungeon_97505_1.png 95705 box  20 746 476 204
+map dungeon_97506_1.png 95706 box  20 746 490 132
+map dungeon_97701_1.png 97701 box  20 748 476 202
+map dungeon_97702_1.png 97702 box  20 746 476 202
+map dungeon_97703_1.png 97701 box  18 748 478 202
+map dungeon_97704_1.png 97704 box  20 746 476 202
+map dungeon_97705_1.png 97705 box  20 748 476 202
+map dungeon_97706_1.png 97704 box  18 746 478 202
+map dungeon_97707_1.png 97707 box  18 746 494 132
+map dungeon_98101_1.png 95101 at  230 430  1010 430  640 322 box  18 804 262 158
+map dungeon_98102_1.png 95102 at  230 430  1010 430  640 322 box  18 804 262 158
+map dungeon_98103_1.png 95103 at  230 430  1010 430  640 322 box  18 804 262 158
+map dungeon_98104_1.png 95104 at  140 330  480 330  800 330  1130 330 box  18 1562 256 158  364 752 262 158
+map dungeon_98105_1.png 95105 at  230 430  1010 430  640 322 box  18 804 262 158
+map dungeon_98106_1.png 98106 at  230 430  1010 430  640 384 box  16 804 280 96
+map dungeon_98601_1.png 98601 box  20 746 472 204
+map dungeon_98602_1.png 98601 box  20 746 472 204
+map dungeon_98603_1.png 98603 box  20 746 502 204
+map dungeon_98604_1.png 98604 box  20 746 472 204
+map dungeon_98605_1.png 98605 box  20 746 472 204
+map dungeon_98606_1.png 98606 box  20 746 472 204
+map dungeon_98607_1.png 98607 box  20 746 472 132
+
 # ---- every page: the player's line above, the ribbon with Back below it, the way to other pages at the bottom
 
 {*}
@@ -265,14 +391,97 @@ btn_unit_gillshop_back  1080 470 176 140
 btn_unit_gillshop_front 1103 480 130 86
 btn_unit_gillshop_text  1086 569 164 24 20
 
+{ParadeReadyForMissionScene|ParadePartyEditScene}
+base 1
+move    20 1070 460 160 140  -192 -424
+move    20 1228 485 40 40  0 -11
+move    16 300 200 360 200  0 -3000
+picture 4 -1 wide/map_92005_3.webp 0 0 1280 510      0 120 1280 510
+fill    4 -1 0 0 1280 510                            060420 105
+fade    4 -1 0 0 1280 160                            04041A 225 0
+fade    4 -1 0 350 1280 126                          04041A 0 235
+fill    4 -1 0 476 1280 34                           04041A 240
+fill    4 -1 0 476 1280 1                            D9B66A 190
+fill    4 -1 0 509 1280 1                            D9B66A 190
+
+{ParadeReadyForMissionScene}
+base 1
+move    4 638 358 4 4  0 -3000
+
+[parade/layout_parade_party_edit@]
+parade_party_edit_unit_offset 0 150
+parade_party_edit_item_offset 0 492
+
+[parade/layout_parade_party_edit_item_common]
+item_bg                 -
+line_*                  -
+shadow_*                -
+item_frame1           13 28
+item_frame2           139 28
+item_frame3           265 28
+item_frame4           391 28
+item_frame5           517 28
+item_frame6           643 28
+item_frame7           769 28
+item_frame8           895 28
+item_frame9           1021 28
+item_frame10          1147 28
+btn_reset               478 160
+btn_all                 650 160
+
 [parade/layout_parade_party_common]
-parade_party_element_arrow_left 524 -67
-parade_party_element_arrow_right 754 -67
-parade_party_unit_bg*   . -3000 1280
+parade_party_unit_bg_*  . -3000 1280
+parade_party_unit_bg    0 0 1280 300
+parade_party_unit_scroll_area_smn . . 1280
+parade_party_unit_stand 43 -20
+parade_party_unit_smn_line -
+parade_party_beast_icon 104 216
+parade_party_beast_frame 104 216
+parade_party_beast_star 144 287
+parade_party_beast_lv_label 112 297
+parade_party_beast_lv   154 301
+parade_party_arrow_l    10 100
+parade_party_arrow_r    1246 100
 party_name_btn          530 -75
+parade_party_name_label 546 -71
+parade_party_pos_mark_* 634 -37
+parade_party_element_arrow_left 562 -39
+parade_party_element_arrow_right 712 -39
+parade_party_element_power_up 1036 334 200
+parade_party_element_power_up_num 936 334
 party_leader_skill_bg   -
-party_leader_skill_icon 60 274 36 24
-party_leader_skill_text 110 276 1130 . 20
+party_leader_skill_icon 60 332 36 24
+party_leader_skill_text 110 334 800 . 20
+party_status_total_bg   790 -74
+party_status_total_number 852 -65
+
+[parade/layout_parade_mission_start@]
+mission_start_unit_offset 0 150
+mission_start_friend_offset 40 526
+mission_start_btn_offset 772 604
+mission_start_stamina_info_offset 832 520
+mission_start_option_btn 1018 74
+mission_start_option_btn_sub_header 1018 74
+mission_start_cond_btn  1163 54
+mission_start_party_slot_load_btn 973 54
+mission_start_party_slot_save_btn 1068 54
+
+[parade/layout_parade_mission_start_btn]
+parade_mission_start_btn_item_off 296 -86
+parade_mission_start_btn_item_on 296 -86
+parade_mission_start_btn_item_label 309 -73
+
+[parade/layout_parade_mission_start_info]
+parade_mission_start_*_bg . . . 184
+parade_mission_start_*_title_bg . . . 48
+parade_mission_start_boss_img 128 -14
+parade_mission_start_boss_weak_area . 116
+parade_mission_boss_weak_label . 142
+parade_mission_start_boss_detail 16 84
+parade_mission_start_item_* +30
+parade_mission_start_scroll_* +30
+parade_mission_start_scroll_area . . . 158
+parade_mission_start_scroll_bar . . . 154
 
 [mission/layout_mission_start_party]
 mission_start_unit_bg_*  . -3000 1280
@@ -410,7 +619,7 @@ gate_tab_enemy          730
 gate_tab_ordeal         910
 
 {GateDungeonScene}
-columns 2 -8 250
+columns 2 -8 -250
 
 [gate/layout_gateDungeon@]
 bottom_line             -
@@ -502,6 +711,21 @@ piece   2 13 common_line_gd.png 0 457 1280 2
 fill    2 13 416 491 1 190                            9CD3FF 90
 fill    2 13 917 491 1 190                            9CD3FF 90
 
+[map/layout_questCapture]
+capture_bg              0 -3 1280 560
+capture_bg_top          . . 1280
+capture_bg_bottom       0 546 1280
+capture_monster_area    450 22
+capture_arrow_l         382 174
+capture_arrow_r         852 174
+capture_boss_info_bg    0 362 1280 200
+capture_boss_info_text  339 410
+capture_boss_name_text  339 368
+capture_area_line       0 5 1280
+capture_area_name_text  339 -9
+capture_mog             188 400
+capture_boss_icon       346 74
+
 [map/layout_questSelect@]
 cliparea                0 144 1280 1116
 scrlarea                0 148 1280 1112
@@ -511,17 +735,21 @@ use_item_confirm_offset 320 140
 home_icon               1168 54
 item_count_offset       440 90
 
-# ---- Battle: the field in full width, the six panels in two rows below it
+# ---- Battle: the field in full width; below it, in the order of the phone, the gauges of the monster and the esper, and the six
+# panels in two rows, with the buttons beside them
 
-{*BattleScene}
-fade    3 -9 0 440 1280 130                          000517 0 225
-fill    3 -9 0 570 1280 150                          000517 225
+{AllianceBattleScene|ColosseumBattleScene|DmgRankBattleScene|EncountBattleScene|EquipGrowBattleScene|MissionBattleScene|ParadeBattleScene|RbBattleScene|RmBattleScene|SurvivalBattleScene|TowerBattleScene|WaveBattleScene}
+fade    3 -9 0 400 1280 92                           000517 0 245
+fill    3 -9 0 492 1280 228                          000517 245
 
-move    19 1085 524 116 80  -20 0
-move    19 1203 524 116 80  -40 0
-move    22 1321 524 116 80  -354 86
-move    19 1114 611 166 86  -9 2
+fit     19 117 104 120
+fit     22 117 104 120
+move    19 1078 507 116 80  -16 0
+move    19 1196 507 116 80  -32 0
+move    22 1321 507 116 80  -354 114
+move    19 1114 611 166 100  -6 0
 fill    +17 -9 0 0 1280 720                          000517 130
+fill    +17 -9 0 380 664 340                         000517 235
 move    3 490 24 142 38  610 0
 move    4 490 24 142 38  610 0
 
@@ -535,57 +763,57 @@ enemy_area              0 -18 640 440
 party_panel             -2000 0
 Image_18                -2000 0
 battle_com_bg           -2000 0
-cmd_baloon              10 349
-cmd_mini                7 348
-unit_thum               45 357
-unit_name               102 363
-unit_limit_gage         216 360
-status_left             140 338
-status_center           170 338
-status_right            200 338
-unit_hp_gage            26 398
-unit_barrier_gage       19 398
-unit_hp_now             67 395
-unit_hp_slash           138 395
-unit_hp_max             148 401
-unit_mp_gage            220 398
-unit_mp_now             261 395
-unit_panel1             12 352 316 84
-unit_panel2             332 352 316 84
-unit_panel3             652 352 316 84
-unit_panel4             12 438 316 84
-unit_panel5             332 438 316 84
-unit_panel6             652 438 316 84
-auto_btn                963 356
-memory_btn              1113 356
-reset_btn               963 442
-menu_btn                1113 442
-monster_name_base       0 -177
-monster_hp_gage         3 -123
-monster_name            49 -152
-monster_name_base_break 0 -177
-monster_hp_gage_break   3 -123
-monster_name_break      49 -152
-monster_break_gage_back 7 -79
-monster_break_gage      3 -83
-monster_break           49 -107
-monster_name_base_raid  +0 +-601
-monster_name_raid       +0 +-601
-monster_hp_base_raid    +0 +-601
-monster_hp_bar_raid     +0 +-601
-monster_hp_gauge_raid   +0 +-601
-monster_raid_lv_label   +0 +-601
-monster_raid_lv_param   +0 +-601
-summon_gage_base        828 -160
+cmd_baloon              11 297
+cmd_mini                8 296
+unit_thum               20 348
+unit_name               75 351
+unit_limit_gage         217 363
+status_left             220 327
+status_center           253 327
+status_right            286 327
+unit_hp_gage            31 394
+unit_barrier_gage       23 394
+unit_hp_now             72 391
+unit_hp_slash           143 391
+unit_hp_max             153 397
+unit_mp_gage            224 394
+unit_mp_now             265 391
+unit_panel1             12 321 316 112
+unit_panel2             332 321 316 112
+unit_panel3             652 321 316 112
+unit_panel4             12 435 316 112
+unit_panel5             332 435 316 112
+unit_panel6             652 435 316 112
+auto_btn                963 339
+memory_btn              1113 339
+reset_btn               963 453
+menu_btn                1113 449
+monster_name_base       +0 +-206
+monster_hp_gage         +0 +-206
+monster_name            +0 +-206
+monster_name_base_break +0 +-206
+monster_hp_gage_break   +0 +-206
+monster_name_break      +0 +-206
+monster_break_gage_back +0 +-206
+monster_break_gage      +0 +-206
+monster_break           +0 +-206
+monster_name_base_raid  +0 +-206
+monster_name_raid       +0 +-206
+monster_hp_base_raid    +0 +-206
+monster_hp_bar_raid     +0 +-206
+monster_hp_gauge_raid   +0 +-206
+monster_raid_lv_label   +0 +-206
+monster_raid_lv_param   +0 +-206
+summon_gage_base        1036 269
 summon_gage_bg          -2000 0
-enemy_buff_disp*        +-229 +-475
-enemy_debuff_disp*      +-229 +-475
-unit_dot1               797 26
-unit_dot2               696 125
-unit_dot3               806 237
-unit_dot4               1025 14
-unit_dot5               943 115
-unit_dot6               1070 231
+enemy_buff_disp*        +0 +-206
+enemy_debuff_disp*      +0 +-206
+unit_dot1               660 62
+unit_dot2               735 103
+unit_dot3               810 144
+unit_dot4               905 68
+unit_dot5               980 108
+unit_dot6               1055 147
 
 [battle/layout_battle_info]
 skill_name              320 6
@@ -648,11 +876,11 @@ battle_menu_top_dunge_bg 320 92
 battle_menu_top_battle* . +-38
 battle_menu_top_battle_bg 320 61
 unit_base_pos           168 216
-battle_menu_top_get_total . 566
-battle_menu_top_*_icon  . +-167
-battle_menu_top_*_num   . +-167
+battle_menu_top_get_total . 544
+battle_menu_top_*_icon  . +-189
+battle_menu_top_*_num   . +-189
 battle_menu_top_return  1090 566
-battle_menu_top_guide   330 648
+battle_menu_top_guide   330 645
 battle_menu_top_location_name -
 battle_menu_top_tab*    . 622
 
@@ -693,6 +921,29 @@ columns 6 -6 163
 {ResultChallengeScene}
 move    5 0 362 600 460  640 -180
 
+# The result of Dark Visions: one window, the chart with the total at its left, the points at its right
+
+{ParadeResultBattleScene}
+base 1
+move    101 330 180 10 10  120 -64
+move    4 527 120 220 90  600 -14
+
+{ParadeResultRankScene}
+move    101 330 180 10 10  0 -3000
+
+[result/layout_result_parade]
+mission_result_parade_bg 0 0 1000 440
+mission_result_parade_bg_top 0 -23 1000
+mission_result_parade_bg_bottom 0 351 1000
+mission_result_parade_radar_chart 250 180
+mission_result_parade_line -
+mission_result_parade_grade 130 305
+mission_result_parade_total_label 245 307
+mission_result_parade_total_value 255 347
+mission_result_parade_detail_bg 430 100 560 236
+mission_result_parade_quest_clear_* +380 +-272
+mission_result_parade_item_* +380 +-272
+
 [result/layout_result@]
 result_ticker_offset    320 4
 result_use_item_popup_offset 320 140
@@ -700,7 +951,7 @@ result_result_effect    320 60
 result_stage_clear_bonus_offset 320 260
 result_rank_up_offset   320 250
 result_summary_offset   0 118
-result_parade_offset    320 60
+result_parade_offset    140 160
 result_damage_rank_offset 320 140
 result_rematch_btn_offset 298 612
 result_next_btn_offset  533 612
@@ -811,6 +1062,48 @@ scrl_area               0 60 1280 640
 area_questreport        18 622
 area_questreport_badge  200 622
 bottom_icon_list_offset 320 596
+
+# ---- Dark Visions and World of Visions: the map over the whole screen, one bar with everything else at the bottom
+
+{ParadeAreaScene}
+base 2
+move    101 0 230 640 46  0 -96
+fade    +6 -4 0 596 1280 54                          020516 0 235
+fill    +6 -4 0 636 1280 84                          000517 235
+frame   +6 -3 footer_btn_bg.png 60 12 520 34         0 656 1280 64
+
+{ParadeDungeonScene}
+base 1
+move    101 0 230 640 46  0 -96
+fade    +4 -4 0 596 1280 54                          020516 0 235
+fill    +4 -4 0 636 1280 84                          000517 235
+frame   +4 -3 footer_btn_bg.png 60 12 520 34         0 656 1280 64
+
+[parade/layout_paradeArea@|gate/layout_paradeArea@]
+home_icon               1168 54
+world_icon              1060 54
+reward_icon             1168 164
+boxgacha_icon           1168 164
+parade_ranking_info     0 0
+
+[parade/layout_paradeArea_footer]
+parade_footer_bg        -
+parade_footer_ranking_point_plate 20 658
+parade_footer_ranking_point_value 106 675
+parade_footer_ranking_rank_plate 340 658
+parade_footer_ranking_rank_value 426 675
+parade_next_reward_point 101 622
+parade_next_reward_point_value 128 629
+parade_footer_1         1168 270
+parade_footer_2         680 624
+parade_footer_3         796 624
+parade_footer_4         912 624
+parade_footer_5         1028 624
+parade_footer_6         1144 624
+
+[parade/layout_paradeMission_achieve_info]
+*                       +320 +-236
+frame_base              0 . 1280
 
 # ---- Windows that are too tall for a wide picture
 
@@ -1324,15 +1617,24 @@ base 1
 fit 5  639 1280
 fill 7 -9 0 542 1280 80                              000517 235
 fill 7 -8 0 542 1280 2                               93CBFF 110
-move 5  636 80 8 48  0 -3000
-move 5  250 30 410 100  630 18
-move 101 270 45 60 45  680 22
+move 5  636 80 8 68  0 -3000
+move 5  250 30 410 100  630 -2
+move 101 270 45 60 65  680 2
+
+{PartyUnitSelectListScene}
+base 1
+fit 5  639 1280
+fill 6 -9 0 542 1280 80                              000517 235
+fill 6 -8 0 542 1280 2                               93CBFF 110
+move 5  636 80 8 68  0 -3000
+move 5  250 30 410 100  630 -2
+move 101 270 45 60 65  680 2
 
 [unit/layout_unitSellList@]
 info_area               0 542 1280
-unit_sell_scroll_area   0 126 1280 416
-unit_sell_clip_area     0 126 1280 416
-unit_sell_scroll_bar    1262 130 16 408
+unit_sell_scroll_area   0 146 1280 396
+unit_sell_clip_area     0 146 1280 396
+unit_sell_scroll_bar    1262 150 16 388
 unit_sell_*_area_enable_unit_box_tab 0 194 1280 348
 unit_sell_scroll_bar_enable_unit_box_tab 1262 198 16 340
 unit_sell_quantity      1088 508
@@ -1508,6 +1810,246 @@ cardlist_*              -
 webview_area            160 150 960 456
 info_bg                 -
 webview_icon_btn        1168 50
+
+# ---- Clash of Wills: the hall as the background, the banner and the quest in the middle, points and rewards below
+
+{TfaTopScene}
+base 1
+picture 1 1 wide/map_clash.webp 0 0 1280 720
+fade    1 1 0 330 1280 390                           000820 0 200
+fill    2 -1 0 528 1280 1                              6FA8FF 90
+fill    2 -1 0 529 1280 191                            000820 110
+fill    2 -1 372 470 536 50                          000000 190
+fill    2 -1 372 519 536 1                           D9B66A 220
+fill    2 -1 372 470 1 50                            D9B66A 220
+fill    2 -1 907 470 1 50                            D9B66A 220
+move    2 0 660 640 200  320 -350
+
+[tfa/layout_tfa_dungeon@]
+tfa_boss_info_offset    0 0
+tfa_reward_icon         1060 54
+tfa_home_icon           1168 54
+tfa_line                -
+tfa_ranking_point_plate 40 564
+tfa_ranking_point_title 68 575
+tfa_ranking_point_value 402 575
+tfa_ranking_rank_plate  40 624
+tfa_ranking_rank_title  68 635
+tfa_ranking_rank_value  402 635
+tfa_ranking_details_btn 505 566
+tfa_obtained_*          +638 +-351
+
+[tfa/layout_tfa_dungeon_boss_info]
+tfa_boss_bg             417 82 446 180
+tfa_frame_top           -
+tfa_frame_bottom        -
+tfa_orb_frame           460 467
+tfa_orb_offset          522 488
+tfa_orb_offset_x        550 487
+tfa_rest_time_bg        0 156
+tfa_rest_time_guide_label 44 172
+tfa_left_label          3 205
+tfa_time_left_label     60 202
+tfa_boss_info_bg        -1 232
+tfa_tier_level_label    37 259
+tfa_boss_name_label     37 291
+tfa_boss_help_icon      952 54
+
+{TfaManageDifficultyScene}
+base 1
+picture 1 1 wide/map_clash.webp 0 0 1280 720
+fill    1 1 0 0 1280 720                             020820 150
+
+[tfa/layout_score_bonus]
+md_score_bonus_frame_*  10 . 620
+md_score_bg             10 . 620
+
+[tfa/layout_manage_difficulty@]
+header_md_offset        632 50
+adjust_difficulty_offset 1 190
+md_score_bonus_offset   1 372
+md_expert_gambit_offset 640 180
+manage_party_*          533 612
+
+[tfa/layout_manage_difficulty_scroller@]
+manage_difficulty_scroller_offset 320 110
+
+{TfaReadyForMissionScene}
+base 2
+move    4 300 200 660 200  0 -3000
+picture 2 1 wide/map_clash.webp 0 0 1280 480         0 100 1280 480
+fill    2 1 0 0 1280 480                             020820 90
+fade    2 1 0 340 1280 140                           000820 0 235
+fill    2 1 0 480 1280 46                            000820 240
+fill    2 1 0 480 1280 1                             6FA8FF 130
+fill    2 1 0 526 1280 1                             6FA8FF 130
+
+[tfa/layout_tfaparty_start@]
+tfa_party_offset        0 150
+tfa_party_morale_bar_info_offset 0 482
+tfa_mission_info_offset 0 532
+tfa_party_stamina_info  1048 524
+tfa_party_depart_btn    1005 602
+tfa_party_depart_chargetime 1037 702
+tfa_party_depart_chargetime_label 1037 703
+tfa_party_orb_small     1056 683
+tfa_party_header_red    0 79
+tfa_party_header_label  145 98
+tfa_party_header_back_btn 16 65
+tfa_party_header_back_text 29 79
+tfa_party_batchselect_btn 893 54
+tfa_party_load_btn      978 54
+tfa_party_load_save_btn 1068 54
+tfa_party_htp_btn       1163 54
+
+[tfa/layout_tfa_party_info]
+tfa_party_start_unit_bg_* . -3000 1280
+tfa_party_start_unit_bg 0 0 1280 300
+tfa_party_start_unit_stand 43 -20
+tfa_party_start_unit_smn_line -
+tfa_party_start_beast_icon 100 216
+tfa_party_start_beast_frame 100 216
+tfa_party_start_beast_star 132 283
+tfa_party_start_beast_lv_label 108 297
+tfa_party_start_beast_lv 150 299
+tfa_party_name_btn      440 -75
+tfa_party_start_party_name 456 -71
+tfa_party_status_total_bg 676 -74
+tfa_party_status_total_number_label 738 -65
+
+[tfa/layout_tfa_party_morale_bar_info]
+tfa_party_morale_bar_info_* 200 2
+tfa_party_morale_*_small 435 -2
+tfa_party_morale_frame_small 408 -1
+party_morale_bar_buff_arrows_mob 414 5
+party_morale_bar_buff_arrows_player 829 5
+
+[tfa/layout_tfa_party_mission_info]
+tfa_boss_bg             20 10 . 170
+tfa_boss_plate_*        +16
+tfa_party_boss_weak_area 57 116
+tfa_party_boss_weak_label 77 142
+tfa_party_boss_strategy_btn 40 84
+tfa_party_boss_img      136 -8
+tfa_da_*                +33 +12
+tfa_difficulty_*        +33 +12
+tfa_best_projected_rewards_btn 545 37
+tfa_scoring*            +355 +-121
+
+[tfa/layout_tfa_ranking@]
+tfa_self_ranking_offset 320 208
+tfa_ranking_list_scroll_area 0 208 1280 520
+tfa_ranking_list_scroll_bar 1262 212 16 488
+tfa_ranking_home_btn    1168 54
+tfa_ranking_rewards_btn 1060 54
+tfa_ranking_tabs_offset 320 148
+tfa_ranking_user_info_offset 320 208
+tfa_ranking_info_nothing 640 420
+tfa_ranking_party_info_offset 320 232
+
+[tfa/layout_tfa_ranking_tabs]
+tfa_ranking_divider     -320 . 1280
+
+[tfa/layout_tfa_availablebonusreward@]
+tfa_available_*         +320 +-173
+tfa_content_divider     +320 +-173
+tfa_available_bonus_divider 0 . 1280
+tfa_available_bonus_bg_dark 320 158 640 544
+tfa_available_bonus_reward_scroll_region 320 158 640 544
+tfa_available_bonus_reward_scroll_bar 938 162 16 536
+
+[tfa/layout_tfa_obtained_reward_info]
+tfa_obtained_*          . +153
+tfa_obtained_reward_frame . 218 . 200
+
+{MoraleBarPopupScene}
+alone
+
+[tfa/layout_moralepageparty@]
+moralepage_header       0 65
+moralepage_header_back_btn 16 51
+moralepage_header_back_btn_text 24 73
+moralepage_header_label 145 82
+moraleparty_htp         1168 54
+morale_bar_offset       320 152
+morale_page_mission_offset 0 210
+morale_page_tabs_offset 320 362
+morale_page_abilities_offset 0 426 . 230
+morale_page_disclaimer_label 325 664
+
+[tfa/layout_moralepagebattle@]
+morale_bar_offset       320 50
+morale_page_mission_offset 0 110
+morale_page_tabs_offset 320 262
+morale_battle_abilities_offset 0 326 . 262
+morale_page_disclaimer_label 325 602
+moralepage_battle_help  24 602
+moralepage_battle_back  1128 596
+
+[tfa/layout_moralepage_tab]
+morale_page_divide_bar  -320 . 1280
+
+[tfa/layout_moralepagemission_space]
+tfa_mission_plate_*     +320
+tfa_mission_label       +320
+tfa_mission_frame_top   . . 1280
+tfa_mission_frame_btm   0 112 1280
+tfa_mission_bg          -10 36 1300 100
+mission_current_label   +320 54
+mission_current_passives_label +320 78
+mission_current_passives_type_label +320 102 . 40
+
+[tfa/layout_moralepageabilities]
+morale_abilities_header_line . . 1280
+mbaparty_scrollarea_offset 0 55 1280 175
+mbaparty_scrollbar_offset 1262 55 16 174
+monster_*               +220
+player_*                +400
+monster_abilities_label 294
+player_abilities_label  796
+morale_abilities_bg     . . 1280 234
+morale_page_abilities_monster_unavailable +220 140
+morale_page_abilities_player_unavailable +400 140
+
+[tfa/layout_moralepagetriggers]
+passive_title_dividing_line . . 1280
+passive_ability_line    320
+passive_condition_title_label 241
+morale_change_title_label 830
+passive_condition_label 224
+morale_change_percent_label 830
+moralebattletrigger_bg  . . 1280 234
+mbtparty_scrollarea_offset 0 55 1280 175
+mbtparty_scrollbar_offset 1262 55 16 174
+
+# ---- Points and ranking of Dark Visions, World of Visions and raids: tabs above, a page or a list below
+
+[mission/layout_raid_reward@]
+raid_reward_sub_btn2_*  1168 54
+raid_reward_sub_btn1_*  1060 54
+raid_reward_bg_offset   320 136
+raid_reward_*_area      160 232 960 470
+raid_reward_*_bar       1104 232 16 470
+raid_reward_reward_list_top_content 319 240
+raid_reward_reward_list_bg_offset 339 298
+raid_reward_info_rule_frame 320 232
+raid_reward_rule_frame_* +320 +-136
+
+[mission/layout_raid_reward_tab]
+raid_reward_tab_back    -320 . 1280
+
+[mission/layout_raid_ranking@]
+raid_ranking_sub_btn2_* 1168 54
+raid_ranking_sub_btn1_* 1060 54
+raid_ranking_info_bg_offset 320 -136
+raid_ranking_list_bg_offset 320 220
+raid_ranking_list_scroll_area 320 220 640 484
+raid_ranking_list_scroll_bar 960 220 16 484
+raid_ranking_info_nothing 450 420
+
+{ParadeRankingScene|GateMissionRaidRankingScene}
+base 1
+move    7 0 240 640 300  0 -3000
 
 # ---- Arena: the ranking on the left, the way into a fight on the right
 
@@ -1904,5 +2446,5 @@ move 111 560 -200 100 200  0 208
 
 # ---- Pages that need the whole height of an upright screen
 
-[alliance/layout_alliance_ready@|arena/layout_arenaRewardBoard@|beast/layout_beastMix@|menu/layout_dictionarydetail_*@|expedition/layout_expedition_result_reward@|expedition/layout_expedition_result_unit_exp@|explore/layout_explore_party_list@|explore/layout_explore_top@|gate/layout_paradeArea@|parade/layout_paradeArea@|parade/layout_paradeWinning@|grandmission/layout_grand_mission_challenge@|slot/layout_slot_event_top@|slot/layout_slot_result_reward@|tfa/layout_*@|town/layout_town_store_detial_item*@|uniqjob/layout_uniqjob_board@|unit/layout_unit_classup@|unit/layout_unit_classup_transform@|unit/layout_unit_sp_classup_transform@|unit/layout_unitNewGet@|unit/layout_beastNewGet@|unit/layout_unit_mix_result_status@|visioncard/layout_visioncardNewGet@|visioncard/layout_visionCardClassUp@|visioncard/layout_vision_card_mix_result_status@|equipgrow/layout_equip_grow_ability_get@|equipgrow/layout_equip_grow_take_away_ability_select@|equipgrow/layout_equip_grow_playing_info@|equipgrow/layout_equip_grow_top_playing@|colosseum/clsmVsCpu_select_*@|colosseum/clsmVsCpu_start@|mission/layout_mission_result_reward@|rmdungeonmenu/layout_rm_dungeon_menu@|rankingbattle/layout_rb_result@|rankingbattle/layout_rb_result_point@|colosseum/clsmVsCpu_result@]
+[alliance/layout_alliance_ready@|arena/layout_arenaRewardBoard@|beast/layout_beastMix@|menu/layout_dictionarydetail_*@|expedition/layout_expedition_result_reward@|expedition/layout_expedition_result_unit_exp@|explore/layout_explore_party_list@|explore/layout_explore_top@|parade/layout_paradeWinning@|grandmission/layout_grand_mission_challenge@|slot/layout_slot_event_top@|slot/layout_slot_result_reward@|town/layout_town_store_detial_item*@|uniqjob/layout_uniqjob_board@|unit/layout_unit_classup@|unit/layout_unit_classup_transform@|unit/layout_unit_sp_classup_transform@|unit/layout_unitNewGet@|unit/layout_beastNewGet@|unit/layout_unit_mix_result_status@|visioncard/layout_visioncardNewGet@|visioncard/layout_visionCardClassUp@|visioncard/layout_vision_card_mix_result_status@|equipgrow/layout_equip_grow_ability_get@|equipgrow/layout_equip_grow_take_away_ability_select@|equipgrow/layout_equip_grow_playing_info@|equipgrow/layout_equip_grow_top_playing@|colosseum/clsmVsCpu_select_*@|colosseum/clsmVsCpu_start@|mission/layout_mission_result_reward@|rmdungeonmenu/layout_rm_dungeon_menu@|rankingbattle/layout_rb_result@|rankingbattle/layout_rb_result_point@|colosseum/clsmVsCpu_result@]
 small

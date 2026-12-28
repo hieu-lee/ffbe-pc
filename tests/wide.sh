@@ -60,4 +60,15 @@ home
 # A window that is too tall for the screen is drawn smaller, and its button at the bottom is where the game sees none.
 expect "a tall window opens" "$(scene "$(page 'tap 112 540' 'sleep 4' 'tap 320 300' 'sleep 4' 'tap 160 300')")" CraftRecipeConfirmScene
 expect "its button at the bottom answers" "$(scene "$(page 'tap 515 640')")" CraftRecipeListEquipScene
+home
+# Dark Visions: the places of its maps stand on the painted ground, and a party of six fills the width.
+play 'tap 815 540' 'sleep 5' 'tap 1090 78' 'sleep 2' 'tap 1060 117' 'sleep 3' 'tap 636 145' 'sleep 3' > /dev/null  # the vortex, all events, Special
+play 'drag 640 660 640 200 0.5' 'sleep 1.2' 'drag 640 660 640 200 0.5' 'sleep 1.5' 'tap 320 560' 'sleep 4' > /dev/null
+expect "Dark Visions open" "$(scene "$(page 'tap 320 300')")" ParadeAreaScene
+expect "their map is painted for this screen" "$(play tree | grep -c 'wide/map_map920_1.webp')" 1
+expect "the first place answers" "$(scene "$(page 'tap 170 480')")" ParadeDungeonScene
+at=$(scene "$(page 'tap 420 470')")
+[ "$at" = ParadeMissionDetailScene ] && at=$(scene "$(page 'tap 640 672')")  # its points come first when it was won before
+expect "a quest answers" "$at" ParadeReadyForMissionScene
+expect "the last unit of the party answers" "$(scene "$(page 'tap 1140 260')" | grep -cE '^ParadeUnit(Menu|Change)Scene$')" 1
 play quit > /dev/null
