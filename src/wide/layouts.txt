@@ -1488,14 +1488,103 @@ bottomline              -
 scrl_area               . . . x2
 clip_area               . . . x2
 
+# ---- Equipment Enhancement
+
+{EquipGrowTopScene|EquipGrowPlayingInfoScene|EquipGrowDungeonSelectScene|EquipGrowTakeAwayAbilitySelectScene}
+picture 2 5 battlebg:battle_bg_9001_06.jpg 0 0 1280 720  0 205 1280 720
+fade    2 6 0 0 1280 225      000614 175 0
+fade    2 6 0 385 1280 335    060617 0 185
+
+{EquipGrowTopScene|EquipGrowPlayingInfoScene|EquipGrowDungeonSelectScene}
+# The banner or floor already gives the title. Keep the Back button on its own.
+move 101 210 94 4 4  0 -3000
+move 102 -640 -100 1920 900  0 -3000
+
+{EquipGrowTopScene}
+# Clear the solid backing so that the web banner stands in the hall.
+move 3 638 228 4 4  0 -3000
+
 [equipgrow/layout_equip_grow_top@]
-equip_grow_top_reward_button 1058 54
-equip_grow_top_news_button 1156 47
-equip_grow_top_webview_header 0 150 640
-equip_grow_top_webview_area 0 156 640 516
-equip_grow_top_webview_bottom 0 672 640
-equip_grow_top_select_equip_property_offset 640 230
-equip_grow_top_footer_offset 640 440
+equip_grow_top_reward_button 1046 54
+equip_grow_top_news_button 1150 49
+equip_grow_top_webview_header -
+equip_grow_top_webview_area 240 102 800 256
+equip_grow_top_webview_bottom -
+equip_grow_top_select_equip_property_offset 320 372
+equip_grow_top_footer_offset 320 568
+
+{EquipGrowEquipListScene}
+base 1
+move 101 310 100 60 45  631 -19
+columns 4 -4 108
+
+{EquipGrowSupportSelectScene}
+base 1
+columns 7 -2 -168
+
+{EquipGrowPlayingInfoScene}
+fade 2 7 0 300 1280 156  050a1c 0 200
+fade 2 7 0 456 1280 152  050a1c 200 0
+# Keep each status bonus beside its unit, clear of the sprite and stars.
+move 3 388 393 4 4  -125 -66
+move 3 513 393 4 4   -25 -66
+move 3 638 393 4 4    75 -66
+move 3 763 393 4 4   175 -66
+move 3 888 393 4 4   275 -66
+# Five stands 125 apart. Spread the whole stand, including its gauges, around the middle one.
+move 3 323 266 124 298  -200 0
+move 3 448 266 124 298  -100 0
+move 3 698 266 124 298   100 0
+move 3 823 266 124 298   200 0
+
+[equipgrow/layout_equip_grow_playing_info_party]
+equip_grow_playing_info_party_bg -
+equip_grow_playing_info_party_*_line -
+
+[equipgrow/layout_equip_grow_playing_info@]
+equip_grow_playing_info_grow_equip_confirm_button 1056 56
+equip_grow_playing_info_home_button 1165 56
+equip_grow_playing_info_party_offset 324 256
+equip_grow_playing_info_next_floor_offset 315 64
+equip_grow_playing_info_footer_offset 308 564
+equip_grow_playing_info_bonus_offset 320 134
+
+{EquipGrowAbilityGetScene}
+fade 2 10 0 0 1280 322  030b22 240 0
+fade 2 10 0 460 1280 260  030b22 0 215
+move 10 638 358 4 4  0 153
+move 10 48 110 4 128  294 0
+
+[equipgrow/layout_equip_grow_ability_get@]
+equip_grow_ability_get_equip_info_offset 0 20
+equip_grow_ability_get_select_area_offset 0 411
+equip_grow_ability_get_announce_offset 320 384
+equip_grow_ability_get_select_footer_offset 320 604
+equip_grow_ability_get_confirm_popup_offset 320 176
+
+[equipgrow/layout_equip_grow_ability_get_equip_info]
+equip_grow_ability_get_equip_info_bg -
+equip_grow_ability_get_equip_info_equip_property 810 14
+equip_grow_ability_get_equip_info_ability_list_*_area 320 83
+equip_grow_ability_get_equip_info_ability_list_scroll_bar 940 83
+equip_grow_ability_get_equip_info_ability_list_offset 400 83
+
+[equipgrow/layout_equip_grow_ability_get_select_area]
+equip_grow_ability_get_select_area_*_1 +-58
+equip_grow_ability_get_select_area_*_2 +478 +-331
+equip_grow_ability_get_select_area_*_3 +540 +-331
+equip_grow_ability_get_select_area_equip_icon 580 -130
+
+[equipgrow/layout_equip_grow_ability_get_announce]
+equip_grow_ability_get_announce_arrow_icon 120 -143
+
+[equipgrow/layout_equip_grow_take_away_ability_select@]
+equip_grow_take_away_ability_select_header_offset 0 0
+equip_grow_take_away_ability_select_announce_offset 320 112
+equip_grow_take_away_ability_select_ability_bg_area 0 308 1280 340
+equip_grow_take_away_ability_select_after_ability_offset 0 308
+equip_grow_take_away_ability_select_before_ability_offset 640 308
+equip_grow_take_away_ability_select_footer_offset -
 
 {GachaTopScene}
 move 101 1060 190 220 50  0 -14
@@ -1759,7 +1848,7 @@ unit_menu_leader_skill_dec 932 91 330
 
 # ---- Things to equip
 
-{ChangeEquipListScene|ChangeMateriaListScene|EquipGrowEquipListScene}
+{ChangeEquipListScene|ChangeMateriaListScene}
 base 23
 move 101 310 100 60 45  631 -19
 columns 26 -4 116
@@ -2446,5 +2535,5 @@ move 111 560 -200 100 200  0 208
 
 # ---- Pages that need the whole height of an upright screen
 
-[alliance/layout_alliance_ready@|arena/layout_arenaRewardBoard@|beast/layout_beastMix@|menu/layout_dictionarydetail_*@|expedition/layout_expedition_result_reward@|expedition/layout_expedition_result_unit_exp@|explore/layout_explore_party_list@|explore/layout_explore_top@|parade/layout_paradeWinning@|grandmission/layout_grand_mission_challenge@|slot/layout_slot_event_top@|slot/layout_slot_result_reward@|town/layout_town_store_detial_item*@|uniqjob/layout_uniqjob_board@|unit/layout_unit_classup@|unit/layout_unit_classup_transform@|unit/layout_unit_sp_classup_transform@|unit/layout_unitNewGet@|unit/layout_beastNewGet@|unit/layout_unit_mix_result_status@|visioncard/layout_visioncardNewGet@|visioncard/layout_visionCardClassUp@|visioncard/layout_vision_card_mix_result_status@|equipgrow/layout_equip_grow_ability_get@|equipgrow/layout_equip_grow_take_away_ability_select@|equipgrow/layout_equip_grow_playing_info@|equipgrow/layout_equip_grow_top_playing@|colosseum/clsmVsCpu_select_*@|colosseum/clsmVsCpu_start@|mission/layout_mission_result_reward@|rmdungeonmenu/layout_rm_dungeon_menu@|rankingbattle/layout_rb_result@|rankingbattle/layout_rb_result_point@|colosseum/clsmVsCpu_result@]
+[alliance/layout_alliance_ready@|arena/layout_arenaRewardBoard@|beast/layout_beastMix@|menu/layout_dictionarydetail_*@|expedition/layout_expedition_result_reward@|expedition/layout_expedition_result_unit_exp@|explore/layout_explore_party_list@|explore/layout_explore_top@|parade/layout_paradeWinning@|grandmission/layout_grand_mission_challenge@|slot/layout_slot_event_top@|slot/layout_slot_result_reward@|town/layout_town_store_detial_item*@|uniqjob/layout_uniqjob_board@|unit/layout_unit_classup@|unit/layout_unit_classup_transform@|unit/layout_unit_sp_classup_transform@|unit/layout_unitNewGet@|unit/layout_beastNewGet@|unit/layout_unit_mix_result_status@|visioncard/layout_visioncardNewGet@|visioncard/layout_visionCardClassUp@|visioncard/layout_vision_card_mix_result_status@|colosseum/clsmVsCpu_select_*@|colosseum/clsmVsCpu_start@|mission/layout_mission_result_reward@|rmdungeonmenu/layout_rm_dungeon_menu@|rankingbattle/layout_rb_result@|rankingbattle/layout_rb_result_point@|colosseum/clsmVsCpu_result@]
 small

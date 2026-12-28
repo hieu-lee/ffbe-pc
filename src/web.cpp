@@ -218,6 +218,61 @@ static bool follow(const std::string& url) {
     return false;
 }
 
+static constexpr std::string_view kEquipment = "/exvius/equipment-enhancement/";
+
+// The first visit can still point at Steel Castle even when another edition is selected.
+static std::string equipment_page(const std::string& url) {
+    if (!is_web(url)) return url;
+    std::string path = url_path(url);
+    if (!path.starts_with(kEquipment) || (!path.ends_with("/top.html") && !path.ends_with("/rewards.html"))) return url;
+    u64 user = guest_call(game_symbol("_ZN9UserState6sharedEv"));
+    int area = (int)guest_call(game_symbol("_ZNK9UserState13getLastAreaIdEv"), user);
+    std::string wanted = std::string(kEquipment) + std::to_string(area) + path.substr(path.rfind('/'));
+    if (wanted == path || !file_exists(host_path(kGuestFiles + wanted))) return url;
+    return std::string(url).replace(url.find(path), path.size(), wanted);
+}
+
+// The offline guide lists weapons by number. Read just the names it uses.
+static void weapon_names(std::string& html) {
+    constexpr std::string_view prefix = "<li>Equipment ";
+    size_t at = html.find(prefix);
+    std::string names;
+    if (at == html.npos || !read_file(host_path(kGuestFiles + "/exvius/data/static/text_decoded/F_TEXT_ITEM_EQUIP_NAME.ndjson"), names)) return;
+    for (; at != html.npos; at = html.find(prefix, at)) {
+        size_t start = at + std::string_view("<li>").size();
+        at += prefix.size();
+        size_t end = html.find_first_not_of("0123456789", at);
+        if (end == at || end == html.npos || html[end] != ':') continue;
+        size_t key = names.find("\"MST_EQUIP_ITEM_NAME_" + html.substr(at, end - at) + "\"");
+        if (key == names.npos) continue;
+        size_t from = names.rfind('\n', key) + 1;
+        auto row = nlohmann::json::parse(names.substr(from, names.find('\n', key) - from), nullptr, false);
+        if (!row.contains("v") || !row["v"].is_array() || row["v"].empty() || !row["v"][0].is_string()) continue;
+        std::string name;
+        for (char c : row["v"][0].get_ref<const std::string&>()) {
+            if (c == '&') name += "&amp;";
+            else if (c == '<') name += "&lt;";
+            else name += c;
+        }
+        if (!name.empty()) html.replace(start, end - start, "<strong>" + name + "</strong>");
+    }
+}
+
+static void format_equipment_page(const std::string& path, std::string& html) {
+    if (!path.starts_with(kEquipment)) return;
+    size_t title = html.find("</h1>"), end = html.find("</main>");
+    std::string css;
+    if (title == html.npos || end == html.npos || end < title || !wide_file("equipment.css", css)) return;
+    if (path.ends_with("/top.html")) {
+        if (wide_screen) {
+            html.insert(end, "</div></details>");
+            html.insert(title + 5, "<details><summary><span>Event Guide</span><b>Close Guide</b></summary><div>");
+        }
+        weapon_names(html);
+    }
+    if (size_t head = html.find("</head>"); head != html.npos) html.insert(head, "<style>" + css + "</style>");
+}
+
 // A request of a page on its way to the local server and back. Used and deleted on the main thread only.
 struct Request {
     ComPtr<ICoreWebView2WebResourceRequestedEventArgs> args;
@@ -259,6 +314,7 @@ static void on_request(ICoreWebView2WebResourceRequestedEventArgs* args) {
     }
     run_in_background(Queue::resources, [r, url, method, body = read(content.Get())] {
         LocalReply reply = local_request(method, url, body, method == "POST" ? "application/x-www-form-urlencoded" : "");
+        if (r->document && reply.status == 200) format_equipment_page(url_path(url), reply.body);
         if (reply.status != 200) logf("page: %s gives %d", url.c_str(), reply.status);
         post_to_game([r, reply = std::move(reply)] {
             r->answer(reply);
@@ -384,8 +440,8 @@ void web_frame() {
 // ---- LapisWebView
 
 static void show_page(const std::string& url, const std::string& params, float x, float y, float width, float height) {
-    logf("page: %s at %g,%g size %g,%g%s%s", url.c_str(), x, y, width, height, params.empty() ? "" : " POST ", params.c_str());
-    page.url = url;
+    page.url = equipment_page(url);
+    logf("page: %s at %g,%g size %g,%g%s%s", page.url.c_str(), x, y, width, height, params.empty() ? "" : " POST ", params.c_str());
     page.params = params.substr(params.find('?') + 1);
     size_t query = url.find('?');
     if (query != url.npos && query + 1 < url.size() && !page.params.empty()) page.params.insert(0, "&");

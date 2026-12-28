@@ -1621,6 +1621,7 @@ static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projectio
     std::string name = class_name(scene);
     // A page that others only lie on keeps its things where they are. The name counts, too: the next page may get the address of the one before.
     static std::vector<std::pair<u64, std::string>> open;
+    static bool equipment_window;
     std::vector<u64> scenes = open_scenes();
     decltype(open) now;
     for (u64 s : scenes) now.emplace_back(s, class_name(s));
@@ -1631,6 +1632,11 @@ static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projectio
             if (std::find(now.begin(), now.end(), o) != now.end()) stay.push_back(o.first);
         remove_added(stay);
         open = now;
+        // The equipment confirmations reach behind the status bar, even under a second prompt.
+        equipment_window = std::any_of(open.begin(), open.end(), [](auto& entry) {
+            const auto& page = entry.second;
+            return page.starts_with("EquipGrow") && page.ends_with("ConfirmScene");
+        });
     }
     lists.clear();
     arrange_layers(scene, name);
@@ -1648,9 +1654,13 @@ static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projectio
             if (u64 l = layer_of(layer)) widen_flashes(l, 1, 0);
     }
     find_view(name, scenes);
+    u64 header = equipment_window ? layer_of(104) : 0;
+    bool restore = header && *(u8*)(header + 0x1f9) == 1;
+    if (restore) show(header, false);
     wide_view(true);
     guest_call(draw_scene, scene, renderer, matrices, projection, count);
     wide_view(false);
+    if (restore) show(header, true);
 }
 
 void wide_show_scene(int id) {
@@ -1688,7 +1698,26 @@ static const float* clip_asked(u64 layer) {
     return !view.plain() && clip[2] >= kWidth && clip[3] >= kHeight ? kEverywhere : clip;
 }
 
-void use_wide_screen() {
+// ReinforcementObj draws a companion on a 148 x 168 stand. The original fixed scale lets
+// large sprites cover the next card or the stats. Leave the bottom strip for stars and the name.
+static u64 make_portrait;
+static void companion_portrait(Cpu& c) {
+    u64 stand = c.r[0], caller = c.r[30] - game.base;
+    u64 sprite = guest_call(make_portrait, stand, c.r[1], c.r[2], c.r[3], c.r[4], c.r[5]);
+    if (caller == 0x2271c18 && sprite && stand) {  // ReinforcementObj::setLayout
+        Size size = size_of(sprite);
+        float k = std::min({scale_of(sprite), 122 / size.width, 116 / size.height});
+        scale(sprite, k, k);
+        Point at = position_of(sprite), centre = middle_of(sprite, at), target = middle_of(stand, position_of(stand));
+        place(sprite, at.x + target.x - centre.x, at.y + centre.y - target.y + 13);
+    }
+    c.r[0] = sprite;
+}
+
+void init_layouts() {
+    make_portrait = game_symbol("_ZN9GameUtils11setThumUnitEP10GameSpriteiiRKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEESA_SA_");
+    redirect(make_portrait, bind_raw("setThumUnit", companion_portrait, Runs::outside));
+    if (!wide_screen) return;
     load_tables();
     choose_resolution = game.base + 0x1ad68b0;
     redirect(game_symbol("_ZN11AppDelegate14initResolutionEv"), bind("initResolution", wide_resolution, Runs::outside));

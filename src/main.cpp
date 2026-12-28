@@ -562,7 +562,7 @@ int main() {
     t = seconds();
     check_game();
     if (selftest.empty()) use_faster_functions();  // the test compares them with the originals
-    if (wide_screen) use_wide_screen();
+    if (selftest.empty()) init_layouts();
     load_translations();
     run_constructors(game);
     logf("constructors in %.2f s", seconds() - t);
