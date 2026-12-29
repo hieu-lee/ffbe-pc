@@ -1957,6 +1957,24 @@ unit_sell_confirm_offset 320 0
 *_scroll_area*          . . . x2
 *_clip_area*            . . . x2
 
+# First conversion explains the materials before showing the progress window.
+[unit/layout_unit_enhance_transform_point]
+unit_enhance_transform_point_* +320
+unit_enhance_transform_point_window . . 600 700
+unit_enhance_transform_point_title* . +-10
+unit_enhance_transform_point_subtitle_* . +-12
+unit_enhance_transform_point_description_label1 . 382
+unit_enhance_transform_point_description_label2 . 411
+unit_enhance_transform_point_description_label3 . 455
+unit_enhance_transform_point_description_label4 . 495
+unit_enhance_transform_point_confirm_badge . 520
+unit_enhance_transform_point_confirm_label . 528
+unit_enhance_transform_point_btn . 580
+
+{UnitEnhanceTransformPointScene}
+# The frame and percentage already use the screen centre. The message and bar use the upright column.
+move 115 0 280 500 120  320 0
+
 {UnitEnhanceMainScene}
 base 1
 cut 4 640
