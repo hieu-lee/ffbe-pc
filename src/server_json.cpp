@@ -394,6 +394,41 @@ static void parse_server_json(Cpu& c) {
 }
 bool read_table_row(std::string_view text, void* value) { return parse_json(text, *(ServerValue*)value, Kind::row); }
 
+// PartyDeckEditRequest supplies the members and their starting forms in separate
+// fields. Keep the choice on the deck member: the same instance can be in several
+// normal or event decks, each with a different starting form.
+static u64 editing_deck, reading_form;
+static const ServerValue* field(const ServerValue& v, std::string_view key) {
+    for (auto* m = v.members; m != v.members_end; ++m)
+        if (m->name.view() == key) return &m->value;
+    return nullptr;
+}
+
+static void save_forms(const ServerValue& row, ServerValue& members) {
+    auto* forms = field(row, "w1JG7i9j");
+    if (!forms || forms->type != 3 || members.type != 4) return;
+    String key;
+    key.set("brave_shift");
+    std::string_view csv = forms->text.view();
+    while (!csv.empty()) {
+        auto pair = csv.substr(0, csv.find(','));
+        csv.remove_prefix(std::min(pair.size() + 1, csv.size()));
+        size_t colon = pair.find(':');
+        if (!colon || colon == pair.npos) continue;
+        auto order = pair.substr(colon + 1);
+        if (order != "0" && order != "1") continue;
+        for (auto* member = members.items; member != members.items_end; ++member) {
+            auto* id = field(*member, "instance_id");
+            if (!id || id->text.view() != pair.substr(0, colon)) continue;
+            auto* shift = member_of(member, &key);
+            shift->type = 2;
+            shift->number = order == "1";
+            shift->text.replace(order);
+            break;
+        }
+    }
+}
+
 // ---- looking into an object
 
 // const Value* find(const Value&, const std::string& name), or null. All rows of a table have the same columns, so the
@@ -401,6 +436,17 @@ bool read_table_row(std::string_view text, void* value) { return parse_json(text
 static const ServerValue* find_member(const ServerValue* v, const String* name) {
     if (v->type != 5) return nullptr;
     std::string_view wanted = name->view();
+    if (wanted == "G4L0YIB2" && editing_deck && cpu().r[30] == editing_deck) {
+        // The name is looked up just before committing the parsed member array.
+        save_forms(*v, *(ServerValue*)(cpu().sp() + 0xc0));
+    }
+    if (wanted == "brave_shift" && reading_form && cpu().r[30] == reading_form) {
+        // The reply walks the deck members in x22 but asks the roster for this field.
+        auto* members = *(ServerValue**)(cpu().sp() + 0x48);
+        auto i = cpu().r[22];
+        if (members && members->type == 4 && i < (size_t)(members->items_end - members->items))
+            if (auto* shift = field(members->items[i], wanted)) return shift;
+    }
     size_t n = v->members_end - v->members;
     static thread_local u32 places[256];
     u32* place = nullptr;
@@ -479,6 +525,12 @@ std::string server_json_text(const void* value) {
 }
 
 std::vector<Faster> with_server_functions(std::vector<Faster> all) {
+    u64 edit = moved_function(0x40aae20, 0xf85b83a9385b03a8, 0x150, 0x30b57ae186ee3b3c);
+    u64 reply = moved_function(0x3f85c20, 0x390323e8910323e1, 0x490, 0x42e92fc718d41a2e);
+    if (edit && reply) {
+        editing_deck = edit + 0x134;
+        reading_form = reply + 0x470;
+    }
     if (u64 reader = moved_function(0x401b4b0, 0xa9016ffca9ba7bfd, 0x87c, 0xa386b5b67fe8acc8)) reads_a_table = reader + 0x87c;
     if (u64 reader = moved_function(0x401d20c, 0xa9075ff8d10283ff, 0x1f8, 0xcad3722922ea1f1e)) reads_rules = reader + 0x1f8;
     all.insert(all.end(), {
