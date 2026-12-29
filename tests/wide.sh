@@ -56,6 +56,8 @@ for try in 1 2 3 4 5; do  # 1000 units take four
 done
 expect "it ends" "$([ -n "$last" ] && [ "$last" = "$(units)" ] && echo yes)" yes
 expect "a unit in the second column opens" "$(scene "$(page 'tap 960 300')")" UnitDetailScene
+play tree 'drag 1180 267 889 267 0.35' 'sleep 1' tree 'drag 889 267 1180 267 0.35' 'sleep 1' tree |
+    python3 "$root/tests/wide-unit-resist.py"
 home
 # A window that is too tall for the screen is drawn smaller, and its button at the bottom is where the game sees none.
 expect "a tall window opens" "$(scene "$(page 'tap 112 540' 'sleep 4' 'tap 320 300' 'sleep 4' 'tap 160 300')")" CraftRecipeConfirmScene

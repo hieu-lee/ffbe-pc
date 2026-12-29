@@ -2233,6 +2233,10 @@ void init_layouts() {
     patch(0x23c48b8, 0x1e220100, 0x1e02f900);
     // The menu of a unit without Brave Shift moves up what is below that. Here that is beside it, and stays.
     for (u64 at : {0x23dcbd8, 0x23dfbfc, 0x26ab6ac, 0x26ac640}) patch(at, 0x52b85b88, 0x52a00008);  // ParadeUnitMenuScene and UnitMenuScene: -110 in setLayout, setLayoutLeaderSkill
+    // UnitDetailScene::setLayoutCharaResist adds the panel origin to the icons but only its Y to the
+    // scrolling strip. Include the panel X in the clip and keep that same X for the swipe area.
+    patch(0x25e2018, 0x4ea01c09, 0x1e292809);  // fadd s9, s0, s9 (local X + panel X)
+    patch(0x25e2060, 0x4ea01c09, 0xd503201f);  // keep s9 across setClip instead of replacing it with local X
     patch(0x1a4ae94, 0x52800205, 0x52800265);  // the text on a medium button: 19 points instead of 16
     read_image = game_symbol("_ZN7cocos2d5Image17initWithImageDataEPKhlRKNSt6__ndk112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE");
     redirect(read_image, bind_raw("initWithImageData", read_wide_image, Runs::outside));
