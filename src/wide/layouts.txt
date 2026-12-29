@@ -441,11 +441,8 @@ parade_party_unit_bg    0 0 1280 300
 parade_party_unit_scroll_area_smn . . 1280
 parade_party_unit_stand 43 4
 parade_party_unit_smn_line -
-parade_party_beast_icon 80.5 216
-parade_party_beast_frame 80.5 216
-parade_party_beast_star 120.5 287
-parade_party_beast_lv_label 88.5 297
-parade_party_beast_lv   130.5 301
+# The party places the whole esper under the unit stand when both sprites exist.
+parade_party_beast_*    . +20
 parade_party_arrow_l    10 100
 parade_party_arrow_r    1246 100
 party_name_btn          530 -75
@@ -770,7 +767,7 @@ item_count_offset       440 90
 # panels in two rows, with the buttons beside them
 
 {AllianceBattleScene|ColosseumBattleScene|DmgRankBattleScene|EncountBattleScene|EquipGrowBattleScene|MissionBattleScene|ParadeBattleScene|RbBattleScene|RmBattleScene|SurvivalBattleScene|TowerBattleScene|WaveBattleScene}
-fade    3 -9 0 400 1280 92                           000517 0 245
+fade    3 -9 0 376 1280 116                          000517 0 245
 fill    3 -9 0 492 1280 228                          000517 245
 
 fit     19 117 102 120
@@ -826,26 +823,12 @@ auto_btn                963 339
 memory_btn              1113 339
 reset_btn               963 453
 menu_btn                1113 449
-monster_name_base       +0 +-206
-monster_hp_gage         +0 +-206
-monster_name            +0 +-206
-monster_name_base_break +0 +-206
-monster_hp_gage_break   +0 +-206
-monster_name_break      +0 +-206
-monster_break_gage_back +0 +-206
-monster_break_gage      +0 +-206
-monster_break           +0 +-206
-monster_name_base_raid  +0 +-206
-monster_name_raid       +0 +-206
-monster_hp_base_raid    +0 +-206
-monster_hp_bar_raid     +0 +-206
-monster_hp_gauge_raid   +0 +-206
-monster_raid_lv_label   +0 +-206
-monster_raid_lv_param   +0 +-206
+# Keep the bottom of the enemy plate above the first command icon, including break and raid variants.
+monster_*               . +-230
+enemy_buff_disp*        . +-230
+enemy_debuff_disp*      . +-230
 summon_gage_base        1036 269
 summon_gage_bg          -2000 0
-enemy_buff_disp*        +0 +-206
-enemy_debuff_disp*      +0 +-206
 unit_dot1               660 62
 unit_dot2               735 103
 unit_dot3               810 144

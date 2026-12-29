@@ -70,5 +70,6 @@ expect "the first place answers" "$(scene "$(page 'tap 170 480')")" ParadeDungeo
 at=$(scene "$(page 'tap 420 470')")
 [ "$at" = ParadeMissionDetailScene ] && at=$(scene "$(page 'tap 640 672')")  # its points come first when it was won before
 expect "a quest answers" "$at" ParadeReadyForMissionScene
+play tree | python3 "$root/tests/wide-parade-espers.py"
 expect "the last unit of the party answers" "$(scene "$(page 'tap 1140 260')" | grep -cE '^ParadeUnit(Menu|Change)Scene$')" 1
 play quit > /dev/null

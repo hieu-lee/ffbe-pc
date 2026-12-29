@@ -1770,6 +1770,27 @@ static std::vector<u64> objects_of(u64 array) {  // cocos2d::__Array
     return {first, first + *(i64*)list};
 }
 
+// Parade uses the same PartyUnitUI scale as the five-unit page. Use each
+// actual stand and frame after creation, before scrolling or dragging starts.
+static u64 add_parade_party;
+static u64 make_parade_party(u64 party, int layer, float x, float y) {
+    u64 result = guest_call(add_parade_party, party, layer, x, y);
+    auto espers = objects_of(*(u64*)(party + 0x328));
+    if (espers.empty()) return result;
+    auto units = objects_of(*(u64*)(party + 0x338));
+    static const u64 stand_of = game_symbol("_ZNK6UnitUI14getStandSpriteEv");
+    static const u64 frame_of = game_symbol("_ZNK18ParadePartyBeastUI14getFrameSpriteEv");
+    static const u64 update = game_symbol("_ZN18ParadePartyBeastUI12updateLayoutEiffi");
+    for (size_t i = 0; i < std::min(units.size(), espers.size()); ++i) {
+        u64 stand = guest_call(stand_of, units[i]), frame = guest_call(frame_of, espers[i]);
+        if (!stand || !frame) continue;
+        Point at = position_of(frame);
+        float shift = middle_of(stand, position_of(stand)).x - middle_of(frame, at).x;
+        guest_call(update, espers[i], layer, at.x + shift, kHeight - at.y, 0);
+    }
+    return result;
+}
+
 static bool scroll_nowhere;  // the map that is made now has the size of the screen
 static u64 set_scroll_width, set_scroll_height;  // of ScrlLayer: (from, to)
 static void scroll_width_set(u64 layer, float from, float to) { guest_call(set_scroll_width, layer, scroll_nowhere ? 0 : from, scroll_nowhere ? 0 : to); }
@@ -2196,6 +2217,8 @@ void init_layouts() {
     // Five party slots, each with space for an esper and the full level including +10.
     patch(0x26d0a8c, 0x52a85f48, 0x52a86d88);  // UnitPartyScrlObj::addObject: 236
     patch(0x1feec70, 0xbd423002, 0x1e2e1002);  // PartyUnitUI::setLayout: leave room for the level cap bonus at 1.0
+    add_parade_party = game_symbol("_ZN22ParadeUnitPartyScrlObj9addObjectEiff");
+    redirect(add_parade_party, bind("ParadeUnitPartyScrlObj::addObject", make_parade_party, Runs::outside));
     patch(0x23e2a28, 0x72a85a88, 0x72a86908);  // and one of six in Dark Visions, 106.25: 200.5 (ParadeUnitPartyScrlObj::addObject)
     patch(0x23d29ec, 0x72a85a9a, 0x72a8691a);  // the lines to their espers (ParadePartyCommonScene::setLayoutUnitBg)
     // The same in Clash of Wills, from 100 to 200, and pictures of 1.317 instead of 0.85.
