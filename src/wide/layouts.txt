@@ -2001,6 +2001,12 @@ alone
 move 5  0 4 640 52  640 0
 fill 2 0 640 0 640 720 000814 120
 
+# Bulk enhancement centres the frame itself, but lays out every control on a 640-wide layer.
+{UnitEnhanceStatusUpAllSelectScene}
+base 61
+64 0 140
+65 320 140
+
 {UnitEnhanceAblityClassUpScene}
 base 61
 move 67 500 890 300 190 -320 0
