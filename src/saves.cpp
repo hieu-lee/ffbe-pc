@@ -45,6 +45,7 @@ static std::string store_name(const std::string& name, int slot) { return slot =
 std::string slot_store(const std::string& name) { return store_name(name, active); }
 
 static std::wstring campaign(int slot) { return state_dir() + (slot == 1 ? L"\\campaign.json" : L"\\slots\\" + wide(number3(slot)) + L"\\campaign.json"); }
+std::wstring active_campaign() { return campaign(active); }
 
 // The files that make up a save, and their names in an exported archive.
 static const char* const kEntries[5] = {"campaign.json", "client/gamedata.xml", "client/Cocos2dxPrefsFile.xml", "client/auth.xml", "client/LKCBK.dat"};

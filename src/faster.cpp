@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "android.h"
+#include "exchange.h"
 #include "guest.h"
 #include "guest_string.h"
 #include "host.h"
@@ -645,6 +646,7 @@ void use_faster_functions() {
     read_table = known_function("_ZN10LoginScene20procStateMstLoadWaitEv", 0xee87a16b3a5293cb);
     redirect(read_table, bind("procStateMstLoadWait", read_tables, Runs::outside));
     watch_lists();
+    watch_exchanges();
     text_to_float[0] = known_function("_ZN11CommonUtils10StrToFloatERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0xf7555d8ce82eeeeb);
     text_to_float[1] = known_function("_ZN11CommonUtils10StrToFloatEPKc", 0x4f3b3113896cd7de);
     redirect(text_to_float[0], bind("StrToFloat", float_of<0>, Runs::outside));

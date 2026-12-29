@@ -1,5 +1,6 @@
 // liblog and the asset functions of libandroid.
 #include "android.h"
+#include "exchange.h"
 
 #include <windows.h>
 
@@ -57,6 +58,7 @@ struct AssetDirectory { std::vector<std::string> names; size_t next = 0; };
 std::string trace_after;
 
 static void android_log(int priority, const char* tag, const std::string& text) {
+    if (text.starts_with("OP_REQUEST ")) exchange_result(text);
     if (!trace_after.empty() && text.find(trace_after) != text.npos) trace_imports = true;
     static const char levels[] = "??VDIWEF";
     if (priority >= log_level) logf("%c/%s: %s", levels[priority & 7], tag ? tag : "", text.c_str());
