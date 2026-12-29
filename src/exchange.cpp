@@ -12,9 +12,22 @@
 
 namespace {
 
-u64 store_list, result_message, show_store;
+u64 set_store, store_list, result_message, show_store;
 std::atomic<bool> rejected;
 bool refresh_rows;
+
+// The Dark Matter Weapons banner points to the older Abyss inventory. The
+// Guard Captain carries all 14 of its offers with the same IDs, plus four more.
+void set_exchange_store(u64 scene, u64 store, int menu, int option) {
+    static const u64 id = game_symbol("_ZNK12TownStoreMst10getStoreIdEv");
+    static const u64 stores = game_symbol("_ZN16TownStoreMstList6sharedEv");
+    static const u64 find = game_symbol("_ZN20SeekableMstCacheListIi12TownStoreMstE12objectForKeyERKi");
+    if (store && id && stores && find && guest_call(id, store) == 900224) {
+        const int captain = 900225;
+        if (u64 replacement = guest_call(find, guest_call(stores), &captain)) store = replacement;
+    }
+    guest_call(set_store, scene, store, menu, option);
+}
 
 // The client can lose its UserMedalExchangeInfo between login and the next shop.
 // Restore missing purchases in the dictionary used by both rows and quantity sliders.
@@ -79,6 +92,8 @@ void exchange_result(std::string_view event) {
 }
 
 void watch_exchanges() {
+    set_store = game_symbol("_ZN30sgSummonCoinStoreItemListScene8setParamEP12TownStoreMstii");
+    redirect(set_store, bind("setExchangeStore", set_exchange_store, Runs::outside));
     store_list = game_symbol("_ZN23MedalStoreItemListScene16getStoreItemListEP12GenericArrayIP12StoreItemMstE");
     result_message = game_symbol("_ZN16StoreCommonScene21getTradeResultMessageEP17StoreExchangeItemiii");
     show_store = known_function("_ZN18AbstractStoreScene14onSceneVisibleEv", 0x84410a8fd3692601);
