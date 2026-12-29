@@ -41,6 +41,7 @@ size_t large;    // bytes of this frame in memory of their own
 u64 last_frame;  // where it ended, in chunks
 
 SDL_Window* window;
+SDL_GLContext context;
 std::atomic<double> shown, drawing;
 
 void run(Chunk* c) {
@@ -52,7 +53,7 @@ void run(Chunk* c) {
     c->used = 0;
 }
 
-void thread(SDL_GLContext context) {
+void thread() {
     SetThreadDescription(GetCurrentThread(), L"OpenGL");
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);  // like the game thread
     if (SDL_GL_MakeCurrent(window, context)) die("The OpenGL thread cannot start: %s", SDL_GetError());
@@ -105,12 +106,13 @@ void gl_queue::note_large(size_t size) {
     if (large > 256 << 20) gl_finish();  // a page has up to 150 MB of pictures
 }
 
-void gl_start_thread(SDL_Window* w) {
+void gl_start_frames(SDL_Window* w) {
     window = w;
+    context = SDL_GL_GetCurrentContext();
+    if (check_shortcuts) return;
     current = new Chunk;
-    SDL_GLContext context = SDL_GL_GetCurrentContext();
     SDL_GL_MakeCurrent(window, nullptr);
-    std::thread(thread, context).detach();
+    std::thread(thread).detach();
     gl_queue::threaded = true;
 }
 
@@ -124,10 +126,37 @@ void gl_finish() {
 double gl_shown() { return shown; }
 double gl_drawing() { return drawing; }
 
+// SDL skips MakeCurrent for the same pair. Detach first so the driver renews
+// the window binding even if its size did not change while it was away.
+static void rebind_window() {
+    if (SDL_GL_MakeCurrent(window, nullptr)) logf("OpenGL detach: %s", SDL_GetError());
+    if (SDL_GL_MakeCurrent(window, context)) {
+        logf("OpenGL reattach: %s", SDL_GetError());
+        SDL_Delay(50);
+        if (SDL_GL_MakeCurrent(window, context)) die("Cannot resume OpenGL: %s", SDL_GetError());
+    }
+    SDL_GL_SetSwapInterval(0);
+}
+
+void gl_restore_window() {
+    gl_do(rebind_window);
+}
+
 static void show_frame() {
     static double times[32];
     static unsigned frames;
+    static double retry;
+    SDL_ClearError();  // SDL2's SwapWindow returns void, including when SwapBuffers fails
     SDL_GL_SwapWindow(window);
+    if (*SDL_GetError()) {
+        if (seconds() >= retry) {
+            logf("OpenGL swap failed: %s", SDL_GetError());
+            rebind_window();
+            retry = seconds() + 1;
+        }
+        return;
+    }
+    if (retry) logf("OpenGL swaps resumed"), retry = 0;
     shown = seconds();
     if (frames++ % 4) return;  // to wait for the graphics chip each time would cost speed in heavy battles
     real::glFinish();

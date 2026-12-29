@@ -1,6 +1,7 @@
 #include "selftest.h"
 
 #include <windows.h>
+#include <SDL.h>
 
 #include <algorithm>
 #include <cmath>
@@ -8,6 +9,7 @@
 #include <random>
 
 #include "faster.h"
+#include "gl_queue.h"
 #include "guest.h"
 #include "host.h"
 #include "jni.h"
@@ -491,6 +493,24 @@ static void reopen_data_files() {
     check(got == "oneonetwosixtennone", ("files opened again: " + got).c_str());
 }
 
+static void check_presentation() {
+    SDL_Window* window = SDL_GL_GetCurrentWindow();
+    SDL_GLContext context = SDL_GL_GetCurrentContext();
+    gl_start_frames(window);
+    auto bound = [=] { return SDL_GL_GetCurrentWindow() == window && SDL_GL_GetCurrentContext() == context; };
+    auto detach = [=] { return SDL_GL_MakeCurrent(window, nullptr) == 0; };
+    check(gl_ask(detach), "detach before restore");
+    gl_restore_window();
+    check(gl_ask(bound), "window restored with its original OpenGL context");
+    double before = gl_shown();
+    check(gl_ask(detach), "detach before swap");
+    gl_end_frame(true);
+    check(gl_ask(bound) && gl_shown() == before, "failed swap reconnects without counting a frame");
+    gl_end_frame(true);
+    gl_finish();
+    check(gl_shown() > before, "the following frame reaches the window");
+}
+
 bool run_selftest(const std::wstring& path) {
     static Module test = load_library(narrow(path));
     modules.push_back(&test);
@@ -524,5 +544,6 @@ bool run_selftest(const std::wstring& path) {
     compare_faster_functions();
     compare_packed_points();
     reopen_data_files();
+    check_presentation();
     return !failures;
 }

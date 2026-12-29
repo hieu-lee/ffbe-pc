@@ -411,6 +411,7 @@ static void lift_finger(SDL_FingerID id) {
 
 static void events() {
     SDL_Event e;
+    bool refresh = false;
     int scale_w, draw_w, h;
     SDL_GetWindowSize(window, &scale_w, &h);
     SDL_GL_GetDrawableSize(window, &draw_w, &h);
@@ -421,7 +422,11 @@ static void events() {
         case SDL_WINDOWEVENT:
             if (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) window_size();
             if (e.window.event == SDL_WINDOWEVENT_MINIMIZED) sleep_game(true);
-            if (e.window.event == SDL_WINDOWEVENT_RESTORED) sleep_game(false);
+            if (e.window.event == SDL_WINDOWEVENT_RESTORED || e.window.event == SDL_WINDOWEVENT_MAXIMIZED) {
+                sleep_game(false);
+                refresh = true;
+            }
+            if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) refresh = true;
             break;
         case SDL_MOUSEBUTTONDOWN:
             if (e.button.button == SDL_BUTTON_LEFT) press_finger(kMouse, pixel(e.button.x), pixel(e.button.y));
@@ -450,6 +455,10 @@ static void events() {
             if (e.key.keysym.sym == SDLK_ESCAPE && !e.key.repeat && !cancel_question()) call_native("com/square_enix/android_googleplay/FFBEWW/LapisJNI", "backButtonCallback");
             break;
         }
+    }
+    if (refresh && !headless && !(SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED)) {
+        gl_restore_window();
+        window_size();
     }
 }
 
@@ -571,7 +580,7 @@ int main() {
     start_game();
     logf("game started in %.2f s", seconds() - t);
 
-    if (!check_shortcuts) gl_start_thread(window);
+    gl_start_frames(window);
     if (!script.empty()) control_script(script);
     double last = seconds(), shown = 0, previous = last, work = 0;
     int frames = 0;
@@ -609,6 +618,7 @@ int main() {
         work = now - begin;
         if (work > 0.1) logf("a frame took %d ms%s", (int)(work * 1000), loading ? " while loading" : "");
         bool show = !loading || now - shown > 1.0 / settings.frame_limit;
+        if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) show = false;
         if (show) gl_turn();
         gl_end_frame(show);
         now = seconds();

@@ -638,6 +638,16 @@ static void page_slide_time(Cpu& c) {
     if (between(caller, page_slides, page_slides_end)) c.s(0, c.s(0) / kPagesFaster);
 }
 
+// The "New Record" loop sets the results back to waiting for input (6)
+// on every lap. Once Next has begun the slide out (7), that would leave
+// an empty page instead of changing to the ranking (8).
+static u64 parade_end;
+static void parade_animation_ended(u64 scene, u64 player) {
+    const int phase = *(int*)(scene + 0x6a8), state = *(int*)(scene + 0x6ac), next = *(int*)(scene + 0x6b0);
+    if (player == *(u64*)(scene + 0x6d0) && (state == 7 || state == 8 || (phase == 2 && next == 7))) return;
+    guest_call(parade_end, scene, player);
+}
+
 void use_faster_functions() {
     for (auto& f : faster_functions())
         if (f.avx2 && !__builtin_cpu_supports("avx2")) continue;
@@ -655,6 +665,8 @@ void use_faster_functions() {
     redirect(make_name, bind("createUnitNameLabelList", make_name_beside_portrait, Runs::outside));
     find_text = game_symbol("_ZN11TextManager10getMstTextERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE");
     redirect(find_text, bind("getMstText", text_of_key, Runs::outside));
+    parade_end = known_function("_ZN23ParadeResultBattleScene15playEndCallbackEPN2ss6PlayerE", 0x5f9c1536232ad434);
+    redirect(parade_end, bind("ParadeResultBattleScene::playEndCallback", parade_animation_ended, Runs::outside));
     page_fades = game_symbol("_ZN9BaseScene6updateEf");
     page_fades_end = game_symbol("_ZN9BaseScene13isChangeSceneEv") + 0xac;
     fade_out = game_symbol("_ZN9GameLayer7fadeOutEii");
