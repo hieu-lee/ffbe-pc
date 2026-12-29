@@ -854,6 +854,10 @@ static View story_framing() {
 }
 
 static View card_view;
+// Current Parameters begins at y=300. Fit the 489-point field above it, anchored at the top.
+static constexpr float kBuffScale = 300.0f / 489;
+static constexpr View kBuffField{kBuffScale, {0, (kBuffScale - 1) * kHeight / 2}};
+static int buff_base;
 static constexpr auto kAbilityWindow = "UnitEnhanceAblityClassUpScene";
 static int covered_ability;
 static bool choosing_target, mission_leader, summon_detail;
@@ -868,7 +872,10 @@ static void change_layer(u64 layer, View v) {
 }
 
 void wide_view(bool on) {
+    static std::vector<u64> hidden_auras;
     if (!on) {
+        for (u64 aura : hidden_auras) show(aura, true);
+        hidden_auras.clear();
         for (; !before_view.empty(); before_view.pop_back()) {
             Kept& k = before_view.back();
             place(k.node, k.at.x, k.at.y);
@@ -878,6 +885,19 @@ void wide_view(bool on) {
         return;
     }
     if (!before_view.empty()) return;
+    if (buff_base) {
+        u64 field = layer_of(buff_base + 1);
+        // Bishamon draws at absolute battle coordinates even under a scaled parent.
+        // Omit those particles during inspection, keeping each unit's status icons.
+        static const u64 particles = game_symbol("_ZTV12BishamonData") + 16;
+        for (auto [c, end] = children_of(field); c < end; c++) {
+            if (*(u64*)*c != particles || !*(u8*)(*c + 0x1f9)) continue;
+            hidden_auras.push_back(*c);
+            show(*c, false);
+        }
+        change_layer(field, kBuffField);
+        change_layer(layer_of(buff_base + 2), kBuffField);  // selected unit marker
+    }
     if (!story_map.plain()) {
         for (int number : {2, 3, 5, 7, 9, 11, 12, 14, 15, 17, 18, 20, 21})
             change_layer(layer_of(number), story_map);
@@ -1567,6 +1587,15 @@ static void scroll_columns(u64 layer, Point* by) {
 static std::vector<u64> cut_layers;
 static u64 touch_object;
 static u32 touch_in_view(u64 node, float x, float y, float dx, float dy, float ex, float ey) {
+    // BattleBuffListScene::onTap tests the original battle's ally and enemy targets.
+    if (buff_base && node) {
+        int tag = *(int*)(node + 0x1a0);
+        if (tag >= 600 && tag < 700) {
+            Point tap = kBuffField.back({x, y});
+            x = tap.x;
+            y = tap.y;
+        }
+    }
     if (node && (!lists.empty() || !cut_layers.empty() || choosing_target)) {
         u64 parent = *(u64*)(node + 0x190);
         if (choosing_target && parent == layer_of(30) && x < 970) return 0;
@@ -2027,6 +2056,7 @@ static void draw_wide_scene(u64 scene, u64 renderer, u64 matrices, u64 projectio
             return page.starts_with("EquipGrow") && page.ends_with("ConfirmScene");
         });
     }
+    buff_base = name == "BattleBuffListScene" ? *(i32*)(scene + 0x46c) : 0;
     story_map = !open.empty() && open.front().second == "MapScene" ? story_framing() : View{};
     // The scrolling leader text shares a table with the taller six-unit Parade formation.
     // Move it with its clip only on the ordinary five-unit page, including under dialogs.

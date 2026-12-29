@@ -887,6 +887,16 @@ summon_menu_list_base     -2000
 summon_menu_scrl_bar      644 -66 8 472
 summon_menu_return        486 410
 
+{BattleBuffListScene}
+base 39
+fade    39 1 0 235 1280 110                         000517 0 245
+fill    39 1 0 345 1280 375                         000517 245
+
+# Below the field (kBuffField), move the whole list with its clip and controls.
+[battle/layout_battle_buff_list]
+buff_*                  +320 +-315
+buff_back_btn           984 378
+
 [battle/layout_battle_unit_status_window*]
 enemy_status_*          +655
 player_status_*         +652
