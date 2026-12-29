@@ -441,11 +441,11 @@ parade_party_unit_bg    0 0 1280 300
 parade_party_unit_scroll_area_smn . . 1280
 parade_party_unit_stand 43 4
 parade_party_unit_smn_line -
-parade_party_beast_icon 104 216
-parade_party_beast_frame 104 216
-parade_party_beast_star 144 287
-parade_party_beast_lv_label 112 297
-parade_party_beast_lv   154 301
+parade_party_beast_icon 80.5 216
+parade_party_beast_frame 80.5 216
+parade_party_beast_star 120.5 287
+parade_party_beast_lv_label 88.5 297
+parade_party_beast_lv   130.5 301
 parade_party_arrow_l    10 100
 parade_party_arrow_r    1246 100
 party_name_btn          530 -75
