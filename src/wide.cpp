@@ -1609,6 +1609,27 @@ static u32 touch_in_view(u64 node, float x, float y, float dx, float dy, float e
 
 // ---- battles
 
+// BattleUnit::playBattleEffect gives whole-field groups the field rectangle. Other groups
+// use a party or a single fighter. The same particle file can serve both kinds of group.
+static u64 battle_effect, particle_scale;
+static thread_local bool whole_field;
+static void play_battle_effect(Cpu& c) {
+    bool previous = whole_field;
+    whole_field = ((const Picture*)c.r[2])->width == kWidth;
+    guest_run(c, battle_effect);
+    whole_field = previous;
+}
+
+// Bishamon draws independently of the cocos layer transform. Apply the wide aspect once
+// when GameUtils::playEffectBishamon sets the authored scale. The narrower frames cover
+// about 600 points, with up to eight points of random displacement on either side.
+static void scale_particle(u64 node, float size) {
+    if (whole_field) {
+        constexpr float span = 600 - 2 * 8;
+        scale(node, size * kWidth / span, size * kHeight / span);
+    } else guest_call(particle_scale, node, size);
+}
+
 // Only the two menu drag handlers use the bottom of the field as the top of the list.
 // Other callers need the full field for monster and effect placement.
 static u64 field_rect;
@@ -2191,6 +2212,10 @@ void init_layouts() {
     redirect(game_symbol("_ZN9GameScene12setBaseLayerEi"), bind("setBaseLayer", lay_ground, Runs::outside));
     make_sprite = game_symbol("_ZN11LayoutUtils33createGameSpriteBySpriteFrameNameERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiffi");
     redirect(make_sprite, bind("createGameSpriteBySpriteFrameName", make_wider_sprite, Runs::outside));
+    battle_effect = game_symbol("_ZN9GameUtils27playBattleEffectWithGroupIDEiiN7cocos2d4RectEiibP15AnimeMoveParamsb");
+    redirect(battle_effect, bind_raw("playBattleEffectWithGroupID", play_battle_effect, Runs::outside));
+    particle_scale = game_symbol("_ZN12BishamonData8setScaleEf");
+    redirect(particle_scale, bind("scaleParticle", scale_particle, Runs::outside));
     field_rect = game_symbol("_ZN13BattleManager12getFieldRectEv");
     redirect(field_rect, bind_raw("getFieldRect", menu_field, Runs::outside));
     touch_object = game_symbol("_ZN11CommonUtils13isTouchObjectEPN7cocos2d4NodeEffffff");

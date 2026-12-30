@@ -344,6 +344,15 @@ static Result run(const std::vector<std::string>& w) {
         return save_png(whole ? wide(w[1]) : program_dir + L"\\" + wide(w[1])) ? kDone : kFailed;
     }
     if (c == "type" && w.size() > 1) { type_text(w[1]); return kDone; }
+    if (c == "battlefx" && w.size() == 2 && scene_name() == "WaveBattleScene") {
+        // Replay a field effect behind the fighters through the same GameUtils::playBattleEffectWithGroupID
+        // entry as BattleUnit. No skill, damage or gauge changes. See tests/wide-effects.py.
+        u64 manager = pointer(running_scene() + 0x5f8);
+        if (!manager) return kFailed;
+        float field[] = {0, 0, at<float>(manager + 0x340), at<float>(manager + 0x344)};
+        guest_call(game.base + 0x13472a0, 2, atoi(w[1].c_str()), field, 0, 50, 0, 0, 0);
+        return kDone;
+    }
     if (c == "units" && w.size() > 1) {  // the keys 1 to 6, pressed together
         for (char unit : w[1]) press_unit(unit - '0');
         return kDone;
