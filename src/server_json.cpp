@@ -13,6 +13,7 @@
 #include "guest.h"
 #include "guest_string.h"
 #include "host.h"
+#include "insignia.h"
 #include "lazy.h"
 #include "libc.h"
 #include "tables.h"
@@ -378,14 +379,14 @@ enum class Kind { row, rules, other };
 
 static bool parse_json(std::string_view text, ServerValue& out, Kind kind) {
     static thread_local Parser p;
-    p.s = text, p.at = 0;
     p.stays = kind == Kind::rules ? use_table_memory() : kind == Kind::row && table_row(text, &out, sizeof out);
     if (p.stays && out.type) return true;  // this table was read before
+    p.s = with_our_insignias(text), p.at = 0;
     bool ok = p.value(out, 0);
     p.skip_space();
     if (kind == Kind::row && p.stays) table_row_done(&out, sizeof out);
     if (p.stays) table_memory_written();
-    return ok && p.at == text.size();
+    return ok && p.at == p.s.size();
 }
 // bool parse(const std::string& text, Value& out): the value is still empty
 static void parse_server_json(Cpu& c) {

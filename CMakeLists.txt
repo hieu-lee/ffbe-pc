@@ -50,7 +50,7 @@ file(WRITE ${CMAKE_BINARY_DIR}/wide.rc "WIDE RCDATA \"${CMAKE_BINARY_DIR}/wide.z
 set_source_files_properties(${CMAKE_BINARY_DIR}/wide.rc PROPERTIES OBJECT_DEPENDS ${CMAKE_BINARY_DIR}/wide.zip)
 
 add_executable(exvius src/main.cpp src/host.cpp src/packs.cpp src/update.cpp src/cpu.cpp src/elf.cpp src/libc.cpp src/stdio.cpp src/threads.cpp src/android.cpp
-  src/jni.cpp src/java.cpp src/local.cpp src/prefs.cpp src/saves.cpp src/settings.cpp src/web.cpp src/phone.cpp src/zip.cpp src/text.cpp src/gl.cpp src/gl_queue.cpp src/gl_state.cpp src/gl_programs.cpp src/audio.cpp src/control.cpp src/profile.cpp src/leaks.cpp src/heap.cpp src/lazy.cpp src/tables.cpp src/translations.cpp src/faster.cpp src/archive.cpp src/binder.cpp src/lists.cpp src/exchange.cpp src/lost.cpp src/server_json.cpp src/sprites.cpp src/png.cpp src/particles.cpp src/frost.cpp src/wide.cpp src/selftest.cpp src/exvius.rc ${CMAKE_BINARY_DIR}/wide.rc)
+  src/jni.cpp src/java.cpp src/local.cpp src/prefs.cpp src/saves.cpp src/settings.cpp src/web.cpp src/phone.cpp src/zip.cpp src/text.cpp src/gl.cpp src/gl_queue.cpp src/gl_state.cpp src/gl_programs.cpp src/audio.cpp src/control.cpp src/profile.cpp src/leaks.cpp src/heap.cpp src/lazy.cpp src/tables.cpp src/translations.cpp src/faster.cpp src/archive.cpp src/binder.cpp src/lists.cpp src/exchange.cpp src/insignia.cpp src/lost.cpp src/server_json.cpp src/sprites.cpp src/png.cpp src/particles.cpp src/frost.cpp src/wide.cpp src/selftest.cpp src/exvius.rc ${CMAKE_BINARY_DIR}/wide.rc)
 set(D ${DEPS}/dynarmic CACHE PATH "")
 set(DB ${DEPS}/dyn-win CACHE PATH "")
 set(SDL ${DEPS}/SDL2-2.32.10/x86_64-w64-mingw32)

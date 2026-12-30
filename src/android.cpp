@@ -8,6 +8,7 @@
 
 #include "guest.h"
 #include "host.h"
+#include "insignia.h"
 #include "libc.h"
 #include "packs.h"
 #include "wide.h"
@@ -46,9 +47,11 @@ std::shared_ptr<Asset> open_asset(const std::string& name) {
     const ZipEntry& e = i->second;
     auto a = std::make_shared<Asset>();
     a->bytes = zip_packed(archive, e);
-    if (e.method == 0) return a;
-    if (!inflate_raw(a->bytes, a->unpacked, e.size)) { logf("asset %s is damaged", name.c_str()); return nullptr; }
-    a->bytes = a->unpacked;
+    if (e.method != 0) {
+        if (!inflate_raw(a->bytes, a->unpacked, e.size)) { logf("asset %s is damaged", name.c_str()); return nullptr; }
+        a->bytes = a->unpacked;
+    }
+    translate_loot(name, a->bytes, a->unpacked);
     return a;
 }
 

@@ -8,10 +8,12 @@
 #include <cstring>
 #include <random>
 
+#include "android.h"
 #include "faster.h"
 #include "gl_queue.h"
 #include "guest.h"
 #include "host.h"
+#include "insignia.h"
 #include "jni.h"
 #include "lazy.h"
 #include "tables.h"
@@ -316,6 +318,20 @@ static void compare_faster_functions() {
         }
     check(wrong.empty() && is_lazy((void*)kept[1][5].lists[3]), ("rows of a table " + wrong.substr(0, 300)).c_str());
     remove_tree(host_path(kGuestFiles + "/test"));
+
+    // Japanese insignias, only in the tables that ask for them or give them.
+    check(with_our_insignias(R"({"SJ56uhz2":"300001832","HS7V6Ww1":"20:271001300:20,20:260000100:10,20:260000270:5"})") ==
+              R"({"SJ56uhz2":"300001832","HS7V6Ww1":"20:271001300:20,20:1209001294:10,20:1209001274:5"})" &&
+          with_our_insignias(R"({"qo3PECw6":"42510101","dX6cor8j":"20:260000100:50"})") == R"({"qo3PECw6":"42510101","dX6cor8j":"20:1209001294:50"})" &&
+          with_our_insignias(R"({"rYGk3Q7t":"4011807","dX6cor8j":"20:260000100:20:100"})") == R"({"rYGk3Q7t":"4011807","dX6cor8j":"20:1209001294:20:100"})" &&
+          with_our_insignias(R"({"SJ56uhz2":"1","HS7V6Ww1":"20:260000010:10"})") == R"({"SJ56uhz2":"1","HS7V6Ww1":"20:260000010:10"})" &&
+          with_our_insignias(R"({"tL6G9egd":"20:260000100:"})") == R"({"tL6G9egd":"20:260000100:"})", "insignias of recipes and rewards");
+    Value recipe;
+    check(read_table_row(R"({"SJ56uhz2":"300001832","HS7V6Ww1":"20:260000100:10"})", &recipe) &&
+          server_json_text(&recipe).find("20:1209001294:10") != std::string::npos, "insignias in a row of the server");
+    auto loot = open_asset("rules/content/battle/F_MONSTER_PARTS_MST.tsv");
+    check(loot && loot->bytes.find("20:260000100:") == loot->bytes.npos && loot->bytes.find("20:260000270:") == loot->bytes.npos &&
+              loot->bytes.find("20:1209001294:16:100") != loot->bytes.npos && loot->bytes.find("20:1209001274:16:100") != loot->bytes.npos, "insignias in the loot of battles");
 
     // The table of an archive: seven columns, of which only folder and name are in the rows.
     std::string names(1, 0);

@@ -17,6 +17,7 @@
 #include "guest.h"
 #include "guest_string.h"
 #include "host.h"
+#include "insignia.h"
 #include "libc.h"
 
 // ---- text to numbers: the game puts the text into a stringstream and reads the number from there
@@ -657,6 +658,7 @@ void use_faster_functions() {
     redirect(read_table, bind("procStateMstLoadWait", read_tables, Runs::outside));
     watch_lists();
     watch_exchanges();
+    watch_insignias();
     text_to_float[0] = known_function("_ZN11CommonUtils10StrToFloatERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0xf7555d8ce82eeeeb);
     text_to_float[1] = known_function("_ZN11CommonUtils10StrToFloatEPKc", 0x4f3b3113896cd7de);
     redirect(text_to_float[0], bind("StrToFloat", float_of<0>, Runs::outside));
