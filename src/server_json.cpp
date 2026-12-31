@@ -398,7 +398,13 @@ bool read_table_row(std::string_view text, void* value) { return parse_json(text
 // PartyDeckEditRequest supplies the members and their starting forms in separate
 // fields. Keep the choice on the deck member: the same instance can be in several
 // normal or event decks, each with a different starting form.
-static u64 editing_deck, reading_form;
+// In 0.2.14 the game keeps it itself, but for all decks of one kind of event together: the last deck with that unit wins there.
+struct PartyCode {  // the lines that look these fields up
+    u64 editing = 0, reading[3] = {};  // where the lookup returns to
+    int new_members;                   // the array that is about to be saved, from the stack pointer
+    int members, index;                // registers with the members that are read, and which of them; members -1: at 0x48 from the stack pointer
+};
+static PartyCode party_code;
 static const ServerValue* field(const ServerValue& v, std::string_view key) {
     for (auto* m = v.members; m != v.members_end; ++m)
         if (m->name.view() == key) return &m->value;
@@ -437,14 +443,15 @@ static void save_forms(const ServerValue& row, ServerValue& members) {
 static const ServerValue* find_member(const ServerValue* v, const String* name) {
     if (v->type != 5) return nullptr;
     std::string_view wanted = name->view();
-    if (wanted == "G4L0YIB2" && editing_deck && cpu().r[30] == editing_deck) {
+    if (wanted == "G4L0YIB2" && party_code.editing && cpu().r[30] == party_code.editing) {
         // The name is looked up just before committing the parsed member array.
-        save_forms(*v, *(ServerValue*)(cpu().sp() + 0xc0));
+        save_forms(*v, *(ServerValue*)(cpu().sp() + (u64)party_code.new_members));
     }
-    if (wanted == "brave_shift" && reading_form && cpu().r[30] == reading_form) {
-        // The reply walks the deck members in x22 but asks the roster for this field.
-        auto* members = *(ServerValue**)(cpu().sp() + 0x48);
-        auto i = cpu().r[22];
+    if (wanted == "brave_shift" && std::find(std::begin(party_code.reading), std::end(party_code.reading), cpu().r[30]) != std::end(party_code.reading)) {
+        // The reply walks the deck members but asks what they wear, or the roster, for this field.
+        auto& c = cpu();
+        auto* members = party_code.members < 0 ? *(ServerValue**)(c.sp() + 0x48) : (ServerValue*)c.r[party_code.members];
+        auto i = c.r[party_code.index];
         if (members && members->type == 4 && i < (size_t)(members->items_end - members->items))
             if (auto* shift = field(members->items[i], wanted)) return shift;
     }
@@ -526,28 +533,32 @@ std::string server_json_text(const void* value) {
 }
 
 std::vector<Faster> with_server_functions(std::vector<Faster> all) {
-    u64 edit = moved_function(0x40aae20, 0xf85b83a9385b03a8, 0x150, 0x30b57ae186ee3b3c);
-    u64 reply = moved_function(0x3f85c20, 0x390323e8910323e1, 0x490, 0x42e92fc718d41a2e);
-    if (edit && reply) {
-        editing_deck = edit + 0x134;
-        reading_form = reply + 0x470;
+    u64 edit = moved_function(0x40bf644, 0x910343e1d28688e8, 0x44, 0x71e7e3e99b8580ca);
+    u64 reply = moved_function(0x3f94680, 0x528d2d09528002c8, 0xfc, 0xb45ed3e0f0c9d8d);
+    if (edit && reply) party_code = {edit + 0x28, {reply + 0x30, reply + 0x98, reply + 0xfc}, 0x180, 28, 27};
+    else {  // 0.2.13
+        edit = moved_function(0x40aae20, 0xf85b83a9385b03a8, 0x150, 0x30b57ae186ee3b3c);
+        reply = moved_function(0x3f85c20, 0x390323e8910323e1, 0x490, 0x42e92fc718d41a2e);
+        if (edit && reply) party_code = {edit + 0x134, {reply + 0x470}, 0xc0, -1, 22};
+        else logf("the starting forms of units are not kept for each party");
     }
-    if (u64 reader = moved_function(0x401b4b0, 0xa9016ffca9ba7bfd, 0x87c, 0xa386b5b67fe8acc8)) reads_a_table = reader + 0x87c;
-    if (u64 reader = moved_function(0x401d20c, 0xa9075ff8d10283ff, 0x1f8, 0xcad3722922ea1f1e)) reads_rules = reader + 0x1f8;
+    // the ends of both functions, up to the call: the rest holds places of data that move with each version
+    if (u64 part = moved_function(0x402ba7c, 0x910463e391006000, 0x274, 0xc42fe89b759d52a5)) reads_a_table = part + 0x274;
+    if (u64 part = moved_function(0x402d2a8, 0xaa1303e1910083e8, 0x120, 0x48d382629b1f11b4)) reads_rules = part + 0x120;
     all.insert(all.end(), {
-        {"@403addc read_string", bind("read_string", read_server_string), 0x2221a070154acf45, 776, 0xa9402808d10103ff},
-        {"@403c7a0 write_string", bind("write_string", write_server_string), 0xdd6eb6e92978a205, 892, 0xa9054ff4a9ba7bfd},
-        {"@403c588 member_of", bind("member_of", member_of), 0x978a65c5e8271d5f, 536, 0xb9400008d102c3ff},
-        {"@3f14764 copy_values", bind("copy_values", copy_values), 0x2207213e7bfec511, 352, 0xf9000bfba9ba7bfd},
-        {"@3f148c4 copy_members", bind("copy_members", copy_members), 0xcc3680b0f686f162, 584, 0xf9000bfba9ba7bfd},
-        {"@3f13b94 destroy_value", bind("destroy_value", destroy_server_value), 0x9d1eb1a83c761978, 168, 0xa9024ff4a9bd7bfd},
-        {"@4080ca4 split_text", bind_raw("split_text", split_text), 0x3f1eb0aaa1b9b6cf, 816, 0xa9057bfdd102c3ff},
-        {"@403bd70 write_lines", bind("write_lines", write_server_lines), 0xe0a5146bb81c71c9, 1028, 0xb9400008d101c3ff},
-        {"@403c1a8 write_compact", bind("write_compact", write_server_line), 0x75064ad1168e00ba, 512, 0xb9400008a9bb7bfd},
-        {"@4039ee4 parse_server", bind_raw("parse_server", parse_server_json), 0x910e4d8a41c1a38d, 236, 0xf90013f3d100c3ff},
-        {"@3fe00a0 find_member", bind("find_member", find_member), 0x786d04cbd6acb34f, 188, 0xb9400008a9bc7bfd},
-        {"@3fdff74 text_of_value", bind_raw("text_of_value", text_of_value), 0x56ee65150743e5b6, 264, 0x7100053fb9400009},
-        {"@3fe015c text_of_member", bind_raw("text_of_member", text_of_member), 0xe3043781a30e7838, 288, 0xb9400009a9bb7bfd},
+        {"@404ae48 read_string", bind("read_string", read_server_string), 0x2221a070154acf45, 776, 0xa9402808d10103ff},
+        {"@404c80c write_string", bind("write_string", write_server_string), 0xdd6eb6e92978a205, 892, 0xa9054ff4a9ba7bfd},
+        {"@404c5f4 member_of", bind("member_of", member_of), 0x978a65c5e8271d5f, 536, 0xb9400008d102c3ff},
+        {"@3f14bf0 copy_values", bind("copy_values", copy_values), 0x2207213e7bfec511, 352, 0xf9000bfba9ba7bfd},
+        {"@3f14d50 copy_members", bind("copy_members", copy_members), 0xcc3680b0f686f162, 584, 0xf9000bfba9ba7bfd},
+        {"@3f14020 destroy_value", bind("destroy_value", destroy_server_value), 0x9d1eb1a83c761978, 168, 0xa9024ff4a9bd7bfd},
+        {"@4092428 split_text", bind_raw("split_text", split_text), 0x3f1eb0aaa1b9b6cf, 816, 0xa9057bfdd102c3ff},
+        {"@404bddc write_lines", bind("write_lines", write_server_lines), 0xe0a5146bb81c71c9, 1028, 0xb9400008d101c3ff},
+        {"@404c214 write_compact", bind("write_compact", write_server_line), 0x75064ad1168e00ba, 512, 0xb9400008a9bb7bfd},
+        {"@4049f50 parse_server", bind_raw("parse_server", parse_server_json), 0x910e4d8a41c1a38d, 236, 0xf90013f3d100c3ff},
+        {"@3fef1e0 find_member", bind("find_member", find_member), 0x786d04cbd6acb34f, 188, 0xb9400008a9bc7bfd},
+        {"@3fef0b4 text_of_value", bind_raw("text_of_value", text_of_value), 0x56ee65150743e5b6, 264, 0x7100053fb9400009},
+        {"@3fef29c text_of_member", bind_raw("text_of_member", text_of_member), 0xe3043781a30e7838, 288, 0xb9400009a9bb7bfd},
     });
     return all;
 }

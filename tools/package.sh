@@ -29,9 +29,9 @@ license optimized-routines aor/LICENSE
 cat > "$dest/README.txt" <<'T'
 FINAL FANTASY BRAVE EXVIUS, offline client for Windows
 
-Start Exvius.exe. The first start downloads the game data once (17.4 GB). You can stop and go on later.
-After that the game needs no internet. When there is some, it installs new versions of Exvius Offline and of this program at the
-start by itself; F1 has a switch for that. The program of before is kept as Exvius.old.exe.
+Start Exvius.exe. The first start downloads the game data once (17.7 GB). You can stop and go on later.
+After that the game needs no internet. When there is some, it installs new versions of this program at the start by itself,
+and with them the version of Exvius Offline that they are made for; F1 has a switch for that. The program of before is kept as Exvius.old.exe.
 
 Mouse      tap and swipe
 1 to 6     tap the six units of a battle, for chains: 1 2 above, 3 4 in the middle, 5 6 below (wide picture: 1 2 3 above, 4 5 6 below)

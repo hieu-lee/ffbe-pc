@@ -23,7 +23,12 @@ stop() { powershell.exe -NoProfile -Command "Get-Process exvius -ErrorAction Sil
 cp -u "$root/build/exvius.exe" "$out/" 2>/dev/null || { stop; sleep 1; cp "$root/build/exvius.exe" "$out/"; }  # still running
 cp -u "$root/deps/webview2/WebView2Loader.dll" "$out/"
 cp -u "$root"/fonts/* "$out/fonts/"
-[ -n "$INSTALL" ] || cp -u "$root/deps/apk/lib/arm64-v8a/libgame.so" "$out/data/"
+library=$root/deps/apk/lib/arm64-v8a/libgame.so
+if [ -z "$INSTALL" ] && ! cmp -s "$library" "$out/data/libgame.so"; then  # an older one may have a newer date
+    [ ! -f "$out/index.json" ] || echo "Another version of the game: $out/data/files/exvius/data may have older files, which stay until you delete that folder (the saves are in exvius/state)."
+    rm -f "$out/index.json"  # its list of files is fetched again
+    cp "$library" "$out/data/"
+fi
 [ $# -gt 0 ] || exit 0
 
 if [ ! -f "$out/task.ok" ]; then

@@ -59,6 +59,15 @@ expect "a unit in the second column opens" "$(scene "$(page 'tap 960 300')")" Un
 play tree 'drag 1180 267 889 267 0.35' 'sleep 1' tree 'drag 889 267 1180 267 0.35' 'sleep 1' tree |
     python3 "$root/tests/wide-unit-resist.py"
 home
+# Things that the offline project places, and we elsewhere: they are drawn and touched by the same numbers.
+expect "Refresh Stock answers at the top right" "$(scene "$(page 'tap 740 671' 'sleep 4' 'tap 325 400' 'sleep 5' 'tap 1193 113')")" ConfirmScene
+page back > /dev/null
+home
+# So are the seasons and Claim All of the Adventurer Crests; wide-crests.sh touches them.
+s=$(page 'tap 385 115' 'sleep 4' 'tap 717 180')
+expect "Adventurer Crests open" "$(scene "$s")" sgEmblemEventScene
+expect "Claim All is in the middle" "$(sed -n 's/^t *\([0-9]*\) .* Claim All$/\1/p' <<< "$s")" 850
+home
 # A window that is too tall for the screen is drawn smaller, and its button at the bottom is where the game sees none.
 expect "a tall window opens" "$(scene "$(page 'tap 112 540' 'sleep 4' 'tap 320 300' 'sleep 4' 'tap 160 300')")" CraftRecipeConfirmScene
 expect "its button at the bottom answers" "$(scene "$(page 'tap 515 640')")" CraftRecipeListEquipScene
@@ -74,4 +83,6 @@ at=$(scene "$(page 'tap 420 470')")
 expect "a quest answers" "$at" ParadeReadyForMissionScene
 play tree | python3 "$root/tests/wide-parade-espers.py"
 expect "the last unit of the party answers" "$(scene "$(page 'tap 1140 260')" | grep -cE '^ParadeUnit(Menu|Change)Scene$')" 1
+log=${EXVIUS_DEV:-/mnt/c/Users/$USER/AppData/Local/ffbe-pc-dev}/data/log.txt
+expect "everything of the added part that we place is found" "$(grep -aE 'the added part (are|has)' "$log" || true)" ""
 play quit > /dev/null

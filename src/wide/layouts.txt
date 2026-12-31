@@ -770,12 +770,6 @@ item_count_offset       440 90
 fade    3 -9 0 376 1280 116                          000517 0 245
 fill    3 -9 0 492 1280 228                          000517 245
 
-fit     19 117 102 120
-fit     22 117 102 120
-move    19 1078 507 116 80  -16 0
-move    19 1196 507 116 80  -32 0
-move    22 1321 507 116 80  -354 114
-move    19 1114 611 166 100  -6 0
 fill    +17 -9 0 0 1280 720                          000517 130
 fill    +17 -9 0 380 664 340                         000517 235
 move    3 490 24 142 38  610 0
@@ -1224,18 +1218,19 @@ info_list_line          -
 *_scrl_clip             . . . x2
 
 {sgEmblemEventScene}
-columns 8 -4 168
+columns 8 -4 -188
+7       328 0
 
 [shop/layout_emblemMain@]
 full
 bg_line                 -
 shadow_*                -
 er_disclaimer_*         -
-emblemreward_info_*     1090 78
-emblemreward_info_txt   1100 87
-clip_area_wkreward      0 246 1280 720
-scrl_area_wkreward      0 246 1280 720
-scrl_bar_wkreward       1262 250 14 352
+emblemtab_*             . +-44
+emblemreward_info_*     . . 132 44
+clip_area_wkreward      0 202 1280 808
+scrl_area_wkreward      0 202 1280 808
+scrl_bar_wkreward       1262 206 14 396
 clip_area_mthreward     . . . x2
 scrl_area_mthreward     . . . x2
 

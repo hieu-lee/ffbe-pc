@@ -176,7 +176,7 @@ static void compare_faster_functions() {
     auto [find, fast_find] = of("member_of");
     auto [copy, fast_copy] = of("copy_values");
     auto [free_value, fast_free] = of("destroy_value");
-    const u64 parse = game.base + 0x4039ee4;  // bool parse(const std::string&, Value*)
+    const u64 parse = of("parse_server").first;  // bool parse(const std::string&, Value*)
     wrong.clear();
     int trees = 0;
     for (auto& s : texts) {
@@ -377,8 +377,8 @@ static void compare_faster_functions() {
 
     auto [frost, fast_frost] = of("paint_frost");
     std::vector<u8> fog(0xd9a80);
-    guest_call(game.base + 0x4035b1c, fog.data());  // makes the tables
-    bad = 0;
+    guest_call(frost + 0xba0, fog.data());  // makes the tables
+    bad = std::ranges::count(fog, 0) == (ptrdiff_t)fog.size();
     double spent[2] = {};
     for (int n = 0; n < 40; n++) {
         float when = n < 4 ? (float)n * 1.25f - 1 : (float)pick(1000000) / 7919;

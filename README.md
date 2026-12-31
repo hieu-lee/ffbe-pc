@@ -1,6 +1,6 @@
 # FFBE offline client as a Windows program
 
-Runs the ARM64 library of the "Exvius Offline" client (v0.2.13 and later) in a normal Windows process: no Android, no emulator.
+Runs the ARM64 library of the "Exvius Offline" client (v0.2.14 beta) in a normal Windows process: no Android, no emulator.
 The code of the game is translated by [dynarmic](https://github.com/Vita3K/dynarmic) (JIT, guest address = host address);
 everything around it is written here: the C library of the phone, JNI and the Java classes, assets, OpenGL ES, OpenSL ES, text.
 The game server is part of the library, so the network is used only for downloads.
@@ -8,13 +8,13 @@ The game server is part of the library, so the network is used only for download
 ## Play
 
 1. Download the zip of the [latest release](../../releases/latest) and unpack it into a folder of its own.
-2. Start `Exvius.exe`. The first start downloads the game data once, 17.4 GB; it can be stopped and goes on later.
+2. Start `Exvius.exe`. The first start downloads the game data once, 17.7 GB; it can be stopped and goes on later.
 3. After that the game needs no internet.
 
-When the PC is online, the game looks for a new version of Exvius Offline at each start and installs it by itself, program and data: only what
-has changed is downloaded. Without internet, or without a new version, it just starts. A new program is tried first, hidden and with a copy of the
-saves; one that does not work here is not installed, and the game says so. "Play now, update later" stops the download, and the next start goes on with
-it. F1 has a switch for all this.
+When the PC is online, this program looks for a new version of itself at each start. Each version names the version of Exvius Offline that it was
+made for, and installs that by itself, program and data: only what has changed is downloaded. Without internet, or without a new version, it
+just starts. A new program is tried first, hidden and with a copy of the saves; one that does not work here is not installed, and the game says
+so. "Play now, update later" stops the download, and the next start goes on with it. F1 has a switch for all this.
 
 This program updates itself in the same way from the [latest release](../../releases/latest) here: it loads the zip, tries the new version hidden, with
 a copy of the saves, and takes its place only when that works. The old one stays beside it as `Exvius.old.exe`; that one can
@@ -76,7 +76,7 @@ the window that asks for text are not turned. On Intel graphics, H.264 (`hevc_mo
 
 This is a hobby project of fans. It has nothing to do with Square Enix, gumi or Alim, and it contains nothing of the game: neither the
 repository nor the release holds the APK or its data. Both are downloaded from the
-[Exvius Offline](https://github.com/Elvlin/exvius-offline) project, by the program itself and by `tools/bootstrap.sh`.
+[Exvius Offline](https://github.com/Elvlin/exvius-offline-beta) project (its beta, which gets fixes first), by the program itself and by `tools/bootstrap.sh`.
 
 ## How it is built
 
@@ -108,6 +108,7 @@ repository nor the release holds the APK or its data. Both are downloaded from t
     tests/update.sh                                      # updates, with small made-up packs
     tests/touch.sh                                       # quick swipes and taps on the unit pages
     tests/wide.sh                                        # the pages of the wide picture
+    tests/wide-crests.sh                                 # touches on Adventurer Crests (changes the save and puts it back)
     DETACH=1 tools/dev.sh --volume 50                     # build, start with a window
     tools/play.sh start --hidden                         # start for remote control
     tools/tour.py                                        # opens the main pages and takes pictures
@@ -140,15 +141,17 @@ also holds a `latest.json` with the version, the address and the SHA-256 of the 
 - All versions of Exvius Offline are the last official library, byte for byte at the same places, with a part of their own behind it; symbols and
   calls lead from the one into the other. So addresses in the official part (below `0x3f10000`) and the symbols can be trusted (`check_game`), and nothing else. A native
   version replaces a function only when the code of that has the known hash (`known_function`); in the added part the function is searched
-  by its code without addresses (`moved_function`).
+  by its code without addresses (`moved_function`). The wide picture also depends on how the added part places its own things. So `packs.cpp` names
+  one published state of program and data, by commit; run the tests of the wide picture before it names another one.
 - It reads its package name from `/proc/self/cmdline`; without it the save goes to a wrong path.
 - Translated code contains addresses. So the program, the library and the code cache each ask for a fixed place, the program has no
   relocations, and the key of the kept code covers everything it depends on. When a place is taken, the game just translates again.
 - OpenGL runs in a thread of its own (`gl_queue.cpp`). A question to the driver stops the game until that thread has done everything,
   so what the game asks often is answered from what we know (`gl_state.cpp`, `gl_programs.cpp`). In commands for that thread use only `real::` functions
   and copies of the data: the memory of the game may be used for something else by then. `--check` runs everything in the game thread.
-- Two faults of the published game are mended in `src/faster.cpp`: its server could not read a list with a space before a number, so one recipe
-  failed (`split_text`), and some monsters of events have no name in the tables (`monster_name`).
+- Three faults of the published game are mended in `src/faster.cpp`: its server could not read a list with a space before a number, so one recipe
+  failed (`split_text`), some monsters of events have no name in the tables
+  (`monster_name`), and a mission that a title of Adventurer Crests leads to crashed (`show_goals_in_area`).
 - The driver never waits for the screen; `pace()` in `main.cpp` does. Compiling a shader program takes some 20 ms, so the driver's result is kept in `data\shaders.bin`.
 - `tests/formulas.txt` holds what formulas, picture readers, hashes and matrix functions of `libgame.so` give without this port:
   `tests/original.sh` runs them in QEMU, with the same math library. The self-test compares the port with it.

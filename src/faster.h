@@ -7,7 +7,7 @@
 #include <vector>
 
 struct Faster {
-    const char* symbol;         // or @ and the place in version 0.2.13; there other versions have it somewhere else
+    const char* symbol;         // or @ and the place in version 0.2.14; there other versions have it somewhere else
     uint64_t address;           // of the native version, for guest_call
     uint64_t code;              // hash of the original: a version that has changed it keeps its own
     size_t size = 0;            // for a place: of the original in bytes, and its first two instructions

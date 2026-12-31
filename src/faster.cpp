@@ -514,7 +514,7 @@ const std::vector<Faster>& faster_functions() {
         {"_ZNK8picojson5value6to_strEv", bind_raw("to_str", value_text), 0xc7e5d0d3d7120306},
         {"_ZN12ResponseData5parseERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", bind_raw("ResponseData::parse", parse_response, Runs::outside), 0xfba8d3af3778f033},
         {"_ZN2ml2bm6module17transform_locator6update7DefaultERNS1_13UpdateContextE", bind("transform_locator", update_locator_of_particle), 0x20cb9ce3fd1ac0db},
-        {"@403546c paint_frost", bind("paint_frost", paint_frost), 0xec324c24903ef8d4, 1712, 0x2f00e401d10443ff, true},
+        {"@4045668 paint_frost", bind("paint_frost", paint_frost), 0xec324c24903ef8d4, 1712, 0x2f00e401d10443ff, true},
         {"criCpkTocInfo_GetFileInfoLinearSearch", find_file_in_archive(), 0xd18adb291385efaa},
         {"criCpkTocInfo_GetFileInfoBinarySearch", find_file_in_archive(), 0xca92ef7b653fdd03},  // the same, for sorted ones
     }));
@@ -649,6 +649,17 @@ static void parade_animation_ended(u64 scene, u64 player) {
     guest_call(parade_end, scene, player);
 }
 
+// The title of a card on Adventurer Crests leads straight to the missions of its place. The goals of a story mission have the map of
+// the area behind them that was chosen on the way through the world, and without one the game crashes. So the mission chooses it.
+static u64 show_goals;  // MissionChallengeScene::setParams(mission, ..)
+static void show_goals_in_area(Cpu& c) {
+    u64 scene = c.r[0];
+    guest_run(c, show_goals);
+    u64 mission = *(u64*)(scene + 0x5e0);
+    if (!mission || !(guest_call(game_symbol("_ZN9WorldUtil17isWorldTypeNormalEi"), *(i32*)(mission + 0x2c)) & 1)) return;
+    guest_call(game_symbol("_ZN14AreaMapManager13setSelectAreaEii"), guest_call(game_symbol("_ZN14AreaMapManager6sharedEv")), *(i32*)(mission + 0x30), *(i32*)(mission + 0x34));
+}
+
 void use_faster_functions() {
     for (auto& f : faster_functions())
         if (f.avx2 && !__builtin_cpu_supports("avx2")) continue;
@@ -669,6 +680,8 @@ void use_faster_functions() {
     redirect(find_text, bind("getMstText", text_of_key, Runs::outside));
     parade_end = known_function("_ZN23ParadeResultBattleScene15playEndCallbackEPN2ss6PlayerE", 0x5f9c1536232ad434);
     redirect(parade_end, bind("ParadeResultBattleScene::playEndCallback", parade_animation_ended, Runs::outside));
+    show_goals = known_function("_ZN21MissionChallengeScene9setParamsEibbb", 0x932632e64e72f58a);
+    redirect(show_goals, bind_raw("MissionChallengeScene::setParams", show_goals_in_area, Runs::outside));
     page_fades = game_symbol("_ZN9BaseScene6updateEf");
     page_fades_end = game_symbol("_ZN9BaseScene13isChangeSceneEv") + 0xac;
     fade_out = game_symbol("_ZN9GameLayer7fadeOutEii");

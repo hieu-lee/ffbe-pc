@@ -21,9 +21,14 @@ if [ ! -x sys/usr/bin/x86_64-w64-mingw32-g++-posix ]; then
 fi
 ln -sfn "$root/deps/sys/usr/include/boost" boost/boost
 
-fetch client.apk https://github.com/Elvlin/exvius-offline/releases/download/v0.2.13/exvius-offline-v0.2.13.apk
-echo "ecbe659322217f355ceb9417ba373626e68cdc31f894d670830f15a181ad8a09  dl/client.apk" | sha256sum -c --quiet
-[ -f apk/lib/arm64-v8a/libgame.so ] || unzip -qo dl/client.apk -d apk
+client=client-0.2.14.apk
+fetch $client https://github.com/Elvlin/exvius-offline-beta/releases/download/v0.2.14/exvius-offline-v0.2.14-beta.apk
+echo "9495df259923c7abf285c5f524ff2384b08b84149d2e2259a4bc80f1c6cfbe18  dl/$client" | sha256sum -c --quiet
+if [ "$(cat apk/unpacked-from 2>/dev/null)" != $client ]; then
+    rm -rf apk
+    unzip -qo dl/$client -d apk
+    echo $client > apk/unpacked-from
+fi
 fetch sdl2.zip https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-devel-2.32.10-mingw.zip
 [ -d SDL2-2.32.10 ] || unzip -q dl/sdl2.zip
 if [ ! -d webview2 ]; then

@@ -298,7 +298,7 @@ bool prepare_data() {
     std::string error;
     for (;;) {
         std::wstring text = (error.empty() ? L"" : wide(error) + L"\n\n") +
-            L"The game data (17.4 GB) are downloaded once from the pages of the Exvius Offline project. You can stop at any time and go on later.\n\nFolder: " + plain_path(data_dir);
+            L"The game data (17.7 GB) are downloaded once from the pages of the Exvius Offline project. You can stop at any time and go on later.\n\nFolder: " + plain_path(data_dir);
         const TASKDIALOG_BUTTON buttons[] = {{1, L"Download"}, {2, L"Other folder..."}};
         TASKDIALOGCONFIG c{};
         c.cbSize = sizeof c;

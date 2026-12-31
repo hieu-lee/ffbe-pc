@@ -36,9 +36,9 @@ one = pack("one.zip", {"static/same.txt": "same", "static/changed.txt": "old", "
 two = pack("two.zip", {"static/changed.txt": "new", "native/en/added.txt": "added" * 100})
 same = pack("same.zip", {"static/same.txt": "same", LONG: "long again"})
 three = pack("three.zip", {"static/third.txt": "third"})
-published("first", 1, [one], "0.2.13", 9147, 9145)
-published("second", 2, [same, two], "0.2.13", 9147, 9147)
-published("third", 3, [same, two, three], "9.9", 9999, 9147)
+published("first", 1, [one], "0.2.14", 9148, 9145)
+published("second", 2, [same, two], "0.2.14", 9148, 9148)
+published("third", 3, [same, two, three], "9.9", 9999, 9148)
 published("fourth", 4, [same, two], "9.9", 9999, 9999)
 
 
@@ -72,10 +72,11 @@ P
 expect() { [ "$2" = "$3" ] && echo "ok     $1" || { echo "FAILED $1: got $2, want $3"; exit 1; }; }
 
 start first
-first="1 0.2.13 False long en/gone.txt=gone exvius/data/static/changed.txt=old exvius/data/static/same.txt=same"
+first="1 0.2.14 False long en/gone.txt=gone exvius/data/static/changed.txt=old exvius/data/static/same.txt=same"
 expect "first start" "$(state)" "$first"
 start first
 expect "nothing new" "$(state)" "$first"
+cp "$data/packs.json" "$data/installed.txt" "$EXVIUS_DEV/"
 echo "3 files" > "$data/installed.txt"  # as older versions of this program left them
 python3 - "$data/packs.json" <<'P'
 import json, sys
@@ -84,12 +85,13 @@ del index["app"]
 json.dump(index, open(sys.argv[1], "w"))
 P
 start first
-expect "an older installation" "$(state)" "$first"
+expect "an older installation has the game of then" "$(state)" "${first/0.2.14/0.2.13}"
+mv "$EXVIUS_DEV/packs.json" "$EXVIUS_DEV/installed.txt" "$data/"
 start nowhere
 expect "no internet" "$(state)" "$first"
 start second
 expect "a normal start only looks for a new version" "$(state)" "$first"
-expect "and finds it" "$(grep -o "published.*data [0-9]*" "$data/log.txt")" "published: version 0.2.13, data 2"
+expect "and finds it" "$(grep -o "published.*data [0-9]*" "$data/log.txt")" "published: version 0.2.14, data 2"
 app=$(python3 -c "import json; print(json.load(open('$EXVIUS_DEV/second.json'))['app']['sha256'])")
 stamp=$(python3 -c "b=open('$EXVIUS_DEV/exvius.exe','rb').read(1024); p=int.from_bytes(b[60:64],'little'); print(int.from_bytes(b[p+8:p+12],'little'))")
 echo -n "$app $stamp 2 3" > "$data/update-tries.txt"
@@ -99,11 +101,11 @@ rm "$data/update-tries.txt"
 start nowhere --update
 expect "an update without internet" "$(state)" "$first"
 start second --update
-second="2 0.2.13 False long again en/added.txt=added exvius/data/static/changed.txt=new exvius/data/static/same.txt=same"
+second="2 0.2.14 False long again en/added.txt=added exvius/data/static/changed.txt=new exvius/data/static/same.txt=same"
 expect "update of the data" "$(state)" "$second"
 
 start third --update
-third="3 0.2.13 False long again en/added.txt=added exvius/data/static/changed.txt=new exvius/data/static/same.txt=same exvius/data/static/third.txt=third"
+third="3 0.2.14 False long again en/added.txt=added exvius/data/static/changed.txt=new exvius/data/static/same.txt=same exvius/data/static/third.txt=third"
 expect "a program that does not work is refused, its data are used" "$(state)" "$third"
 expect "the library is the old one" "$(stat -c %s "$data/libgame.so")" "$(stat -c %s "$root/deps/apk/lib/arm64-v8a/libgame.so")"
 expect "it was started for that" "$(grep -c "libgame\|window\|OpenGL" "$data/refused-log.txt" | sed 's/[1-9].*/yes/')" yes
@@ -132,7 +134,7 @@ P
 start nowhere
 expect "an interrupted installation goes on" "$(state)" "5 9.9 False long again en/added.txt=later exvius/data/static/changed.txt=new exvius/data/static/same.txt=same"
 expect "with the new program and its translated code" "$(cat "$data/libgame.so" "$data/translations0.bin")" librarycode
-expect "the saves of before are kept" "$(cd "$data/backups/before-update-from-0.2.13" && cat files/exvius/state/campaign.json shared_prefs/gamedata.xml)" saveprefs
+expect "the saves of before are kept" "$(cd "$data/backups/before-update-from-0.2.14" && cat files/exvius/state/campaign.json shared_prefs/gamedata.xml)" saveprefs
 
 # This program itself.
 own=$(sha256sum < "$EXVIUS_DEV/exvius.exe")

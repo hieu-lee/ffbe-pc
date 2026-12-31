@@ -37,15 +37,73 @@ bool wide_file(const std::string& name, std::string& out) {
     return true;
 }
 
+// The page of memory whose address this instruction puts into a register.
+static u64 page_at(const u32* adrp) {
+    i64 pages = (i64)((u64)(*adrp >> 5 & 0x7ffff) << 45) >> 43 | (*adrp >> 29 & 3);
+    return ((u64)adrp & ~0xfffull) + (u64)pages * 4096;
+}
+
+// The offline project measures an upright picture and fits the things that it added into that. A wide one it does not measure, and
+// leaves them out. So it gets measures here: those of this picture, or for lists those of a phone, as our tables do. Its row of places
+// on Home gets next to nothing: arrange_home puts that into ours, and it would else take the touches of the bar below.
+struct Measures { double width, height; };
+static struct { Measures *screen, *page; } measured;
+static constexpr Measures kPicture = {1280, 720}, kPhone = {640, 1136}, kNothing = {1, 2};
+static void find_measures() {
+    auto* code = (const u32*)moved_function(0x427080c, 0x540003ac1e212000, 0x84, 0x3f9c3ad4f0ad00a8);  // it writes them down when a picture is upright
+    if (!code) return logf("the measures of the added part are not found: menus of seasons and places of Home are missing");
+    auto address = [](const u32* at) { return page_at(at) + (at[1] >> 10 & 0xfff); };  // adrp and add
+    // The function writes the screen to the first pair and the page of a phone to the second. The third, right behind that, is the page
+    // as it is shown now: a copy of the screen, which others make, and what the added part goes by.
+    measured = {(Measures*)address(code + 5), (Measures*)address(code + 26) + 1};
+    *measured.screen = *measured.page = kPicture;
+}
+
+// These functions get other measures while they run.
+struct Measured { u64 function; Measures screen, page; };
+static Measured with_measures[6];
+template <int which> static void run_measured(Cpu& c) {
+    auto& m = with_measures[which];
+    if (!measured.screen) return (void)guest_run(c, m.function);
+    Measures screen = std::exchange(*measured.screen, m.screen), page = std::exchange(*measured.page, m.page);
+    guest_run(c, m.function);
+    *measured.screen = screen, *measured.page = page;
+}
+template <int which> static void measure_for(const char* name, Measures screen, Measures page) {
+    with_measures[which] = {game_symbol(name), screen, page};
+    redirect(with_measures[which].function, bind_raw(name, run_measured<which>, Runs::outside));
+}
+
+// Where two things are that the offline project puts between those of a page: it draws them there and looks for touches there.
+struct Placed { double x, y, width, height; u8 valid; };  // from the middle
+static void place_menu(Cpu& c) {  // of seasons, or for exchanges also of rewards
+    auto* menus = (const u8*)c.r[0];
+    bool two = menus[0x41], fragments = menus[0x44], vortex = menus[0x40];
+    *(Placed*)c.r[8] = two ? Placed{c.r[1] & 1 ? 1178. : 972., 126, 188, 37, 1} : fragments ? Placed{560, 108, 188, 37, 1} : vortex ? Placed{1088, 78, 150, 30, 1} : Placed{1166, 204, 196, 37, 1};
+}
+static void place_refresh_button(Cpu& c) { *(Placed*)c.r[8] = {1193, 113, 141, 47, 1}; }  // Refresh Stock of a shop
+static void place_battle_buttons(Cpu& c) {  // beside the units instead of over them
+    struct Box { double x, y, width, height; };
+    auto* old = (const Box*)c.r[0];
+    struct { double start, scale; Box automatic, repeat, reload, menu, speed; } placed = {
+        0, old->width > 0 ? 102 / old->width : 1, {974, 507, 102, 80}, {1076, 507, 102, 80}, {1178, 507, 102, 80}, {1108, 611, 166, 100}, {974, 621, 102, 80}};
+    memcpy((void*)c.r[8], &placed, sizeof placed);
+}
+static void replace_moved(const char* name, void (*f)(Cpu&), u64 place, u64 starts_with, size_t size, u64 code) {
+    if (u64 at = moved_function(place, starts_with, size, code)) memcpy((void*)at, (void*)bind_raw(name, f), 8);  // two instructions: call it, return
+    else logf("the added part has another %s", name);
+}
+
 static u64 choose_resolution;  // AppDelegate::initResolution of the last official version
 static void wide_resolution(u64 app) {
     guest_call(choose_resolution, app);
     u64 view = *(u64*)(guest_call(game_symbol("_ZN7cocos2d8Director11getInstanceEv")) + 0x110);
-    guest_call(*(u64*)(*(u64*)view + 0xa8), view, 2, kWidth, kHeight);
+    guest_call(game.base + 0x2aadf70, view, 2, kWidth, kHeight);  // GLView::setDesignResolutionSize of the last official version: later ones know upright pictures only
     u64 state = guest_call(game_symbol("_ZN9UserState6sharedEv"));
     *(i32*)(state + 0x198) = 3;
     float rect[] = {0, 0, kWidth, kHeight};
     memcpy((void*)(state + 0x19c), rect, sizeof rect);
+    find_measures();
 }
 
 // ---- things on the screen (cocos2d::Node and what the game derives from it)
@@ -302,7 +360,7 @@ struct Rule { std::string name; char side = 0; float y = 0; bool away = false; C
 struct Table { std::string name; std::vector<Rule> rules; };
 struct LayerRule { int layer; float x, y; };
 struct Extra { std::string kind, name; int layer, order; bool together; float at[4], part[4]; u32 colour; int above, below; };
-struct Columns { int layer; float top, row, width = 640; bool uneven = false; float anchor_height = 0; bool banners = false; };
+struct Columns { int layer; float top, row, width = 640; bool uneven = false; float anchor_height = 0; bool banners = false, framed = false; };
 struct Fit { int layer; float wider, width, most = 1e6f; };
 struct Cut { int layer; float width, left; };
 struct Hide { int layer; float wider; };
@@ -1102,6 +1160,21 @@ static void show_whole_scene() {
     }
 }
 
+// How often Equipment Enhancement can be done today stands on the plate below its picture (piece 14 in layouts.txt).
+static void put_count_on_plate() {
+    auto middle = [](u64 node) { return middle_of(node, position_of(node)); };
+    auto [from, to] = children_of(layer_of(14));
+    u64* plate = std::find_if(from, to, [](u64 n) { return class_name(n) == "GameSprite"; });
+    if (plate == to) return;
+    for (u64* c = from; c < to; c++) {
+        if (class_name(*c) != "N7cocos2d15SpriteBatchNodeE") continue;
+        auto [first, last] = children_of(*c);
+        if (first == last || std::abs(middle(*first).y) > 1000) continue;  // a hidden count is far away
+        Point a = middle(*first), b = middle(last[-1]), at = middle(*plate);
+        place(*c, at.x - (a.x + b.x) / 2, a.y - at.y);
+    }
+}
+
 static void arrange_home(u64 scene) {
     u64 layer = layer_of(13);
     if (home.scene != scene) home = {}, home.scene = scene;
@@ -1111,6 +1184,7 @@ static void arrange_home(u64 scene) {
     bool here = home.shown[0] && std::all_of(std::begin(home.shown), std::end(home.shown), [&](u64 n) { return std::find(from, to, n) != to && is_ours(n); });
     if (!here) home = {}, home.scene = scene, find_places(layer);
     if (!home.row) return;
+    put_count_on_plate();
     // A displayed card and its music control fit between the shortcuts and the row.
     // Keep the empty diamond at its original size.
     card_view = {};
@@ -1426,10 +1500,12 @@ static void find_rows(const Columns& c, u64 node, std::vector<float>& begins) {
         // Summon art varies in height. Each full-width touch box starts one entry.
         if (c.banners) {
             if (size_of(*from).width != c.width) continue;
-        } else if (height < c.row * 0.6f || height > c.row * 1.05f) continue;
+        } else if (height < c.row * 0.6f || (height > c.row * 1.05f && !c.framed)) continue;
         std::string kind = class_name(*from);
         if (c.anchor_height && height != c.anchor_height) continue;
-        if (c.uneven || c.anchor_height) {
+        if (c.framed) {
+            if (size_of(*from).width < 600) continue;  // the frame of a row, which has no touch box
+        } else if (c.uneven || c.anchor_height) {
             if (kind != "TouchObject") continue;
         } else if (kind == "TouchObject" || kind.find("Button") != kind.npos) continue;
         InColumn* m = moved_before(*from);
@@ -1441,7 +1517,7 @@ struct Rows {
     float top, row;
     int last = 0;
     bool found = false;
-    float banner_bottom = 0;
+    float entry_bottom = 0;
     std::vector<float> begins, lines;  // of uneven rows: where each begins, and where the lines of the columns do
     int row_at(float y) const {
         if (begins.empty()) return (int)std::floor((y - top) / row);
@@ -1502,8 +1578,8 @@ static void put_into_column(const Columns& c, Rows& rows, u64 node, float shift)
         by.y += rows.begin(row) - rows.line(row / kColumns);
     } else if (c.width >= 624) by.x = c.width / 2;  // what is above the rows, like a field to search, in the middle: only if they fill the screen
     auto kind = class_name(node);
-    if (c.banners && row >= 0 && kind == "TouchObject")
-        rows.banner_bottom = std::max(rows.banner_bottom, rows.line(row / kColumns) - c.top + size_of(node).height);
+    if (row >= 0 && ((c.banners && kind == "TouchObject") || (c.framed && size_of(node).width >= 600)))
+        rows.entry_bottom = std::max(rows.entry_bottom, rows.line(row / kColumns) - c.top + size_of(node).height);
     if (kind.ends_with("SpriteButton")) {
         auto& at = *(Point*)(node + 0x2f8);
         at.x += by.x - m->own.x, at.y -= by.y - m->own.y;
@@ -1541,8 +1617,8 @@ static void arrange_columns(const Columns& c) {
     auto& known = ends[layer];
     if (end != known.second) known.first = end;
     float below = rows.line((rows.last + kColumns - 1) / kColumns) + 28 - (kHeight - clip[1]);
-    // Each banner pair uses the taller entry. The accumulated difference can exceed a full row.
-    if (c.banners) known.second = std::max(0.0f, list.scrolled(rows.banner_bottom + 28 - (kHeight - clip[1])));
+    // Each pair uses the taller entry. The accumulated difference can exceed a full row.
+    if (c.banners || c.framed) known.second = std::max(0.0f, list.scrolled(rows.entry_bottom + 28 - (kHeight - clip[1])));
     else known.second = std::clamp(list.scrolled(below), known.first, known.first + c.row * kColumns);
     list.original_end = known.first;
     list.end = known.second;
@@ -1989,7 +2065,7 @@ static void arrange_layers(u64 scene, const std::string& name) {
         add_extras(scene, page, at);
         for (auto c : page.columns) {
             c.layer = at(c.layer);
-            c.banners = name == "GachaTopScene";
+            c.banners = name == "GachaTopScene", c.framed = name == "sgEmblemEventScene";
             arrange_columns(c);
         }
         for (auto& c : page.cuts)
@@ -2199,6 +2275,34 @@ static void companion_portrait(Cpu& c) {
     c.r[0] = sprite;
 }
 
+// The added part looks for touches on Adventurer Crests where it put things: Claim All, and the titles of cards, which lead to their
+// missions, in one column. So before a touch it gets the places where they are now, and which part of the list is to be seen. What it
+// builds anew has its own places again.
+static u64 crests_touched;  // sgEmblemEventScene::touchEnded(touch, event)
+static u64* crests;         // points to what the added part knows about the page
+static void find_crests() {
+    auto* code = (const u32*)crests_touched;
+    // adrp x22; ldr x8, [x22, ..]; and where it takes the titles: ldp x9, x8, [x19, 0xb8]
+    if ((code[3] & 0x9f00001f) != 0x90000016 || (code[15] & 0xffc003ff) != 0xf94002c8 || code[0x127] != 0xa94ba269) return logf("the added part has another touch of Adventurer Crests");
+    crests = (u64*)(page_at(code + 3) + (code[15] >> 10 & 0xfff) * 8);
+}
+static u32 touch_crests(u64 scene, u64 touch, u64 event) {
+    u64 page = crests ? *crests : 0, cards = layer_of(8);
+    if (page && *(u64*)page == scene) {
+        auto &list = *(Picture*)(page + 0x70), &claim_all = *(Picture*)(page + 0x80);
+        list.height = kHeight - ((float*)(cards + 0x4a4))[1] - list.y;
+        static float moved;
+        if (claim_all.x != moved) moved = claim_all.x += ((Point*)(layer_of(7) + 0x3ec))->x;  // as move_layer did
+        auto [titles, last] = *(std::pair<Picture*, Picture*>*)(page + 0xb8);
+        for (auto [c, end] = children_of(cards); c < end; c++) {
+            u32 card = *(u32*)(*c + 0x1a0) - 77400;  // by its tag
+            auto [frame, others] = children_of(*c);
+            if (card < last - titles && frame < others) titles[card].x = position_of(*frame).x, titles[card].y = kHeight - position_of(*frame).y;
+        }
+    }
+    return (u32)guest_call(crests_touched, scene, touch, event);
+}
+
 void init_layouts() {
     make_portrait = game_symbol("_ZN9GameUtils11setThumUnitEP10GameSpriteiiRKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEESA_SA_");
     redirect(make_portrait, bind_raw("setThumUnit", companion_portrait, Runs::outside));
@@ -2210,6 +2314,18 @@ void init_layouts() {
     redirect(game_symbol("_ZN11CommonUtils17isTouchGameCanvasERKN7cocos2d4Vec2E"), bind("isTouchGameCanvas", is_on_screen));
     redirect(game_symbol("_ZNK9ScrlLayer11getClipRectEv"), bind("getClipRect", clip_asked));
     redirect(game_symbol("_ZN9GameScene12setBaseLayerEi"), bind("setBaseLayer", lay_ground, Runs::outside));
+    measure_for<0>("_ZN15sgHomeIconUtils11createIconsEiiP9HomeScene", kPicture, kPicture);
+    measure_for<1>("_ZN9HomeScene9setLayoutEv", kNothing, kPhone);
+    measure_for<2>("_ZN9HomeScene11updateEventEv", kNothing, kPhone);
+    measure_for<3>("_ZN9GateScene13setListLayoutEbiN7cocos2d4Vec2E", kPhone, kPhone);
+    measure_for<4>("_ZN16GateDungeonScene13setListLayoutEv", kPhone, kPhone);
+    measure_for<5>("_ZN13GachaTopScene13setListLayoutEv", kPhone, kPhone);
+    replace_moved("place_menu", place_menu, 0x4273ea0, 0xa90b4ff4d10303ff, 0x320, 0x7e5acc295e856b26);
+    replace_moved("place_battle_buttons", place_battle_buttons, 0x4272aac, 0xa9064ff4d101c3ff, 0x174, 0xa12f9ae104a84774);
+    replace_moved("place_refresh_button", place_refresh_button, 0x42741d8, 0xf90023f3d10143ff, 0x94, 0x4b07455279c520a9);
+    crests_touched = game_symbol("_ZN18sgEmblemEventScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE");
+    find_crests();
+    redirect(crests_touched, bind("sgEmblemEventScene::touchEnded", touch_crests, Runs::outside));
     make_sprite = game_symbol("_ZN11LayoutUtils33createGameSpriteBySpriteFrameNameERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiffi");
     redirect(make_sprite, bind("createGameSpriteBySpriteFrameName", make_wider_sprite, Runs::outside));
     battle_effect = game_symbol("_ZN9GameUtils27playBattleEffectWithGroupIDEiiN7cocos2d4RectEiibP15AnimeMoveParamsb");

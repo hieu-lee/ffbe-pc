@@ -19,11 +19,14 @@
 
 using nlohmann::json;
 
-std::string packs_latest = "https://raw.githubusercontent.com/Elvlin/exvius-offline/main/data/latest.json";
-// The version that this port was tested with. The first start installs it when the data allow that; what is newer
-// comes as an update, which is tried before it is used (update.cpp).
-static const GameProgram kTested = {"0.2.13", "https://github.com/Elvlin/exvius-offline/releases/download/v0.2.13/exvius-offline-v0.2.13.apk",
-                                    "ecbe659322217f355ceb9417ba373626e68cdc31f894d670830f15a181ad8a09", 9147};
+// The version that this port was tested with, program and data, as it was published in this commit. A newer one would fit into the
+// layouts and hooks of this program only by chance, so it comes with a release of this program, which names a later commit.
+std::string packs_latest = "https://raw.githubusercontent.com/Elvlin/exvius-offline-beta/ecf0b54b7ef356ea5c76a61472b863414d470d2f/data/latest.json";
+static const GameProgram kTested = {"0.2.14", "https://github.com/Elvlin/exvius-offline-beta/releases/download/v0.2.14/exvius-offline-v0.2.14-beta.apk",
+                                    "9495df259923c7abf285c5f524ff2384b08b84149d2e2259a4bc80f1c6cfbe18", 9148};
+// What the first releases of this program installed, without writing it down.
+static const GameProgram kFirst = {"0.2.13", "https://github.com/Elvlin/exvius-offline/releases/download/v0.2.13/exvius-offline-v0.2.13.apk",
+                                   "ecbe659322217f355ceb9417ba373626e68cdc31f894d670830f15a181ad8a09", 9147};
 Installed installed = {0, kTested};
 
 static struct { std::wstring address, user, password, header; } proxy;
@@ -154,7 +157,7 @@ bool packs_read_index(const std::wstring& path, PackIndex& index) {
     if (!read_file(path, text)) return false;
     try {
         json j = json::parse(text);
-        index = {j.at("urls").get<std::vector<std::string>>(), {}, j.value("revision", i64(0)), j.contains("app") ? program_from(j["app"]) : kTested};
+        index = {j.at("urls").get<std::vector<std::string>>(), {}, j.value("revision", i64(0)), j.contains("app") ? program_from(j["app"]) : kFirst};
         for (auto& [name, e] : j.at("files").items())
             if (std::string to = destination(name); !to.empty()) index.files[lower(to)] = {e.at(0), e.at(1), e.at(2), e.at(3), e.at(4), e.at(5), name};
         return true;

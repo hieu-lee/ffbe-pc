@@ -1,4 +1,4 @@
-// Keeps the game the same as the published one of the Exvius Offline project, and this program the same as its latest release.
+// Keeps this program the same as its latest release, and the game the same as the version of the Exvius Offline project that packs.cpp names.
 #pragma once
 #include <string>
 
